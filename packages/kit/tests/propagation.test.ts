@@ -313,6 +313,24 @@ function texteDUnePlage(id: string, fin: number, lie: { cle: string; nom: string
 
 const modele = (avecNoeud: boolean) => variant('m', { Severity: 'info', Variant: 'standard' }, [texteDUnePlage('m-1', 4, { cle: 'k-info', nom: NOMS.infoStandard }, avecNoeud)]);
 
+test('deux liaisons sur une même plage donnent deux constats distincts, et une peinture absente du texte visé ne reçoit rien (Q-F3-7)', () => {
+  const plage = { debut: 0, fin: 4 };
+  const deux = (id: string, peintures: number, lies: { cle: string; nom: string }[]): LayerLu => {
+    const uni = texteDUnePlage(id, 4, null, false);
+    return {
+      ...uni,
+      liaisons: lies.map(({ cle, nom }, indice) => ({ champ: 'fills', indice, plage, porteur: id, variable: ref(cle, nom) })),
+      texte: { style: null, plages: [{ ...uni.texte!.plages[0], peintures: Array.from({ length: peintures }, (_, indice) => ({ ...peinture, indice })) }] },
+    };
+  };
+  const source = variant('m', { Severity: 'info', Variant: 'standard' }, [deux('m-1', 2, [{ cle: 'k-info', nom: NOMS.infoStandard }, { cle: 'k-info', nom: NOMS.infoStandard }])]);
+  const constats = (peintures: number) => proposerLaPropagation(releve([source, VISE([deux('v-1', peintures, [])])]), CATALOGUE, 'm');
+  assert.deepEqual(constats(2).map(({ id, correction }) => [id, correction?.id, correction?.cible.indice]), [
+    ['C24:modele:v:v-1:fills:p0-4', 'C24:modele:v:v-1:fills:p0-4', 0], ['C24:modele:v:v-1:fills:p0-4:1', 'C24:modele:v:v-1:fills:p0-4:1', 1],
+  ]);
+  assert.deepEqual(constats(1).map(({ faits }) => faits.indice), [0]);
+});
+
 test('texte visé 0-6 déjà lié en entier, aucun constat (Q-F3-6)', () => {
   const constats = proposerLaPropagation(releve([modele(false), VISE([texteDUnePlage('v-1', 6, { cle: 'k-error', nom: NOMS.errorOutlined }, false)])]), CATALOGUE, 'm');
   assert.deepEqual(constats.map(({ id }) => id), []);

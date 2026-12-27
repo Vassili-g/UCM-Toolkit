@@ -39,19 +39,27 @@ function variablesLieesDans(valeur: unknown): string[] {
   return ids;
 }
 
-/** Les identifiants de variable que ce calque lie : ses liaisons, celles de ses peintures et celles de ses effets. */
+/**
+ * Les identifiants de variable que ce calque lie : ses liaisons, celles de ses peintures et de ses effets visibles. Une peinture ou un effet
+ * masqué ne rend rien. Figma répète leurs liaisons dans celles du calque, sans dire laquelle est masquée : cette copie se lit seulement
+ * quand la liste elle-même ne se lit pas (texte aux couleurs mélangées).
+ */
 function variablesLiees(noeud: SceneNode): string[] {
   const ids: string[] = [];
   const lire = (valeur: unknown) => ids.push(...variablesLieesDans(valeur));
   const champ = (nom: string): unknown => { try { return champDuNoeud(noeud, nom); } catch { return undefined; } };
-  lire(champ('boundVariables'));
+  const liaisons = champ('boundVariables');
+  const duCalque: Record<string, unknown> = liaisons && typeof liaisons === 'object' ? { ...liaisons } : {};
   for (const nom of ['fills', 'strokes', 'effects']) {
     const elements = champ(nom);
     if (!Array.isArray(elements)) continue;
-    for (const element of elements as readonly { boundVariables?: unknown }[]) {
-      if (element && typeof element === 'object') lire(element.boundVariables);
+    delete duCalque[nom];
+    if (nom === 'fills') delete duCalque.textRangeFills;
+    for (const element of elements as readonly { boundVariables?: unknown; visible?: unknown }[]) {
+      if (element && typeof element === 'object' && element.visible !== false) lire(element.boundVariables);
     }
   }
+  lire(duCalque);
   return ids;
 }
 

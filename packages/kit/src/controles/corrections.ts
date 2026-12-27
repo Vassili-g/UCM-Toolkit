@@ -344,13 +344,14 @@ function* constatsManquantsParEtapes(releve: ReleveDeComposant, constats: readon
         if (couverte && dejaDitsParC87.has(`C87:${variant.id}:${layer.id}:${peinture.champ}:${peinture.indice}`)) continue;
         if (couverte && verdicts.some((couleur) => couleur.enDur && couleur.verdict === 'apercu' && couleur.variant === variant.id
           && couleur.champ === peinture.champ && couleur.indice === peinture.indice && couleur.noeuds.includes(layer.id))) continue;
-        const lieu = plage ? `p${plage.debut}-${plage.fin}` : String(peinture.indice);
+        // La première peinture d'une plage garde un identifiant sans indice, sous lequel les réponses du designer sont déjà rangées.
+        const lieu = plage ? `p${plage.debut}-${plage.fin}${peinture.indice > 0 ? `:${peinture.indice}` : ''}` : String(peinture.indice);
         resultat.push({
           id: `C25:${variant.id}:${layer.id}:${peinture.champ}:${lieu}`, code: 'C25', type: 'corriger', famille: 'liaisons',
           variants: [variant.id], layers: [layer.id],
           faits: {
             calque: layer.nom, champ: peinture.champ, ...(occurrence ? { occurrence } : {}), ...(peinture.couleur === undefined ? {} : { valeur: hexaDeFigma(peinture.couleur, { alpha: true }) }),
-            ...(plage ? { plageDebut: plage.debut, plageFin: plage.fin, ...(occurrence ? { indice: peinture.indice } : {}) } : { indice: peinture.indice }),
+            ...(plage ? { plageDebut: plage.debut, plageFin: plage.fin, ...(occurrence || peinture.indice > 0 ? { indice: peinture.indice } : {}) } : { indice: peinture.indice }),
             ...faitsDeMasquage(masquageDe(variant, masques, layer, occurrence)),
           },
         });
@@ -838,12 +839,12 @@ function* corrigerLiaisonManquante(constat: Constat, releve: ReleveDeComposant, 
     return { question: { id: constat.id, candidats: choix } };
   }
   // D19 : un token qui change la couleur du calque est une question, jamais une correction.
-  if (!libre && gardeLeDessin(catalogue, { variant, layer, champ, ...(plage ? { plage } : { indice: indice ?? 0 }), candidat: candidats[0] }, index.niveau) !== 'garde') {
+  if (!libre && gardeLeDessin(catalogue, { variant, layer, champ, ...(plage ? { plage } : {}), indice: indice ?? 0, candidat: candidats[0] }, index.niveau) !== 'garde') {
     return { question: { id: constat.id, candidats: [{ cle: candidats[0].cle, nom: candidats[0].nom }] } };
   }
   return { correction: {
     id: constat.id, sorte: 'liaison',
-    cible: { layer: layer.id, champ, ...(plage ? { plage, ...(constat.faits.occurrence ? { indice: indiceInterne } : {}) } : { indice: indice ?? 0 }) },
+    cible: { layer: layer.id, champ, ...(plage ? { plage, ...(constat.faits.occurrence ? { indice: indiceInterne } : indice === undefined ? {} : { indice }) } : { indice: indice ?? 0 }) },
     avant: null, apres: { cle: candidats[0].cle, nom: candidats[0].nom },
     aRelire: { axes: variant.valeurs, ...(typeof constat.faits.occurrence === 'string' ? { occurrence: constat.faits.occurrence, proprietaire: variant.id } : {}), regle: libre ? 'Le token du composant porte la même couleur que la peinture, dans le mode du calque.' : `Une peinture visible reçoit un token components dont le rôle est ${roles[0]}${roles.length > 1 ? ` ou ${roles.slice(1).join(', ')}` : ''}.`, avant: null },
   } };

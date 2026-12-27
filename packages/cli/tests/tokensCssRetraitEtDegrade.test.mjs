@@ -58,6 +58,12 @@ test("un espacement de paragraphe, sans équivalent CSS, est signalé par une no
   assert.match(notes[0], /styles\.typography\.corps : l'espacement entre paragraphes n'a pas d'équivalent/);
 });
 
+const OMBRE = { offsetX: px(1), offsetY: px(2), blur: px(4), spread: px(0), color: couleur(0) };
+
+test("une ombre complète s'écrit, avec ou sans inset", () => {
+  assert.equal(feuilleDesTokens({ s: { $type: "shadow", $value: [OMBRE] } }).refus.length, 0);
+});
+
 test("un style composé mal formé est refusé, sans exception et sans NaN dans la feuille", () => {
   const avec = (valeur, type = "gradient") => ({ styles: { fond: { $type: type, $value: valeur } } });
   const arret = { color: couleur(0), position: 0 };
@@ -65,6 +71,8 @@ test("un style composé mal formé est refusé, sans exception et sans NaN dans 
     ...[true, [], [null, [0, 1, 0]], [[1, 0, "x"], [0, 1, 0]], [[1, 0], [0, 1]]].map((matrice) => degrade(matrice)),
     avec([null, arret]), avec(["x"]), avec([{ color: couleur(0) }]), avec([{ ...arret, position: "0" }]),
     avec([null], "shadow"), avec(["x"], "shadow"),
+    avec([{ position: 0 }, arret]), avec([{ position: 0, color: null }, arret]),
+    ...["offsetX", "offsetY", "blur", "spread", "color"].map((cle) => avec([{ ...OMBRE, [cle]: undefined }], "shadow")),
     texte({ textDecoration: "ONDULE" }), texte({ textDecoration: "__proto__" }),
   ];
   for (const document of fautifs) {

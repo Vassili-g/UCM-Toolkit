@@ -194,6 +194,17 @@ test('un point C30 tombe quand un C25 ou un C29 porte le même layer et le même
   assert.deepEqual(sansLesDoublonsDuMoteur([marge, kit('C29', 'paddingLeft')]).map(({ code }) => code), ['C29']);
 });
 
+test('un point C30 de rayon ou d’épaisseur tombe devant un C29 de coin ou de côté, sauf si son titre en nomme un autre', () => {
+  const restent = (titre: string, champ: string): string[] => sansLesDoublonsDuMoteur([moteurC30(titre), kit('C29', champ)]).map(({ code }) => code);
+  const rayon = 'Layer « Root », corner radius : aucune variable Figma n’est reliée.';
+  const epaisseur = 'Layer « Root », stroke weight : les côtés ont des épaisseurs différentes, et aucun n’est relié à une variable.';
+  for (const coin of ['cornerRadius', 'topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius']) assert.deepEqual(restent(rayon, coin), ['C29'], coin);
+  for (const cote of ['strokeWeight', 'strokeTopWeight', 'strokeRightWeight', 'strokeBottomWeight', 'strokeLeftWeight']) assert.deepEqual(restent(epaisseur, cote), ['C29'], cote);
+  const unCoin = 'Layer « Root », corner radius : certains côtés n’ont pas de variable exploitable (sans variable : top left corner radius).';
+  assert.deepEqual(restent(unCoin, 'topLeftRadius'), ['C29']);
+  assert.deepEqual(restent(unCoin, 'bottomRightRadius'), ['C30', 'C29'], 'un autre coin garde son point');
+});
+
 test('un point C30 posé sur la racine d’un variant tombe aussi : le kit la nomme layer, le moteur la nomme variant (générateur, G1 et G5)', () => {
   const kitRacine = (code: 'C25' | 'C29', champ: string): Constat => ({ ...kit(code, champ, 'v1'), variants: ['v1'], layers: ['v1'] });
   const racine = (titre: string): Constat => constatsDuMoteur(moteurAvec([point('variables', titre)], { 0: ['v1'] }), new Set(['v1']))[0];

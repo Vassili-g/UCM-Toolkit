@@ -240,6 +240,9 @@ function proprietesDuStyle(chemin, feuille, convertir, index, notes) {
     return Object.entries(champs).map(([nom, texte]) => [tokenCssVariable(`${chemin}.${nom}`), texte]);
   }
   if (!Array.isArray(valeur) || valeur.length === 0 || !valeur.every(objet)) return null;
+  // `initial` ne vaut que pour une propriété entière : au milieu d'une ombre ou d'un dégradé, il rend toute la déclaration invalide.
+  const requis = feuille.$type === "shadow" ? ["offsetX", "offsetY", "blur", "spread", "color"] : ["color", "position"];
+  if (!valeur.every((element) => requis.every((cle) => element[cle] !== undefined && element[cle] !== null))) return null;
   if (feuille.$type === "shadow") {
     const couches = valeur.map((couche) => [
       ...(cheminDeReference(couche.inset) !== null

@@ -125,3 +125,17 @@ test('un layer texte à remplissage mixte sous une variante qui force un mode ne
   const { contrat15 } = await assemblerEnVerifiant(doc, 'mode forcé sous un texte à remplissage mixte');
   assert.ok(pertesDeMode(contrat15).length >= 1, 'la perte du cadre est dite');
 });
+
+test('une couleur masquée, liée seule à la collection forcée, ne publie aucune perte, même si Figma répète sa liaison sur le calque', async () => {
+  const pertes = async (visible: boolean, repetee: boolean) => {
+    const doc = dessinerLaboratoire('mode-efficace');
+    const { props } = calqueDe(doc, 'pose-bis');
+    props.boundVariables = repetee ? { fills: [alias('theme-fond')] } : {};
+    props.fills = props.fills.map((peinture: Record<string, unknown>) => ({ ...peinture, visible }));
+    return pertesDeMode((await assemblerEnVerifiant(doc, 'mode forcé et couleur masquée')).contrat15).length;
+  };
+  for (const repetee of [false, true]) {
+    assert.equal(await pertes(true, repetee), 1, 'témoin : la couleur visible garde sa perte');
+    assert.equal(await pertes(false, repetee), 0);
+  }
+});

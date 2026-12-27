@@ -158,7 +158,8 @@ function constatDeLaPropagation(
   const plage = Array.isArray(homologue) ? liaison.plage : plageVisee(layer, liaison.plage, homologue);
   // Aucune plage du texte visé ne répond à celle du modèle : lier les bornes du modèle ne lierait qu'une partie des caractères.
   if (liaison.plage && !plage) return undefined;
-  const indiceDansLId = liaison.plage ? `p${liaison.plage.debut}-${liaison.plage.fin}` : liaison.indice === undefined ? '' : String(liaison.indice);
+  // La première peinture d'une plage garde un identifiant sans indice, sous lequel les réponses du designer sont déjà rangées.
+  const indiceDansLId = liaison.plage ? `p${liaison.plage.debut}-${liaison.plage.fin}${liaison.indice ? `:${liaison.indice}` : ''}` : liaison.indice === undefined ? '' : String(liaison.indice);
   const constat: Constat = {
     id: `C24:modele:${vise.id}:${Array.isArray(homologue) ? layer.id : homologue.id}:${liaison.champ}:${indiceDansLId}`,
     code: 'C24', type: 'corriger', famille: 'liaisons', variants: [vise.id], layers: Array.isArray(homologue) ? homologue.map(({ id }) => id) : [homologue.id],
@@ -179,7 +180,7 @@ function constatDeLaPropagation(
     if (cible.liaisons.some((entree) => !entree.surcharge && memeChamp(entree, { champ: liaison.champ, indice: liaison.indice, plage }))) return false;
     const peinture = liaison.champ === 'fills' || liaison.champ === 'strokes';
     // Le variant visé n'a pas cette peinture : elle est propre au modèle (Q-F3-7). Celle d'une plage de texte vit dans la plage.
-    if (peinture && !peintureDuLayer(cible, liaison.champ, liaison.plage !== undefined, liaison.indice)) return false;
+    if (peinture && !peintureDuLayer(cible, liaison, plageVisee(layer, liaison.plage, cible))) return false;
     // Une épaisseur ou un rayon qui ne se voit pas dans le variant visé (aucun contour visible) ne reçoit pas la liaison : C93 la retirerait.
     return estUnePieceInterne(releve) || !champSansEffet(cible, liaison.champ, lecturesDesPeintures(releve.lecture.manquees, cible.id));
   };
@@ -213,8 +214,8 @@ function plageVisee(modele: LayerLu, plage: LiaisonLue['plage'], vise: LayerLu):
   return plages.length === 1 && modele.texte?.plages.length === 1 ? { debut: plages[0].debut, fin: plages[0].fin } : undefined;
 }
 
-/** Le layer porte une peinture de ce champ : la sienne, ou celle d'une de ses plages de texte quand la liaison vise une plage. */
-function peintureDuLayer(layer: LayerLu, champ: string, deLaPlage: boolean, indice: number | undefined): boolean {
-  if (deLaPlage) return (layer.texte?.plages ?? []).some((plage) => plage.peintures.some((entree) => entree.champ === champ));
+/** Le layer porte la peinture que la liaison vise : la sienne, ou celle de la plage de texte `visee` quand la liaison vise une plage. */
+function peintureDuLayer(layer: LayerLu, { champ, indice, plage }: LiaisonLue, visee: LiaisonLue['plage']): boolean {
+  if (plage) return (layer.texte?.plages ?? []).some(({ debut, fin, peintures }) => debut === visee?.debut && fin === visee.fin && peintures.some((entree) => entree.champ === champ && entree.indice === (indice ?? 0)));
   return layer.peintures.some((entree) => entree.champ === champ && entree.indice === indice);
 }

@@ -28,6 +28,22 @@ test('témoin : calque entier, fills[0] lié et fills[1] en dur donnent un C25 s
   assert.deepEqual(constats.map((c) => c.faits.indice), [1]);
 });
 
+test('plage 0-5 : deux peintures en dur donnent deux constats distincts, et un token rouge ne se propose coché que pour la rouge (D19)', () => {
+  const colore: CatalogueDeReference = {
+    version: 1, library: null, collections: [{ cle: 'components', nom: 'components', role: 'components', modes: [{ id: 'l', nom: 'Light' }], etat: 'lue' }],
+    variables: [{ cle: 'fg', nom: 'radio/color/foreground', collection: 'components', type: 'COLOR', etat: 'presente', valeurs: { l: { valeur: rouge } } }],
+  };
+  const layer = {
+    ...base, id: 'texte', type: 'TEXT', peintures: [], liaisons: [],
+    texte: { style: null, plages: [{ debut: 0, fin: 5, fontSize: 24, fontWeight: 400, peintures: [peinture(0, rouge), peinture(1, bleu)], liaisons: [] }] },
+  } as LayerLu;
+  const constats = proposerLesCorrections({ ...releve(layer), jeu: { cle: 'radio', id: 'radio', nom: 'Radio' } }, colore, []).filter((c) => c.code === 'C25');
+  assert.deepEqual(constats.map((c) => [c.id, c.faits.indice, c.correction?.apres.cle, c.correction?.cible.indice, c.question?.candidats.map(({ cle }) => cle)]), [
+    ['C25:v0:texte:fills:p0-5', undefined, 'fg', undefined, undefined],
+    ['C25:v0:texte:fills:p0-5:1', 1, undefined, undefined, ['fg']],
+  ]);
+});
+
 test('plage 0-5 : fills[0] lié par une liaison de plage et fills[1] en dur donnent un C25', () => {
   const plage = { debut: 0, fin: 5 };
   const layer = {

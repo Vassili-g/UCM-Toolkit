@@ -113,6 +113,18 @@ export function constatsDuMoteur(moteur: Pick<ResultatInterne, 'warnings' | 'par
 /** Le nom du layer que le point désigne, s'il en désigne un. */
 const calqueDuPoint = ({ faits }: Constat): string | undefined => (typeof faits.calque === 'string' ? faits.calque : undefined);
 
+const COINS = { 'top left': 'topLeftRadius', 'top right': 'topRightRadius', 'bottom left': 'bottomLeftRadius', 'bottom right': 'bottomRightRadius' } as const;
+const COTES = { top: 'strokeTopWeight', right: 'strokeRightWeight', bottom: 'strokeBottomWeight', left: 'strokeLeftWeight' } as const;
+
+/**
+ * Les coins ou les côtés que C29 juge un par un. Un titre qui en nomme (« top left corner radius ») ne vaut que pour eux ; un titre qui nomme
+ * le groupe vaut pour tous.
+ */
+function partiesDuGroupe(nu: string, groupe: string, parties: Readonly<Record<string, string>>): string[] {
+  const nommees = Object.entries(parties).filter(([mot]) => new RegExp(`\\b${mot} ${groupe}`).test(nu)).map(([, champ]) => champ);
+  return nommees.length > 0 ? nommees : Object.values(parties);
+}
+
 /** Les champs Figma qu'un point de variable nomme dans son titre, sans les noms entre « ». */
 function champsDuPoint(titre: string, calque?: string): Set<string> {
   const nu = titreSansLesNoms(titre, calque);
@@ -120,12 +132,12 @@ function champsDuPoint(titre: string, calque?: string): Set<string> {
   const ajouter = (motif: RegExp, ...noms: string[]): void => { if (motif.test(nu)) for (const nom of noms) champs.add(nom); };
   ajouter(/\bfills?\b/, 'fills');
   ajouter(/\bstrokes?\b(?! ?weight)/i, 'strokes');
-  ajouter(/stroke ?weight/i, 'strokeWeight');
+  ajouter(/stroke ?weight/i, 'strokeWeight', ...partiesDuGroupe(nu, 'stroke weight', COTES));
   ajouter(/\bpadding\b/, 'paddingLeft', 'paddingRight', 'paddingTop', 'paddingBottom');
   for (const nom of ['paddingLeft', 'paddingRight', 'paddingTop', 'paddingBottom', 'itemSpacing', 'counterAxisSpacing', 'cornerRadius']) ajouter(new RegExp(`\\b${nom}\\b`), nom);
   ajouter(/vertical gap/, 'counterAxisSpacing');
   if (/(?<!vertical )\bgap\b/.test(nu)) champs.add('itemSpacing');
-  ajouter(/\bradius\b/i, 'cornerRadius');
+  ajouter(/\bradius\b/i, 'cornerRadius', ...partiesDuGroupe(nu, 'corner radius', COINS));
   return champs;
 }
 
