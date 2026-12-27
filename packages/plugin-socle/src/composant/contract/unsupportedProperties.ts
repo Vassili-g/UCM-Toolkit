@@ -664,7 +664,10 @@ export function reglagesVisuelsNonPortes(node: SceneNode, opacites: OpacitesDesV
         ? [propriete === 'blendMode' ? champDuNoeud(node, propriete) : undefined, ...(['fills', 'strokes'] as const).map(champ => peinturesVisibles(node, champ)?.map(p => propriete === 'opacity' ? opaciteDuDesigner(p, opacites) : p.blendMode))]
         : PERTES_DE_PEINTURE[propriete]
           ? reglagesDesPeinturesNonPortees(node).filter(p => p.propriete === propriete).map(p => p.valeur)
-          : champDuNoeud(node, propriete),
+          : propriete === 'relativeTransform'
+            // Le miroir et l'inclinaison sont dans la partie 2×2 : un calque que la mise en page déplace garde la même perte.
+            ? champDuNoeud<readonly (readonly number[])[]>(node, propriete)?.map(([x, y]) => [x, y])
+            : champDuNoeud(node, propriete),
   }));
   if (espacementDesLignesAutomatique(node)) reglages.push({ propriete: 'counterAxisAlignContent', valeur: champDuNoeud(node, 'counterAxisAlignContent') });
   return reglages;

@@ -124,7 +124,7 @@ function constatsDuProprietaireExpose(proprietaire: ProprietaireLu, pieces: Read
     const reglesIcone = edition?.icones.filter((r) => r.nom === origine.calque) ?? [];
     const regle = reglesIcone[0];
     if (!(regle ? regle.tailles : edition?.tailles) || reglesIcone.length > 1) continue;
-    const fixes = edition?.fixes.filter((r) => r.cible === origine.cle) ?? [];
+    const fixes = edition?.fixes.filter((r) => r.cible === origine.cle || r.cible === cleDeRegle(origine.cle)) ?? [];
     if (fixes.length !== 1) continue;
     const id = `C106:${releve.jeu.id}:${origine.cle}`;
     const nature = origine.taille ? 'taille' : 'icone';

@@ -141,3 +141,18 @@ test('un masque ajouté à la racine d’une pièce appartient au seul renvoi de
   assert.equal(pertes.length, 1);
   assert.equal(pertes[0].contractPath, 'variants[0].pieces[0]');
 });
+
+test('un miroir hérité de la pièce que la mise en page déplace dans l’occurrence ne redit pas sa perte ; un miroir ajouté la dit', async () => {
+  const pertes = async (maitre: number[][], copie: number[][]) => {
+    const doc = dessinerLaboratoire('imbrique');
+    calqueDe(doc, 'cadre-0').props.relativeTransform = maitre;
+    calqueDe(doc, idDeCopie('pose', 'cadre-0')).props.relativeTransform = copie;
+    const { contrat } = await analyserLeDessin(doc);
+    return (contrat.meta.diagnostics ?? []).filter((d: any) => d.figma?.property === 'relativeTransform').map((d: any) => d.contractPath);
+  };
+  const miroir = (x: number) => [[-1, 0, x], [0, 1, 0]];
+  const memePosition = await pertes(miroir(20), miroir(20));
+  assert.equal(memePosition.length, 1);
+  assert.deepEqual(await pertes(miroir(20), miroir(32)), memePosition);
+  assert.equal((await pertes([[1, 0, 0], [0, 1, 0]], miroir(20))).length, 1);
+});

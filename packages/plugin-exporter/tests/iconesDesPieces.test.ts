@@ -15,7 +15,7 @@ import { champsInvalidesDuContrat, refusDesPieces, valideurDeSchema } from '@ucm
 import type { Contract, IconDefinition, PieceEntry, PieceReference } from '@ucm-kit/core/format';
 import { CONTRACT_VERSION } from '@ucm-kit/core/format';
 import { ajouterUneRegleIcone, dessinerLaboratoire, exposerLeSigne, GLYPHE_DE_SIGNE, type DessinLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
-import { calqueDe, echanger, idDeCopie, instancier } from '../../plugin-socle/tests/generateur/capacites';
+import { calqueDe, echanger, idDeCopie, instancier, poserUnCalque } from '../../plugin-socle/tests/generateur/capacites';
 import { ref } from '../../plugin-socle/tests/generateur/modele';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
 import { assemblerLeDocument as assemblerLeDocumentBrut } from './aides/documentDuBanc';
@@ -426,6 +426,25 @@ test('une icône de dépendance exposée garde la prop d’échange exposée, sa
   assert.equal(contrat15.icons?.iconeGauche.visibilityProp, 'iconLeft');
   assert.deepEqual(iconesDeLHote(contrat15), [], 'aucune seconde prop pour la même icône');
   assert.deepEqual(propsDuSlot(contrat15, 'icone-gauche').filter(([, p]) => p.type === 'icon'), []);
+});
+
+test('une icône de dépendance exposée dans un cadre garde la prop d’échange exposée, sans prop d’icône de synthèse', async () => {
+  const doc = dessinerLaboratoire('icone-hote');
+  exposerLeSigne(doc, [['icone-v', 'v'], ['icone-v-bis', 'v-bis']]);
+  for (const id of ['v', 'v-bis']) {
+    const icone = calqueDe(doc, `icone-${id}`);
+    const cadre = poserUnCalque(doc, id, { id: `cadre-${id}`, type: 'FRAME', name: 'Contenu', props: { layoutMode: 'HORIZONTAL', layoutSizingHorizontal: 'HUG', layoutSizingVertical: 'HUG' } } as never, 0);
+    const variant = calqueDe(doc, id);
+    variant.children = variant.children.filter((enfant: string) => enfant !== icone.id);
+    icone.parent = cadre.id;
+    cadre.children.push(icone.id);
+  }
+  const { contrat15 } = await assemblerLeDocument(doc);
+  estValide(contrat15, 'icône exposée dans un cadre');
+  const echanges = Object.entries(contrat15.props ?? {}).filter(([, prop]) => prop.type === 'instance-swap');
+  assert.deepEqual(echanges.map(([, prop]) => prop.source?.slotPath), [['contenu', 'icone-gauche']]);
+  assert.deepEqual(iconesDeLHote(contrat15), [], 'aucune seconde prop pour la même icône');
+  assert.equal(contrat15.icons?.iconeGauche.runtimeProp, echanges[0][0], 'la règle reprend la prop exposée');
 });
 
 test('une icône de pièce exposée garde la prop d’échange de la pièce, et l’hôte ne reçoit aucune prop d’icône', async () => {

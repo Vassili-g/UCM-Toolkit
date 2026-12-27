@@ -73,18 +73,18 @@ function iconSize(layer: IconLayerSummary, warnings: string[]): string | undefin
 }
 
 /**
- * La prop d'échange qu'une instance exposée remonte jusqu'au propriétaire pour piloter le glyphe du calque qui occupe `slot`, ou
- * undefined quand aucune ou plusieurs props d'échange visent ce slot.
+ * La prop d'échange qu'une instance exposée remonte jusqu'au propriétaire pour piloter le glyphe du calque que range `chemin`,
+ * ou undefined quand aucune ou plusieurs props d'échange visent ce chemin.
  *
  * Le calque d'une instance de dépendance exposée n'a pas de `swapProps` chez son propriétaire : Figma relie son glyphe à la prop de la
- * dépendance, que `poserLesProprietesExposees` a déjà publiée avec une `source` vers ce slot. Le slot est le chemin publié du calque,
- * le même que celui de `source.slotPath`. Deux props d'échange au même slot ne disent pas laquelle pilote le glyphe : la règle garde
+ * dépendance, que `poserLesProprietesExposees` a déjà publiée avec une `source` vers ce calque. Le chemin est le chemin publié du
+ * calque, segments joints par `/`, le même que celui de `source.slotPath`. Deux props d'échange au même chemin ne disent pas laquelle pilote le glyphe : la règle garde
  * alors sa prop de synthèse, comme avant.
  */
-function proprieteExposeeQuiPilote(props: Record<string, ContractProp>, slot: string | undefined): string | undefined {
-  if (!slot) return undefined;
+function proprieteExposeeQuiPilote(props: Record<string, ContractProp>, chemin: string | null | undefined): string | undefined {
+  if (!chemin) return undefined;
   const cles = Object.entries(props)
-    .filter(([, prop]) => prop.type === 'instance-swap' && prop.source?.slotPath.length === 1 && prop.source.slotPath[0] === slot)
+    .filter(([, prop]) => prop.type === 'instance-swap' && prop.source?.slotPath.join('/') === chemin)
     .map(([cle]) => cle);
   return cles.length === 1 ? cles[0] : undefined;
 }
@@ -281,7 +281,7 @@ export function mergeIconRules(
     }
     // Une instance de dépendance exposée publie déjà son échange de glyphe, avec une `source` : une prop `icon` de synthèse en ferait
     // un doublon pour la même icône.
-    const exposee = proprieteExposeeQuiPilote(props, slot);
+    const exposee = proprieteExposeeQuiPilote(props, layer.chemins ? (layer.chemins.length === 1 ? layer.chemins[0] : undefined) : slot);
     if (exposee) {
       poserLaPropRuntime(exposee);
       continue;

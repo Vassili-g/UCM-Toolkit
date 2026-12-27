@@ -8,6 +8,7 @@
  */
 import { propByName } from './parsers';
 import { pousserSansNode } from './localisation';
+import { cleViseeParLaRegle } from './rulesModel';
 import type { ContractProp, StateModel } from '@ucm-kit/core/format';
 
 export function mergeEnumDefaults(
@@ -26,7 +27,7 @@ export function mergeEnumDefaults(
       });
       continue;
     }
-    const prop = propByName(props, propName);
+    const prop = propByName(props, cleViseeParLaRegle(props, propName));
     if (!prop || prop.type !== 'enum') {
       pousserSansNode(warnings, `Règle @default « ${propName} »`, {
         famille: 'regles',

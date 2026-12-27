@@ -17,6 +17,7 @@ import { CALQUES_DU_KIT_DE_REGLES, nomCompacte, sorteDeLImbrique } from '@ucm-ki
 import { porteLeNom, rulesContainerOwner } from './extractRules';
 import { estUnePieceInterne } from './imbriques';
 import type { ExtractedRules } from './extractRules';
+import { cleViseeParLaRegle } from './rulesModel';
 import { buildVariantMatrixParEtapes } from './componentTree';
 import { avecArretAuxPieces, getAllNodes, hasAncestorIn } from './exportableNodes';
 import type { ComposedInstances } from './exportableNodes';
@@ -768,8 +769,9 @@ async function surfaceAvecExpositions(
         // L'échange exposé qu'une règle `@icons` déclare modifiable porte le glyphe de son icône : `@fixed` ne le retire pas.
         const modifiables = new Set(iconRules.flatMap(({ iconName, policy }) => (policy === 'modifiable' ? [iconName] : [])));
         const portees = new Set(exposees.originesDeRegles.flatMap(({ cle, calque }) => (modifiables.has(calque) && props[cle]?.type === 'instance-swap' ? [cle] : [])));
-        const decision = calculerLesPropsFixes(props, regles.fixedProps, portees, iconRules, exposees.originesDeRegles, iconSizeRules);
-        const retirees = retirerLesPropsFixes(props, regles.fixedProps, portees, [], decision);
+        const ciblesFixees = regles.fixedProps.map((cible) => cleViseeParLaRegle(props, cible));
+        const decision = calculerLesPropsFixes(props, ciblesFixees, portees, iconRules, exposees.originesDeRegles, iconSizeRules);
+        const retirees = retirerLesPropsFixes(props, ciblesFixees, portees, [], decision);
         const gardees = exposees.posees.filter(({ cle }) => !retirees.includes(cle));
         posees.set(proprietaire.id, gardees);
         return modeleDeLaSurface(direct, props, gardees, exposees.taillesDIcones);

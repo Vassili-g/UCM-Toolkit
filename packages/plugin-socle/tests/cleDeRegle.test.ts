@@ -5,8 +5,11 @@ import test from 'node:test';
 import type { ContractProp } from '@ucm-kit/core/format';
 
 import { mergeBooleanDescriptions } from '../src/composant/contract/mergeBooleanDescriptions';
+import { mergeEnumDefaults } from '../src/composant/contract/mergeEnumDefaults';
 import { mergePropDescriptions } from '../src/composant/contract/mergePropDescriptions';
-import { buildRules, cleDeRegle } from '../src/composant/contract/rulesModel';
+import { buildRules, cleDeRegle, cleViseeParLaRegle } from '../src/composant/contract/rulesModel';
+import { extractContractPropertyModel } from '../src/composant/contract/parsers';
+import { modeleDeRegles } from '../src/composant/template/modele';
 import { normalizePropKey } from '../src/composant/analyse/proprietesEtEtats';
 
 /** La propriété Figma, la clé que le contrat lui donne, le texte de la règle et la clé de ce texte. */
@@ -67,4 +70,31 @@ test('P1 : l’Exporter avertit d’une règle @prop écrite icon_position pour 
   mergePropDescriptions(rattachee, null, buildRules([{ tag: 'prop', prop: 'Icon Position.left', content: 'À gauche.' }]).propDescriptions, aucun);
   assert.deepEqual(aucun, []);
   assert.deepEqual(rattachee.iconPosition, { type: 'enum', values: ['left', 'right'], default: 'left', descriptions: { left: 'À gauche.' } });
+});
+
+test('les règles que « Créer les règles » pose sur des propriétés françaises entrent dans le contrat', () => {
+  const { props } = extractContractPropertyModel({
+    'Icône à gauche#1:2': { type: 'BOOLEAN', defaultValue: true },
+    'Type élément': { type: 'VARIANT', defaultValue: 'Carte', variantOptions: ['Carte', 'Liste'] },
+  } as never, []);
+  const cibles = modeleDeRegles('Button', { props } as never).sections.flatMap(({ elements }) => elements.flatMap((element) => (
+    element.genre === 'regle' && element.cible && (element.tag === 'prop' || element.tag === 'boolean') ? [{ tag: element.tag, prop: element.cible }] : [])));
+  assert.deepEqual(cibles.map(({ prop }) => prop).sort(), ['icôneÀGauche', 'typeÉlément.carte', 'typeÉlément.liste']);
+  const regles = buildRules([...cibles.map((regle) => ({ ...regle, content: `Pour ${regle.prop}.` })), { tag: 'default', content: '', prop: 'typeÉlément.carte' }]);
+  const warnings: string[] = [];
+  mergePropDescriptions(props, null, regles.propDescriptions, warnings, { composant: 'Button', redigees: cibles.map(({ prop }) => prop) });
+  mergeBooleanDescriptions(props, regles.booleanDescriptions, warnings);
+  mergeEnumDefaults(props, regles.enumDefaults, warnings);
+  assert.deepEqual(warnings, []);
+  assert.deepEqual(props['icôneÀGauche'], { type: 'boolean', default: true, description: 'Pour icôneÀGauche.' });
+  assert.deepEqual(props['typeÉlément'], {
+    type: 'enum', values: ['carte', 'liste'], default: 'carte', descriptions: { carte: 'Pour typeÉlément.carte.', liste: 'Pour typeÉlément.liste.' },
+  });
+});
+
+test('une clé publiée égale à la cible passe avant une clé qui se relit pareil, et deux clés qui se relisent pareil n’en désignent aucune', () => {
+  assert.equal(cleViseeParLaRegle({ isAButton: 1, isAbutton: 1 }, 'isAbutton'), 'isAbutton');
+  assert.equal(cleViseeParLaRegle({ isAButton: 1 }, cleDeRegle('isAButton')), 'isAButton');
+  assert.equal(cleViseeParLaRegle({ 'àÉÀb': 1, 'àÉàb': 1 }, 'àéàb'), 'àéàb');
+  assert.equal(cleViseeParLaRegle({ iconLeft: 1 }, 'iconleft'), 'iconleft');
 });

@@ -89,7 +89,7 @@ export async function extractDependencyIconLayers(
   chemins: ReadonlyMap<ComponentNode, PublishedNodePaths>,
   maitres: ReadonlyMap<string, ComponentNode>,
 ): Promise<IconLayerSummary[]> {
-  const resumes = new Map<string, IconLayerSummary & { glyphesLus: Array<string | null> }>();
+  const resumes = new Map<string, IconLayerSummary & { chemins: Array<string | null>; glyphesLus: Array<string | null> }>();
   for (const entree of matrix.variants) {
     const occurrences = new Map<string, number>();
     const glyphesDeLEntree = new Map<string, string | null>();
@@ -98,7 +98,7 @@ export async function extractDependencyIconLayers(
       await respirerSiBesoin();
       const nom = nomDIcone(champDuNoeud<string>(noeud, 'name'));
       occurrences.set(nom, (occurrences.get(nom) ?? 0) + 1);
-      const resume = resumes.get(nom) ?? { figmaLayer: nom, visibilityProps: [], swapProps: [], maximumOccurrences: 0, slots: [], sizes: [null], variants: [], variantNodeIds: [], totalVariants: matrix.variants.length, glyphesLus: [] };
+      const resume = resumes.get(nom) ?? { figmaLayer: nom, visibilityProps: [], swapProps: [], maximumOccurrences: 0, slots: [], chemins: [], sizes: [null], variants: [], variantNodeIds: [], totalVariants: matrix.variants.length, glyphesLus: [] };
       resumes.set(nom, resume);
       const references = champDuNoeud<SceneNode['componentPropertyReferences']>(noeud, 'componentPropertyReferences');
       const visible = references?.visible ? normalizePropKey(references.visible) : null;
@@ -108,6 +108,8 @@ export async function extractDependencyIconLayers(
       if (!resume.visibilityProps.includes(visible)) resume.visibilityProps.push(visible);
       if (!resume.swapProps.includes(echange)) resume.swapProps.push(echange);
       if (!resume.slots.includes(slot)) resume.slots.push(slot);
+      const cheminJoint = chemin?.join('/') ?? null;
+      if (!resume.chemins.includes(cheminJoint)) resume.chemins.push(cheminJoint);
       glyphesDeLEntree.set(nom, await glypheDe(noeud, composed, maitres) ?? null);
     }
     for (const [nom, compte] of occurrences) {

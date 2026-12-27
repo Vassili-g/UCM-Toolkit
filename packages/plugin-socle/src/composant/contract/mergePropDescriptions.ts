@@ -9,7 +9,7 @@
  */
 import { propByName } from './parsers';
 import { noterLesParties, pointDe, pousserSansNode } from './localisation';
-import { cleDeRegle } from './rulesModel';
+import { cleDeRegle, cleViseeParLaRegle } from './rulesModel';
 import type { PointACorriger } from './localisation';
 import type { ContractProp, StateModel } from '@ucm-kit/core/format';
 
@@ -74,7 +74,7 @@ export function mergePropDescriptions(
       continue;
     }
 
-    const prop = propByName(props, cleDeRegle(propName));
+    const prop = propByName(props, cleViseeParLaRegle(props, propName));
     const redigees = cibles?.redigees.filter((cible) => cleDeRegle(cible.slice(0, cible.indexOf('.'))) === cleDeRegle(propName)) ?? [];
     if ((!prop || prop.type !== 'enum') && cibles && redigees.length > 0) {
       for (const cible of redigees) {

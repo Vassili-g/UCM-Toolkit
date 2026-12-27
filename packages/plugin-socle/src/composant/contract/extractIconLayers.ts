@@ -40,6 +40,11 @@ export type IconLayerSummary = {
    * aucun enfant direct du node de layout, donc à aucun slot.
    */
   slots: Array<string | null>;
+  /**
+   * Pour une instance de dépendance : ses chemins de slots distincts à travers la matrice, segments joints par `/`. Une instance rangée
+   * dans un cadre n'a aucun `slot`, et son chemin retrouve encore la prop d'échange qu'elle expose.
+   */
+  chemins?: Array<string | null>;
   /** Tokens de taille distincts relevés sur le calque ; `null` si aucun. */
   sizes: Array<string | null>;
   /** Combinaisons exactes d'axes dans lesquelles le calque existe. */

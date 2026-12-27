@@ -23,6 +23,20 @@ export function cleDeRegle(texte: string): string {
   return normalizePropKey(texte.trim());
 }
 
+/**
+ * La clé publiée que vise une règle, ou `cible` quand aucune ne lui répond. Une clé publiée relue comme une cible peut changer : « Icône à
+ * gauche » publie `icôneÀGauche`, que `cleDeRegle` rend `icôneàgauche`. « Créer les règles » écrit la clé publiée : à défaut d'une clé
+ * égale, la règle vise donc la seule clé qui se relit comme elle.
+ */
+export function cleViseeParLaRegle(props: Readonly<Record<string, unknown>>, cible: string): string {
+  const cles = Object.keys(props);
+  if (cles.includes(cible)) return cible;
+  const lue = cleDeRegle(cible);
+  if (cles.includes(lue)) return lue;
+  const proches = cles.filter((cle) => cleDeRegle(cle) === lue);
+  return proches.length === 1 ? proches[0] : cible;
+}
+
 /** Reconnaît un tag porté par une valeur de variante Figma. */
 export function ruleTagFromValue(value: string): RuleTag | null {
   const match = tagDeValeur.exec(value);
