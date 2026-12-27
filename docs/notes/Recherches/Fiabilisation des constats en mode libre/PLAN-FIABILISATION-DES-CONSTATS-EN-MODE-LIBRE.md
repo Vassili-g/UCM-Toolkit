@@ -172,6 +172,21 @@ Mesures L1 à L8 et décisions L-D1 à L-D9 : section « Constats lisibles par u
 - [x] 11.9 (2cac7bd5b) Question des dossiers de composants, posée une fois par fichier et modifiable dans la Configuration. Sans réponse, aucune carte de composant. Dépend de : 11.1.
 - [x] 11.10 (2cac7bd5b) Même réponse pour les cartes dans le même cas (L-D5). Choix d'une variable depuis la carte quand aucune correction n'est exacte, sans variable proposée d'avance. Dépend de : 11.8.
 - [x] 11.11 (2cac7bd5b) Rejeu du rapport, suites, versions, publication, `npm run build:plugin -- architect`. Dépend de : 11.2, 11.6, 11.8, 11.9, 11.10.
-- [ ] 11.12 (mainteneur) Recette dans Figma sur la library de référence. Dépend de : 11.11.
+- [x] 11.12 (mainteneur) Recette dans Figma sur la library de référence. Faite le 27 décembre ; ses retours sont l'étape 12. Dépend de : 11.11.
 - [x] 11.13 (2cac7bd5b) Audit continu : l'unité `constats-d-alias-lisibles`, de niveau 1, avec la lentille `parcours` (`scripts/audit-continu/carte-definition.mjs`).
 - [ ] 11.14 Premier passage de l'audit continu sur cette unité, et correction des constats confirmés. L'audit lit `main`. Dépend de : 11.11.
+
+## Étape 12. Constats justes et vérifiés
+
+Retour de la recette 11.12, le 27 décembre : le panneau garde trop de cartes. Trois passes avec des contradicteurs ont relu les 49 cartes du rapport sur les données : 28 justes, 12 imprécises, 9 fausses. Le mainteneur a accepté les six corrections, les quatre améliorations et le nouveau constat (« oui »).
+
+- Une paire de couleurs est une hypothèse. Le moteur la nomme dans un titre et cherche une réponse partielle seulement quand les scopes disent le texte et le fond, ou quand le dossier contient exactement deux couleurs. Dans un autre dossier, la carte liste seulement les contrastes qui passeraient sous 3, à vérifier.
+- Les défauts d'un composant restent dans sa carte. Réunir d'office par composant reste écarté : aucun fait ne prouve qu'un dossier est un composant. La question arrive cochée et dit son effet.
+
+- [ ] 12.1 Kit, justesse. Valeur de chaque mode au lieu de la première ; contraste selon la règle ci-dessus ; variables de même couleur proposées avant celle que les autres modes désignent ; compte d'un dossier hors règle sur toutes les variables des autres dossiers ; raison d'une absence (library lue en partie, variable écartée) ; une carte par collection pour les corrections sans effet et pour les valeurs sans variable, hors carte de composant. Dépend de : rien. Agent : Codex, effort `high`.
+- [ ] 12.2 Architect, copies d'une variable de library. Deux variables de même clé publiée et d'identifiants différents gardent chacune leurs valeurs, et un lien se résout par son identifiant. Dépend de : rien. Agent : Codex.
+- [ ] 12.3 Kit, nouveau constat : les paires d'un dossier de deux couleurs dont le contraste est sous 3 dans un mode et atteint 4,5 dans la majorité des modes. Une carte par mode, dans Valeurs, sans correction, comptée dans la seule collection qui porte la cause. Dépend de : 12.1. Agent : Codex.
+- [ ] 12.4 Panneau d'Architect : une ligne par valeur, aperçu de la réponse choisie, chemin de la variable visée pour un lien entre dossiers, question des composants cochée d'avance avec son effet, nom du mode masqué quand la collection n'en a qu'un, nombre de styles compté comme dans Figma, titre du dossier à deux noms, carte des paires peu contrastées. Galerie et test jusqu'à l'écriture. Dépend de : 12.1, 12.3. Agent : Codex, relu par la conversation principale.
+- [ ] 12.5 (mainteneur) Valider les textes nouveaux. Dépend de : 12.4.
+- [ ] 12.6 Rejeu du rapport, suites, versions, publication, `npm run build:plugin -- architect`. Dépend de : 12.2, 12.4, 12.5.
+- [ ] 12.7 (mainteneur) Recette dans Figma sur la library de référence. Dépend de : 12.6.
