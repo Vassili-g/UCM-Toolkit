@@ -140,6 +140,43 @@ Les corrections proposées ici suivent la règle D7 de P46 : une correction n'es
 - Correction : une variable de même chemin relatif dans le groupe déclaré, de même valeur et de même scope, donne une correction ; décochée si la valeur rendue change. Sans candidat, un constat « à vérifier » avec « Garder tel quel ».
 - Test : une série de quatre styles déclarés aux groupes `n1` à `n4`, dont le style `n4` lie un champ à `n1/etalement`, rend un constat et la correction vers `n4/etalement`. Sans déclaration, aucun constat.
 
+## Constats lisibles par un designer débutant
+
+Le mainteneur demande des constats qu'un designer comprend et corrige sans connaître UCM Architect. La maquette et les mesures contiennent des noms du fichier client, donc elles restent dans `_local/constats-clairs/`.
+
+### Mesures sur la library de référence
+
+| N° | Fait |
+|---|---|
+| L1 | Le panneau affiche 59 cartes, sur 27 800 px de haut. Un même composant a des défauts dans plusieurs cartes. |
+| L2 | 196 des 284 liens d'alias corrigés changent la couleur affichée. La carte montre deux chemins, sans couleur. |
+| L3 | 55 de ces liens font passer un contraste de 4,5 ou plus à moins de 3. |
+| L4 | Le kit signale les pertes de contraste, jamais les gains. Il ne signale pas un texte illisible avant et après la correction. |
+| L5 | 64 styles de texte sur 108 changent de taille ou d'interligne dans un frame sans mode, une fois liés. La carte ne donne pas les valeurs, et 13 cartes posent la même question. |
+| L6 | 69 cases arrivent cochées. Aucune ne change l'apparence, et le plugin ne le dit pas. |
+| L7 | « Vous avez choisi » revient 34 fois. Un collègue a souvent fait ce réglage. |
+| L8 | Une carte par objet donne 38 cartes : 19 composants, 14 groupes de variables, 1 carte de styles de texte et 4 styles d'ombre. Une carte de variables porte entre un et quatre points. |
+
+### Décisions du mainteneur
+
+| N° | Décision |
+|---|---|
+| L-D1 | Une seule carte réunit les défauts d'un composant, même quand plusieurs règles le concernent. |
+| L-D2 | Une correction qui rend un texte illisible devient une question, sans réponse cochée. La réponse qui garde le lien vient en premier. |
+| L-D3 | Appliquer écrit seulement ce qui ne change rien à l'écran. Une réponse s'écrit par son bouton Valider. Cette décision remplace la correction décochée de la règle du plan. |
+| L-D4 | Un dossier hors règle ne pose plus de question quand aucune variable de la collection visée n'a ses valeurs. Il reste visible dans la Configuration. |
+| L-D5 | Après une réponse, la carte propose la même réponse aux cartes dans le même cas, avec leur liste. Une carte dont un texte devient illisible n'y figure jamais. |
+| L-D6 | La carte nomme les deux couleurs comparées. Les scopes de Figma écartent une paire quand ils sont réglés. |
+| L-D7 | La carte montre le texte sur son fond, avant et après, avec son contraste, marque par marque. |
+| L-D8 | Les styles de texte qui ont le même défaut donnent une seule question, avec les valeurs d'un frame sans mode. |
+| L-D9 | La règle du fichier s'affiche une fois par section, avec « Modifier la règle ». |
+
+### Carte proposée
+
+La carte porte un objet : un composant, un groupe de variables, un style ou un ensemble de styles. L'en-tête donne le type de l'objet, son nom et sa collection. Chaque défaut est une ligne qui s'ouvre, avec un état : À décider, À faire dans Figma ou Prêt. Les lignes gardent cet ordre. Une ligne Prêt porte une case pour le lot et une case par variable. Les renommages de la rubrique Noms et les erreurs de lecture gardent leur forme actuelle.
+
+Trois points attendent le mainteneur : la carte par objet, l'ouverture d'un seul point à l'arrivée et la question « Quels dossiers contiennent vos composants ? ». Le plugin ne lit pas le mot « components ». Sans réponse à cette question, la carte dit « Groupe de variables ».
+
 ## Hors de P58
 
 | Défaut | Porteur |
