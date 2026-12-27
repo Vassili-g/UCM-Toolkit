@@ -64,6 +64,8 @@ export function creerBoucle({ moteurs, suivi = SUIVI, maintenant = () => new Dat
   let teamclaude = null;
   let dernierSuivi = null;
   let attenteDite = false;
+  // Vrai après une préparation ratée : le clone est incomplet jusqu'à la prochaine réussie.
+  let cloneIncomplet = false;
 
   const heure = () => { const d = new Date(maintenant()); return d.getHours() * 60 + d.getMinutes(); };
   const iso = () => new Date(maintenant()).toISOString();
@@ -301,6 +303,7 @@ export function creerBoucle({ moteurs, suivi = SUIVI, maintenant = () => new Dat
   // Rend faux quand aucune session ne doit partir : le clone est à refaire, ou l'autre moteur doit finir avant qu'il bouge.
   async function suivreMain() {
     if (sessions.size) {
+      if (cloneIncomplet) return false;
       if (dernierSuivi === null || new Date(maintenant()) - dernierSuivi < RETARD_MAX_MS) return true;
       let retard = false;
       try { retard = await suivi.enRetard({ clone, dossier }); } catch (e) { await log('ERREUR', `Avance de main illisible : ${e.message.split('\n')[0]}`); }
@@ -312,13 +315,14 @@ export function creerBoucle({ moteurs, suivi = SUIVI, maintenant = () => new Dat
       const { commit, change, carte, rattaches = [], motifsVides = [] } = await suivi.suivre({ clone, dossier });
       dernierSuivi = new Date(maintenant());
       attenteDite = false;
+      cloneIncomplet = false;
       if (change) {
         await log('INFO', `Clone sur ${commit.slice(0, 9)}, carte de ${carte.unites.length} unités.`);
         for (const r of rattaches) await log('INFO', `Fichier nouveau ${r.fichier} rattaché à ${r.unite}.`);
         for (const m of motifsVides) await log('INFO', `Motif de la carte sans fichier : ${m}.`);
       }
       return true;
-    } catch (e) { await log('ERREUR', `Clone ou carte non mis à jour, aucun lancement : ${e.message.split('\n').slice(0, 3).join(' ')}`); return false; }
+    } catch (e) { cloneIncomplet = true; await log('ERREUR', `Clone ou carte non mis à jour, aucun lancement : ${e.message.split('\n').slice(0, 3).join(' ')}`); return false; }
   }
 
   async function bilan() {

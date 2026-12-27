@@ -9,6 +9,8 @@ const ancien = JSON.stringify({ espacement: { petit: { $type: 'number', $value: 
 const illisibles = {
   conflit: '<<<<<<< HEAD\n{"a":1}\n=======\n{"a":2}\n>>>>>>> autre\n',
   null: 'null',
+  nombre: '42',
+  liste: '[]',
   vide: '',
 };
 

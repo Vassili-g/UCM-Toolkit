@@ -10,7 +10,7 @@ const fond = (r: number, variable?: string): CalqueProjete['fills'] => [{
   type: 'SOLID', color: { r, g: 0.5, b: 0.25 }, ...(variable ? { variables: { color: variable } } : {}),
 }];
 
-function balise(surcharge: Partial<CalqueProjete> = {}, champs: Record<string, number | string | boolean> = {}): ProjectionDuComposant {
+function balise(surcharge: Partial<CalqueProjete> = {}, champs: CalqueProjete['champs'] = {}): ProjectionDuComposant {
   return {
     jeu: {
       nom: 'BaliseAction',
@@ -138,4 +138,13 @@ test('les familles de calques', () => {
   assert.equal(familleDeCalque('TEXT'), 'texte');
   assert.equal(familleDeCalque('__proto__'), 'autre');
   assert.equal(CHAMPS_DE_MISE_EN_PAGE_HACHES.length, 20);
+});
+
+test('le décalage lié d’une ombre se hache par sa variable, et le décalage libre par sa valeur', () => {
+  const ombre = (x: number, y: number, variables: Record<string, string>) => empreinteDuComposant(balise({}, { effects: [{ type: 'DROP_SHADOW', radius: 4, offset: { x, y }, variables }] }));
+  const xLie = { offsetX: 'VariableID:1/5' };
+  assert.equal(ombre(2, 2, xLie), ombre(8, 2, xLie));
+  assert.notEqual(ombre(2, 2, xLie), ombre(2, 8, xLie));
+  assert.equal(ombre(2, 2, { offsetY: 'VariableID:1/5' }), ombre(2, 8, { offsetY: 'VariableID:1/5' }));
+  assert.notEqual(ombre(2, 2, xLie), ombre(2, 2, { offsetX: 'VariableID:1/7' }));
 });

@@ -205,6 +205,20 @@ test('un clone non préparé ne lance aucune session', async t => {
   await w.boucle.tour(); await w.boucle.pret();
   assert.equal(w.lances.length, 2);
 });
+test('une préparation ratée retient les sessions même quand la synthèse tourne', async t => {
+  const w = await monde(t);
+  await mkdir(join(w.dossier, 'constats'), { recursive: true });
+  await writeFile(join(w.dossier, 'constats', 'u1-001.json'), JSON.stringify({ id: 'u1-001', unite: 'u1', ...brut, trouve: { moteur: 'claude', date: '2026-12-20' }, statut: 'confirme', jugements: [] }));
+  w.suivi.panne = true;
+  await w.boucle.demarrer(); await w.boucle.pret();
+  assert.deepEqual(w.lances.map(({ tache }) => tache.type), ['synthese']);
+  w.suivi.panne = false;
+  await w.boucle.tour(); await w.boucle.pret();
+  assert.equal(w.lances.length, 1);
+  w.lances[0].resoudre(fin()); await attendre(); await w.boucle.pret();
+  assert.ok(w.lances.length > 1);
+  await w.boucle.interrompre('fin du test');
+});
 async function avecLot(t) {
   const w = await monde(t, { heure: [18, 0] });
   await mkdir(join(w.dossier, 'constats'), { recursive: true });

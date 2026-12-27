@@ -1069,6 +1069,11 @@ token reste dans `tokens.json` sous ce nom. Le contrat d'un composant qui
 l'utilise omet la valeur. Les deux exports demandent au designer d'ajouter un mot
 au nom de la variable, par `constatDuTokenDUnSeulMot` du socle.
 
+**Un texte écrit entre accolades se constate, car un lecteur y voit un alias.**
+Une variable `STRING` dont un mode exporté vaut `{a.b}` garde ce texte dans
+`$value`. Le DTCG n'a pas d'échappement pour cette forme. L'export demande au
+designer de retirer les accolades.
+
 ---
 
 ## Partie 3 — Configuration et dépôt sur une forge

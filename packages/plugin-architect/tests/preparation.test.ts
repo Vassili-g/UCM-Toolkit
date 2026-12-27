@@ -16,7 +16,7 @@ import {
 import { couleursEnDur, demandeUneSaisie, detailDuCandidat, reponseSaisie } from '../src/ui/preparation';
 import { TEXTES_PREPARATION } from '../src/ui/textes/preparation';
 import type { Contexte } from '../src/sandbox/contexte';
-import { TYPES, traiterAvec, variablesPubliees, type Acces } from '../src/sandbox/preparation';
+import { TYPES, traiter, traiterAvec, variablesPubliees, type Acces } from '../src/sandbox/preparation';
 import type { ResultatDeCreation } from '../src/ecriture/variables';
 
 const FOND = 'components/alert/color/danger/soft/background';
@@ -111,6 +111,19 @@ test('preparer : une analyse périmée, un fichier hors UCM, une library illisib
   const sansTheme = banc({ catalogue: { ...catalogue(), collections: catalogue().collections.filter(({ role }) => role !== 'theme') } });
   await sansTheme.traiter({ type: 'preparer', analyse: analyse(sansTheme), reponses: {} }, sansTheme.contexte);
   assert.equal(sansTheme.dernier('plan-de-preparation').refus, 'sans-cibles');
+  reinitialiserLAnalyse();
+});
+
+for (const [nom, teamLibrary, refus] of [
+  ['Figma refuse la lecture des libraries', { getAvailableLibraryVariableCollectionsAsync: async () => { throw new Error('indisponible'); } }, 'library-illisible'],
+  ['une collection de library ne se lit pas', { getAvailableLibraryVariableCollectionsAsync: async () => [{ key: 'k', name: 'theme', libraryName: 'Tokens' }], getVariablesInLibraryCollectionAsync: async () => { throw new Error('indisponible'); } }, 'library-illisible'],
+  ['aucune library n’est activée', { getAvailableLibraryVariableCollectionsAsync: async () => [] }, 'sans-cibles'],
+] as const) test(`preparer dans un fichier sans theme, quand ${nom}, refuse par ${refus}`, async () => {
+  reinitialiserLAnalyse();
+  const b = banc();
+  Object.assign(b.contexte.figma, { teamLibrary, variables: { getLocalVariablesAsync: async () => [], getLocalVariableCollectionsAsync: async () => [] } });
+  await traiter({ type: 'preparer', analyse: analyse(b), reponses: {} }, b.contexte);
+  assert.equal(b.dernier('plan-de-preparation').refus, refus);
   reinitialiserLAnalyse();
 });
 

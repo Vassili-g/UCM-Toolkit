@@ -21,7 +21,9 @@ import {
   profilPorteur,
   rampeDe,
   rampesDe,
+  recetteParDefaut,
   rgb8VersOklch,
+  validerRecette,
   type Palette,
   type Rgb8,
 } from '../src/index';
@@ -135,4 +137,13 @@ test('[DER-15] une palette terne n’est pas grise ; un gris pur saturé par le 
   const presque: Palette = { ...paletteTailwind('p-000000d8', '#7F7F80'), parts: { soft: 0.001, vivid: 0.001, origine: 'designer' } };
   assert.ok(nuancesCalculees(presque).every(estGris));
   assert.equal(estPaletteGrise(recetteAvec(presque), presque), true);
+});
+
+test('un bout clair désaturé en entier garde un 50 gris', () => {
+  const brute = recetteParDefaut();
+  const palette = { id: 'p-12345678', reference: '#1E6FD9', derive: { lien: false, soft: { clair: 0, sombre: 0, origine: 'libre', saturation: { clair: -1, sombre: 0 } }, vivid: { clair: 0, sombre: 0, origine: 'constante' } } };
+  const lue = validerRecette({ ...brute, palettes: [palette] });
+  assert.ok('recette' in lue);
+  const { recette } = lue;
+  assert.equal(rampesDe(recette, recette.palettes[0]).soft!.light[recette.crans.indexOf(50)].hexa, '#F7F7F7');
 });

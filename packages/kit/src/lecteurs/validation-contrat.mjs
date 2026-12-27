@@ -1796,7 +1796,7 @@ function champsInvalidesDeLaFormeCanonique(contrat, contexte) {
   for (const [chemin, valide] of requis) {
     if (!valide(lire(contrat, chemin))) invalides.push(chemin);
   }
-  if (contexte.pieces && contrat?.meta?.diagnostics !== undefined && !Array.isArray(contrat.meta.diagnostics)) {
+  if (contrat?.meta?.diagnostics !== undefined && !Array.isArray(contrat.meta.diagnostics)) {
     invalides.push("meta.diagnostics");
   }
   for (const interdit of ["tokensUsed", "meta.warnings"]) {

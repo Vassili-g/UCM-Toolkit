@@ -1203,3 +1203,31 @@ test('un nom occupé par une variable hors de la palette apparaît une fois quan
   assert.ok(tokens.nomsOccupes.length > 0, 'le nom slate/50 est occupé');
   assert.deepEqual(tokens.nomsOccupes, [...new Set(tokens.nomsOccupes)], `noms occupés en double : ${tokens.nomsOccupes.join(', ')}`);
 });
+
+test('[VAR-13] une reprise dont le suivi ne se range pas laisse la recette d’avant', async () => {
+  const { figma } = fichierAvecSlate();
+  const [source] = await duFichier(figma);
+  const palette = reprendreDuFichier(VIDE, 'p-000000a1', source, 'recalculees')!;
+  figma.rangementsRefuses.add('ucm_palettes/variables');
+  const issue = await reprendreLaPalette(api(figma), { recette: ajouter(VIDE, palette), empreinteLue: null, palette: palette.id, source: { collection: source.collection, chemin: source.chemin } });
+  assert.deepEqual(issue, { issue: 'interrompue', message: 'rangement refusé : ucm_palettes/variables' });
+  assert.equal(figma.root.getSharedPluginData('ucm_palettes', 'recette'), '');
+  assert.deepEqual(figma.journal.filter((ligne) => ligne === 'commitUndo'), []);
+});
+
+test('[VAR-13] la reprise s’ajoute au suivi qu’une autre session a rangé pendant la lecture du fichier', async () => {
+  const { figma } = fichierAvecSlate();
+  const [source] = await duFichier(figma);
+  const palette = reprendreDuFichier(VIDE, 'p-000000a1', source, 'recalculees')!;
+  const destination = { collection: { nom: 'autre' }, groupe: 'couleurs', themes: 'chemin' as const };
+  const lire = figma.variables.getLocalVariablesAsync.bind(figma.variables);
+  figma.variables.getLocalVariablesAsync = async (type) => {
+    figma.root.setSharedPluginData('ucm_palettes', 'variables', texteDuSuivi({ ...lireLeSuiviRange(figma.root), destination, confirmee: true }));
+    return lire(type);
+  };
+  const issue = await reprendreLaPalette(api(figma), { recette: ajouter(VIDE, palette), empreinteLue: null, palette: palette.id, source: { collection: source.collection, chemin: source.chemin } });
+  assert.equal(issue.issue, 'reprise');
+  const suivi = lireLeSuiviRange(figma.root);
+  assert.deepEqual(suivi.destination, destination);
+  assert.equal(suivi.palettes[palette.id].liaison, 'reprise');
+});

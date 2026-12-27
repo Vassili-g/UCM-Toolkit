@@ -65,17 +65,17 @@ export interface Acces {
   maintenant(): string;
 }
 
-/** Les noms de la library choisie, sans valeur ; `null` quand elle ne se lit pas. */
-async function libraryLue({ figma }: Contexte): Promise<CatalogueDeReference | null> {
+/** Les noms de la library choisie, sans valeur ; `aucune` quand aucune library n'est choisie, `illisible` quand Figma ne rend pas les siens. */
+async function libraryLue({ figma }: Contexte): Promise<CatalogueDeReference | 'aucune' | 'illisible'> {
   try {
     const lecture = await lireLesLibraries(figma as unknown as PortDeBibliotheque);
-    if (lecture.etat !== 'lue') return null;
+    if (lecture.etat !== 'lue') return 'illisible';
     const choisie = libraryDeReference(lecture.collections, liaisonsRetenues(), lireLaLibraryRangee(figma));
-    if (choisie === null) return null;
+    if (choisie === null) return lecture.illisibles.length > 0 ? 'illisible' : 'aucune';
     const catalogue = await lireLeCatalogueDeLibrary(figma as unknown as PortDeBibliotheque, choisie, lecture);
-    return catalogue.etat === 'lu' ? catalogue.catalogue : null;
+    return catalogue.etat === 'lu' ? catalogue.catalogue : 'illisible';
   } catch {
-    return null;
+    return 'illisible';
   }
 }
 
@@ -116,7 +116,7 @@ const ACCES_DE_FIGMA: Acces = {
   async catalogue(contexte, releve) {
     const { figma } = contexte;
     const nommes = await libraryLue(contexte);
-    if (nommes) {
+    if (typeof nommes !== 'string') {
       // Les tailles se comparent en pixels, et une variable du composant se compare à ses cibles : on n'importe que celles-là.
       return (await chargerLesValeurs(portDeLecture(figma), nommes, clesAChargerPourLeJeu(nommes, releve.jeu.nom))).catalogue;
     }
@@ -125,11 +125,13 @@ const ACCES_DE_FIGMA: Acces = {
     const locales = await port.getLocalVariablesAsync();
     const lues = await lireLesVariables(port, locales.map((variable) => variable.id), { annulee: () => false }, idsDesLocales(locales));
     if (!lues) return null;
-    return catalogueDuFichier({ collections: [...lues.collections.values()], variables: [...lues.variables.values()] }, documentEnUcmComplet(figma.root) ? 'ucm' : 'libre');
+    const duFichier = catalogueDuFichier({ collections: [...lues.collections.values()], variables: [...lues.variables.values()] }, documentEnUcmComplet(figma.root) ? 'ucm' : 'libre');
+    // Une library qui ne se lit pas a peut-être le theme qui manque au fichier : le refus le dit, au lieu d'annoncer un theme absent.
+    return nommes === 'illisible' && !duFichier.collections.some(({ role }) => role === COUCHE_DES_COULEURS) ? null : duFichier;
   },
   async publiees(contexte) {
     const nommes = await libraryLue(contexte);
-    if (!nommes) return null;
+    if (typeof nommes === 'string') return null;
     return variablesPubliees(nommes);
   },
   creer: (preparation, options) => creerLesVariables(preparation, options),

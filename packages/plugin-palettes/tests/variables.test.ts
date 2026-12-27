@@ -718,3 +718,26 @@ test('[VAR-10] un mode hors de Light et Dark reçoit la couleur de Light, pas la
   for (const { name, valuesByMode } of creees) assert.deepEqual(valuesByMode[contrast], valuesByMode[collection.defaultModeId], name);
   assert.ok(creees.some(({ valuesByMode }) => JSON.stringify(valuesByMode[dark]) !== JSON.stringify(valuesByMode[contrast])));
 });
+
+for (const geste of ['destination', 'retrait'] as const) {
+  test(`[VAR-07] un suivi plus récent rangé pendant la lecture du fichier reste intact (${geste})`, async () => {
+    const figma = fichier();
+    await ecrire(figma, [GRIS]);
+    const [collection] = [...figma.collections.values()];
+    ranger(figma, supprimer(RECETTE, GRIS.id));
+    figma.journal.length = 0;
+    const futur = JSON.stringify({ version: 2, palettes: { 'p-future': {} } });
+    const rangerLeFutur = () => figma.root.setSharedPluginData('ucm_palettes', 'variables', futur);
+    const collections = figma.variables.getLocalVariableCollectionsAsync.bind(figma.variables);
+    const variables = figma.variables.getLocalVariablesAsync.bind(figma.variables);
+    figma.variables.getLocalVariableCollectionsAsync = async () => { rangerLeFutur(); return collections(); };
+    figma.variables.getLocalVariablesAsync = async (type) => { rangerLeFutur(); return variables(type); };
+    const issue = geste === 'destination'
+      ? await rangerLaDestination(api(figma), { collection: { id: collection.id }, groupe: '', themes: 'chemin' })
+      : await retirerLesVariables(api(figma), { palette: GRIS.id });
+    assert.deepEqual(issue, { issue: 'suivi-futur' });
+    assert.equal(figma.root.getSharedPluginData('ucm_palettes', 'variables'), futur);
+    assert.equal(commits(figma), 0);
+    assert.equal(figma.locales.size, 22);
+  });
+}

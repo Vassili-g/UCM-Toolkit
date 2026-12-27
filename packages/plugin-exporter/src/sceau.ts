@@ -56,6 +56,7 @@ export interface NoeudExportable {
 /**
  * Les maîtres locaux des pièces et de leurs propres pièces, une fois chacun. Un maître de library ne change pas ici.
  * Les maîtres d'une vague se demandent ensemble : à la suite, un Button de 90 variantes en attend 484.
+ * Une instance dont Figma ne rend pas le maître est sautée : les maîtres des autres pièces restent surveillés.
  */
 export async function maitresLocauxDe(composant: ComponentNode | ComponentSetNode): Promise<(ComponentNode | ComponentSetNode)[]> {
   const vus = new Set<string>([composant.id]);
@@ -69,7 +70,7 @@ export async function maitresLocauxDe(composant: ComponentNode | ComponentSetNod
       if (noeud.type === 'INSTANCE') instances.push(noeud);
     }
     const principaux = await Promise.all(instances.map((instance) =>
-      attendrePourLaMesure(() => instance.getMainComponentAsync(), 'parallele', undefined, 'getMainComponentAsync')));
+      attendrePourLaMesure(() => instance.getMainComponentAsync(), 'parallele', undefined, 'getMainComponentAsync').catch(() => null)));
     vague = [];
     for (const principal of principaux) {
       const maitre = principal?.parent?.type === 'COMPONENT_SET' ? principal.parent : principal;

@@ -101,3 +101,10 @@ test('P62 5.4 les maîtres d’une vague se demandent ensemble, et ceux d’une 
   assert.deepEqual(maitres.map(({ id }) => id), ['piece', 'glyphe']);
   assert.equal(enVolMax, 4);
 });
+
+test('une instance dont Figma ne rend pas le maître laisse les autres maîtres surveillés', async () => {
+  const instance = (lire: () => Promise<unknown>) => ({ type: 'INSTANCE', id: 'i', children: [], getMainComponentAsync: lire });
+  const piece = { type: 'COMPONENT', id: 'piece', remote: false, children: [] };
+  const composant = { type: 'COMPONENT', id: 'hote', children: [instance(async () => { throw new Error('maître introuvable'); }), instance(async () => piece)] };
+  assert.deepEqual((await maitresLocauxDe(composant as never)).map(({ id }) => id), ['piece']);
+});

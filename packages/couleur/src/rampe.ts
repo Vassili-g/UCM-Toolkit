@@ -334,7 +334,7 @@ export function viseesDeLaRampe(parametres: ParametresRampe): ViseeDeCran[] {
   });
   const partsDeChroma = parametres.numeros ? crans.map((cran) => {
     const maximum = plafond(cran.L, cran.H, gamut);
-    return maximum > 1e-4 && cran.C > 1e-4 ? cran.C / maximum : undefined;
+    return maximum > 1e-4 ? cran.C / maximum : undefined;
   }) : [];
   for (let rang = partsDeChroma.length - 2; rang >= 0; rang -= 1) partsDeChroma[rang] ??= partsDeChroma[rang + 1];
   return crans.map((cran, rang) => {

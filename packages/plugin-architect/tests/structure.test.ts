@@ -307,6 +307,27 @@ test('annuler une création : une peinture liée compte comme un usage', async (
   assert.deepEqual((await m.annuler()).sautees.map(({ motif }) => motif), ['usage-ajoute']);
 });
 
+for (const [nom, lecture, style] of [
+  ['de peinture', 'getLocalPaintStylesAsync', { paints: [{ type: 'SOLID', boundVariables: { color: alias('V:20') } }] }],
+  ['d’effet', 'getLocalEffectStylesAsync', { effects: [{ type: 'DROP_SHADOW', boundVariables: { radius: alias('V:20') } }] }],
+  ['de texte', 'getLocalTextStylesAsync', { boundVariables: { fontSize: [alias('V:20')] } }],
+  ['de grille', 'getLocalGridStylesAsync', { layoutGrids: [{ boundVariables: { gutterSize: alias('V:20') } }] }],
+] as const) test(`annuler une création : une variable liée à un style ${nom} est conservée`, async () => {
+  const m = monde({ locales: [defaut(), creee()] });
+  Object.assign(m.a.api, { [lecture]: async () => [style] });
+  journaliserLesCreations(m.port, [creation]);
+  assert.deepEqual((await m.annuler()).sautees, [{ variable: 'V:20', sorte: 'creation', motif: 'usage-ajoute' }]);
+  assert.ok(m.a.variable('V:20'));
+});
+
+test('annuler une création : des styles illisibles conservent la variable', async () => {
+  const m = monde({ locales: [defaut(), creee()] });
+  Object.assign(m.a.api, { getLocalPaintStylesAsync: async () => { throw new Error('styles illisibles'); } });
+  journaliserLesCreations(m.port, [creation]);
+  assert.deepEqual((await m.annuler()).sautees.map(({ motif }) => motif), ['usage-illisible']);
+  assert.ok(m.a.variable('V:20'));
+});
+
 test('annuler une création : une variable renommée depuis est sautée en objet-change', async () => {
   const m = monde({ locales: [defaut(), creee({ name: 'button/size/lg' })] });
   journaliserLesCreations(m.port, [creation]);

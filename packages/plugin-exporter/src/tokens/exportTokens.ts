@@ -1370,6 +1370,25 @@ function constatsDeTokensDUnSeulMot(chemins: Iterable<string>, variableByPath: R
   }
 }
 
+/**
+ * Nomme les variables dont le texte s'écrit comme une référence DTCG, `{a.b}`. Un lecteur de `tokens.json` y lit un alias, et le
+ * format n'a pas d'échappement : le texte part tel quel et le designer le change.
+ */
+function constatsDeTextesLusCommeUnLien(variables: Iterable<Variable>, modesEcartes: ReadonlySet<string> | undefined, warnings: string[]): void {
+  for (const variable of variables) {
+    if (variable.resolvedType !== 'STRING') continue;
+    const texte = Object.entries(variable.valuesByMode)
+      .find(([mode, valeur]) => !modesEcartes?.has(mode) && cheminDeReference(valeur) !== null)?.[1];
+    if (texte === undefined) continue;
+    pousserSansNode(warnings, `Variable « ${variable.name} »`, {
+      famille: 'fichier',
+      manque: `son texte « ${String(texte)} » est entre accolades, comme un lien vers un autre token.`,
+      impact: 'Le développeur recevra un lien à la place de ce texte.',
+      action: 'Retirez les accolades de ce texte, puis réexportez.',
+    });
+  }
+}
+
 /** La déclaration des axes retenus qui portent au moins une feuille, dans l'ordre des collections. */
 function declarationDesAxes(
   collections: VariableCollection[],
@@ -2935,6 +2954,7 @@ export function construireSansLesPertes(lecture: LectureDesVariables, choix?: Et
   constatsDeTypesParMode(feuillesAModes, typeParChemin, variableByPath, axes, warnings);
   constatsDeNomsCss([...typeParChemin.keys()], variableByPath, collectionById, warnings);
   constatsDeTokensDUnSeulMot(typeParChemin.keys(), variableByPath, warnings);
+  constatsDeTextesLusCommeUnLien(variableByPath.values(), perimetre.modesEcartes, warnings);
   constaterLesValeursAbsentes(tree, variableByPath, collectionById, warnings);
   const documentDesVariables = { $extensions: { [EXTENSION_VERSION_TOKENS]: TOKENS_FORMAT_VERSION,
     [EXTENSION_AXES_TOKENS]: declarationDesAxes(collections, axes, feuillesAModes) }, ...tree };

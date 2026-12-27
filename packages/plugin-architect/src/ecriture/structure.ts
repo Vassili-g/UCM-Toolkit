@@ -26,7 +26,7 @@
  *
  * L'annulation remet les noms par un lot synchrone et les autres lignes dans l'ordre inverse de leur écriture. Une ligne dont l'objet a
  * changé depuis est sautée et reste au journal. Une variable créée n'est supprimée que si aucune autre variable du fichier ne la vise
- * en alias et qu'aucun layer du fichier ne lui est lié ; les usages des autres fichiers échappent au plugin (`LIMITE_DES_USAGES`).
+ * en alias et qu'aucun layer ni aucun style du fichier ne lui est lié ; les usages des autres fichiers échappent au plugin (`LIMITE_DES_USAGES`).
  * Une cible importée reste abonnée au fichier après annulation ; le journal garde le remplacement de l'alias, sans ligne de création pour cet import.
  *
  * Une fusion (E4.4, `fusionnerLesVariables`) réunit des variables du même rôle dans une palette : chaque token et chaque layer du fichier
@@ -128,6 +128,14 @@ export interface StyleEcrivable {
 }
 
 /** Ce que l'écriture demande à Figma : les doubles des tests le remplacent. */
+/** Un style local tel que la recherche des usages d'une variable le lit : ses liaisons, et celles de ses peintures, effets ou grilles. */
+export interface StyleDUsage {
+  readonly boundVariables?: unknown;
+  readonly paints?: unknown;
+  readonly effects?: unknown;
+  readonly layoutGrids?: unknown;
+}
+
 export interface ApiDeStructure {
   loadFontAsync(police: { family: string; style: string }): Promise<void>;
   readonly root: {
@@ -137,6 +145,10 @@ export interface ApiDeStructure {
   loadAllPagesAsync(): Promise<void>;
   getNodeByIdAsync?(id: string): Promise<NoeudDUsage | null>;
   getStyleByIdAsync?(id: string): Promise<StyleEcrivable | null>;
+  getLocalPaintStylesAsync?(): Promise<readonly StyleDUsage[]>;
+  getLocalTextStylesAsync?(): Promise<readonly StyleDUsage[]>;
+  getLocalEffectStylesAsync?(): Promise<readonly StyleDUsage[]>;
+  getLocalGridStylesAsync?(): Promise<readonly StyleDUsage[]>;
   readonly variables: {
     getLocalVariablesAsync(): Promise<readonly VariableEcrivable[]>;
     getVariableByIdAsync(id: string): Promise<{ readonly key: string } | null>;
@@ -987,6 +999,8 @@ type SortDeLaLigne = 'defaite' | 'retablie' | MotifDAnnulationSaute;
 interface UsagesDuFichier {
   readonly variables: Map<string, VariableEcrivable>;
   readonly visees: Map<string, Set<string>>;
+  /** Les variables qu'un style local lie. */
+  readonly styles: ReadonlySet<string>;
   /** `null` tant qu'aucune variable présente n'a demandé le parcours des layers. */
   liees: Set<string> | null;
 }
@@ -997,8 +1011,18 @@ interface LectureDesUsages {
   locales: readonly VariableEcrivable[] | null;
 }
 
-/** Les variables locales et celles que chacune vise. */
-async function lireLesVariables(api: ApiDeStructure): Promise<UsagesDuFichier> {
+/** Les variables qu'un style local de peinture, de texte, d'effet ou de grille lie. Lève si une famille de styles ne se lit pas. */
+async function lireLesVariablesDesStyles(api: ApiDeStructure): Promise<Set<string>> {
+  const familles = await Promise.all([api.getLocalPaintStylesAsync?.(), api.getLocalTextStylesAsync?.(), api.getLocalEffectStylesAsync?.(), api.getLocalGridStylesAsync?.()]);
+  const liees = new Set<string>();
+  for (const style of familles.flatMap((famille) => famille ?? [])) {
+    for (const valeur of [style.boundVariables, style.paints, style.effects, style.layoutGrids]) ajouterLesAlias(valeur, liees);
+  }
+  return liees;
+}
+
+/** Les variables locales, celles que chacune vise et celles que les styles lient. */
+async function lireLesVariables(api: ApiDeStructure, styles: ReadonlySet<string>): Promise<UsagesDuFichier> {
   const locales = await api.variables.getLocalVariablesAsync();
   const visees = new Map<string, Set<string>>();
   for (const variable of locales) {
@@ -1006,7 +1030,7 @@ async function lireLesVariables(api: ApiDeStructure): Promise<UsagesDuFichier> {
     for (const valeur of Object.values(variable.valuesByMode)) ajouterLesAlias(valeur, ids);
     visees.set(variable.id, ids);
   }
-  return { variables: new Map(locales.map((variable) => [variable.id, variable])), visees, liees: null };
+  return { variables: new Map(locales.map((variable) => [variable.id, variable])), visees, styles, liees: null };
 }
 
 /** Les variables liées à un layer du fichier, en un seul parcours. Lève si le fichier ne se parcourt pas. */
@@ -1022,9 +1046,13 @@ function lireLesVariablesDesLayers(api: ApiDeStructure): Set<string> {
 /** Retire une variable créée que rien n'emploie. */
 async function defaireUneCreation(api: ApiDeStructure, ligne: Extract<LigneDeStructure, { sorte: 'creation' }>, journalCourant: () => boolean, lecture: LectureDesUsages): Promise<SortDeLaLigne> {
   if (!lecture.courante) {
-    try { await api.loadAllPagesAsync(); } catch { return 'usage-illisible'; }
+    let styles: ReadonlySet<string>;
+    try {
+      await api.loadAllPagesAsync();
+      styles = await lireLesVariablesDesStyles(api);
+    } catch { return 'usage-illisible'; }
     if (!journalCourant()) return 'objet-change';
-    lecture.courante = await lireLesVariables(api);
+    lecture.courante = await lireLesVariables(api, styles);
   }
   const usages = lecture.courante;
   if (!journalCourant() || !documentEnUcmComplet(api.root)) return 'objet-change';
@@ -1032,6 +1060,7 @@ async function defaireUneCreation(api: ApiDeStructure, ligne: Extract<LigneDeStr
   if (!variable) return 'retablie';
   if (variable.remote || variable.name !== ligne.nom || variable.variableCollectionId !== ligne.collection) return 'objet-change';
   if ([...usages.visees].some(([id, visees]) => id !== variable.id && visees.has(variable.id))) return 'usage-ajoute';
+  if (usages.styles.has(variable.id)) return 'usage-ajoute';
   try { usages.liees ??= lireLesVariablesDesLayers(api); } catch { return 'usage-illisible'; }
   if (usages.liees.has(variable.id)) return 'usage-ajoute';
   variable.remove();

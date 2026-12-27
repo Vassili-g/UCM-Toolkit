@@ -157,3 +157,23 @@ test('une conversion interrompue dont le retour arrière échoue nomme la variab
   const restes = (issue as { restes?: readonly { id: string }[] }).restes ?? [];
   assert.ok(restes.some((reste) => reste.id === restee.id), `issue sans reste : ${JSON.stringify(issue)} ; ${restee.name} garde le nom de la destination`);
 });
+
+test('[VAR-13] une conversion dont le suivi ne se range pas rend leur nom aux variables', async () => {
+  const { figma } = fichierAvecSlate(true);
+  const lu = await lireLesVariablesDuFichier(api(figma));
+  const [source] = palettesDuFichier(lu.variables, lu.collections, variablesSuivies(lu.suivi, new Set()));
+  const palette = reprendreDuFichier(VIDE, 'p-000000a1', source, 'recalculees')!;
+  const recette = ajouter(VIDE, palette);
+  const reprise = await reprendreLaPalette(api(figma), { recette, empreinteLue: null, palette: palette.id, source: { collection: source.collection, chemin: source.chemin } });
+  assert.equal(reprise.issue, 'reprise');
+  const noms = () => [...figma.locales.values()].map((variable) => [variable.id, variable.name]);
+  const avant = noms();
+  figma.journal.length = 0;
+  figma.rangementsRefuses.add('ucm_palettes/variables');
+  const issue = await convertirLaReprise(api(figma), { palette: palette.id, empreinteLue: empreinte(recette) });
+  assert.deepEqual(issue, { issue: 'interrompue', message: 'rangement refusé : ucm_palettes/variables' });
+  assert.ok(figma.journal.some((ligne) => ligne.startsWith('renommer variable')));
+  assert.deepEqual(noms(), avant);
+  assert.equal(lireLeSuiviRange(figma.root).palettes[palette.id].liaison, 'reprise');
+  assert.equal(figma.journal.filter((ligne) => ligne === 'commitUndo').length, 0);
+});

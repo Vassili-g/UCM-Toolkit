@@ -126,10 +126,12 @@ export function preparerUnEnvoi(aplati: TokensAplatis, choix: SelectionDeTokens,
   return { choix, date, aplati, tropGrand: false, taille, ...memoire };
 }
 
-/** L'aplati d'un contenu `tokens.json` que l'on vient d'envoyer, ou `null` quand ce n'est pas du JSON. */
+/** L'aplati d'un contenu `tokens.json` que l'on vient d'envoyer, ou `null` quand ce n'est pas un objet JSON. */
 export function aplatirLeContenu(contenu: string): TokensAplatis | null {
   try {
-    return aplatirLesTokens(jsonSansBom(contenu) as Parameters<typeof aplatirLesTokens>[0]);
+    const document = jsonSansBom(contenu);
+    if (typeof document !== 'object' || document === null || Array.isArray(document)) return null;
+    return aplatirLesTokens(document as Parameters<typeof aplatirLesTokens>[0]);
   } catch {
     return null;
   }

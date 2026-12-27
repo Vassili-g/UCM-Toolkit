@@ -344,7 +344,7 @@ export type IssueDeLaDestination =
  */
 export async function rangerLaDestination(figma: FigmaDesVariablesEcrites, valeur: unknown): Promise<IssueDeLaDestination> {
   try {
-    const rangee = lireLeSuiviRange(figma.root);
+    let rangee = lireLeSuiviRange(figma.root);
     if (suiviFutur(rangee)) return { issue: 'suivi-futur' };
     const validee = validerLaDestination(valeur);
     if ('refus' in validee) return { issue: 'invalide', refus: validee.refus };
@@ -353,6 +353,9 @@ export async function rangerLaDestination(figma: FigmaDesVariablesEcrites, valeu
     if ('id' in destination.collection) {
       const visee = destination.collection.id;
       const locales = await figma.variables.getLocalVariableCollectionsAsync();
+      // Une autre session a pu ranger un suivi pendant l'attente : la destination s'ajoute à celui-là.
+      rangee = lireLeSuiviRange(figma.root);
+      if (suiviFutur(rangee)) return { issue: 'suivi-futur' };
       const collection = locales.find((collection) => collection.id === visee);
       if (!collection) return { issue: 'invalide', refus: 'collection' };
       nom = collection.name;
@@ -385,18 +388,26 @@ export type IssueDuRetraitDesVariables =
 export async function retirerLesVariables(figma: FigmaDesVariablesEcrites, demande: { readonly palette: string }): Promise<IssueDuRetraitDesVariables> {
   let retirees = 0;
   try {
-    const rangee = lireLeSuiviRange(figma.root);
-    if (suiviFutur(rangee)) return { issue: 'suivi-futur' };
-    const { classement } = lireEtat(figma.root);
-    if (classement.etat !== 'courante') return { issue: 'refuse' };
-    if (classement.recette.palettes.some((palette) => palette.id === demande.palette)) return { issue: 'refuse' };
-    const suivie = rangee.palettes[demande.palette];
-    if (!suivie) return { issue: 'retirees', retirees: 0 };
+    const lire = (): IssueDuRetraitDesVariables | { readonly rangee: SuiviDesVariables; readonly suivie: PaletteSuivie } => {
+      const rangee = lireLeSuiviRange(figma.root);
+      if (suiviFutur(rangee)) return { issue: 'suivi-futur' };
+      const { classement } = lireEtat(figma.root);
+      if (classement.etat !== 'courante') return { issue: 'refuse' };
+      if (classement.recette.palettes.some((palette) => palette.id === demande.palette)) return { issue: 'refuse' };
+      const suivie = rangee.palettes[demande.palette];
+      return suivie ? { rangee, suivie } : { issue: 'retirees', retirees: 0 };
+    };
+    const avant = lire();
+    if ('issue' in avant) return avant;
+    const locales = new Map((await figma.variables.getLocalVariablesAsync('COLOR')).map((variable) => [variable.id, variable]));
+    // Une autre session a pu ranger une recette ou un suivi pendant l'attente : le retrait part de ce que le fichier porte maintenant.
+    const lu = lire();
+    if ('issue' in lu) return lu;
+    const { rangee, suivie } = lu;
 
     let interruption: unknown;
     const restantes = { ...suivie.variables };
     if (suivie.liaison === 'destination') {
-      const locales = new Map((await figma.variables.getLocalVariablesAsync('COLOR')).map((variable) => [variable.id, variable]));
       for (const id of new Set(Object.values(suivie.variables).map((variable) => variable.id))) {
         const variable = locales.get(id);
         try {
@@ -465,8 +476,7 @@ export type IssueDeLaReprise =
  */
 export async function reprendreLaPalette(figma: FigmaDesVariablesEcrites, demande: DemandeDeReprise): Promise<IssueDeLaReprise> {
   try {
-    const rangee = lireLeSuiviRange(figma.root);
-    if (suiviFutur(rangee)) return { issue: 'suivi-futur' };
+    if (suiviFutur(lireLeSuiviRange(figma.root))) return { issue: 'suivi-futur' };
     const validee = validerRecette(demande.recette);
     if ('refus' in validee) return { issue: 'invalide', refus: validee.refus };
     const { recette } = validee;
@@ -480,6 +490,9 @@ export async function reprendreLaPalette(figma: FigmaDesVariablesEcrites, demand
       figma.variables.getLocalVariablesAsync('COLOR'),
     ]);
     if (lireEtat(figma.root).empreinte !== demande.empreinteLue) return { issue: 'modifiee-ailleurs' };
+    // Une autre session a pu ranger un suivi pendant l'attente : la reprise s'ajoute à celui-là.
+    const rangee = lireLeSuiviRange(figma.root);
+    if (suiviFutur(rangee)) return { issue: 'suivi-futur' };
     // Un identifiant déjà porté par la recette rangée ne se reprend pas : la palette qui le porte garderait deux liaisons.
     if (avant.classement.etat === 'courante' && avant.classement.recette.palettes.some((palette) => palette.id === demande.palette)) return { issue: 'invalide', refus: [] };
     // Les variables que le plugin tient pour siennes sous la recette d'avant ne se reprennent pas.
@@ -499,8 +512,20 @@ export async function reprendreLaPalette(figma: FigmaDesVariablesEcrites, demand
     }
 
     const texte = jsonCanonique(recette);
+    const texteAvant = figma.root.getSharedPluginData(ESPACE_PARTAGE, CLE_RECETTE);
     figma.root.setSharedPluginData(ESPACE_PARTAGE, CLE_RECETTE, texte);
-    figma.root.setSharedPluginData(ESPACE_PARTAGE, CLES_PARTAGEES_DE_PALETTES.variables, texteDuSuivi({ ...rangee, palettes: { ...rangee.palettes, [demande.palette]: suivie } }));
+    try {
+      figma.root.setSharedPluginData(ESPACE_PARTAGE, CLES_PARTAGEES_DE_PALETTES.variables, texteDuSuivi({ ...rangee, palettes: { ...rangee.palettes, [demande.palette]: suivie } }));
+    } catch (erreur) {
+      // Sans sa liaison de reprise, la palette créerait des variables neuves à côté de celles du fichier : la recette d'avant revient.
+      try {
+        figma.root.setSharedPluginData(ESPACE_PARTAGE, CLE_RECETTE, texteAvant);
+      } catch {
+        // Un Ctrl+Z du designer rend la recette d'avant.
+        figma.commitUndo();
+      }
+      return { issue: 'interrompue', message: messageDe(erreur) };
+    }
     figma.commitUndo();
     return { issue: 'reprise', empreinte: empreinteDuTexte(texte) as string };
   } catch (erreur) {
@@ -516,7 +541,7 @@ export interface DemandeDeConversion {
 
 /** L'issue de « Passer au format du plugin » ([VAR-13]). */
 export type IssueDeLaConversion =
-  /** Figma a refusé un renommage ; `restes` nomme les variables que Figma refuse aussi de rendre à leur nom d'origine. */
+  /** Figma a refusé un renommage ou le rangement du suivi ; `restes` nomme les variables que Figma refuse aussi de rendre à leur nom d'origine. */
   | { readonly issue: 'interrompue'; readonly message: string; readonly restes?: readonly { readonly id: string; readonly nom: string }[] }
   /** Le suivi est rangé ; `renommees` variables ont pris le nom de la destination, `enPlace` dit si elles restent celles de la palette. */
   | { readonly issue: 'convertie'; readonly renommees: number; readonly enPlace: boolean }
@@ -540,22 +565,35 @@ export async function convertirLaReprise(figma: FigmaDesVariablesEcrites, demand
     const etat = lireEtat(figma.root);
     if (etat.classement.etat !== 'courante') return { issue: 'refusee' };
     if (etat.empreinte !== demande.empreinteLue) return { issue: 'recette-changee' };
-    const rangee = lireLeSuiviRange(figma.root);
-    if (suiviFutur(rangee)) return { issue: 'suivi-futur' };
+    if (suiviFutur(lireLeSuiviRange(figma.root))) return { issue: 'suivi-futur' };
     const { recette } = etat.classement;
     const palette = recette.palettes.find((candidate) => candidate.id === demande.palette);
-    const suivie = rangee.palettes[demande.palette];
-    if (!palette || palette.figees !== undefined || suivie?.liaison !== 'reprise') return { issue: 'refusee' };
+    if (!palette || palette.figees !== undefined) return { issue: 'refusee' };
 
     const [collections, toutes] = await Promise.all([figma.variables.getLocalVariableCollectionsAsync(), figma.variables.getLocalVariablesAsync()]);
     const locales = toutes.filter((variable) => variable.resolvedType === 'COLOR');
     if (lireEtat(figma.root).empreinte !== demande.empreinteLue) return { issue: 'recette-changee' };
+    // Une autre session a pu ranger un suivi pendant l'attente : la conversion part de celui-là.
+    const rangee = lireLeSuiviRange(figma.root);
+    if (suiviFutur(rangee)) return { issue: 'suivi-futur' };
+    const suivie = rangee.palettes[demande.palette];
+    if (suivie?.liaison !== 'reprise') return { issue: 'refusee' };
     const profil = figma.root.documentColorProfile;
     // Les variables prennent les noms que l'écriture leur donnerait : ceux des règles de nommage du fichier, quand il en a.
     const donnees = lireLesDonneesDeNommage(figma.root, collections, toutes);
     const nommer = (donnees ? creerNommeur(donnees) : undefined)?.pour({ id: suivie.collection });
     const conversion = conversionDeLaReprise(recette, palette, suivie, rangee.destination, locales.map((variable) => variableLue(variable, profil)), nommer);
     if (conversion.occupe !== null) return { issue: 'nom-pris', nom: conversion.occupe };
+
+    const palettes: { [id: string]: PaletteSuivie } = { ...rangee.palettes };
+    if (conversion.enPlace) palettes[demande.palette] = conversion.suivie;
+    else {
+      // Hors de la collection ou de la forme de la destination : les variables d'origine attendent leur retrait dans Gestion.
+      delete palettes[demande.palette];
+      let rang = 1;
+      while (palettes[`ancienne:${demande.palette}:${rang}`]) rang += 1;
+      palettes[`ancienne:${demande.palette}:${rang}`] = { ...conversion.suivie, sortieAnterieureDe: demande.palette };
+    }
 
     const parId = new Map(locales.map((variable) => [variable.id, variable]));
     const faits: { variable: Variable; de: string }[] = [];
@@ -566,8 +604,9 @@ export async function convertirLaReprise(figma: FigmaDesVariablesEcrites, demand
         variable.name = vers;
         faits.push({ variable, de });
       }
+      figma.root.setSharedPluginData(ESPACE_PARTAGE, CLES_PARTAGEES_DE_PALETTES.variables, texteDuSuivi({ ...rangee, palettes }));
     } catch (erreur) {
-      // Un renommage refusé rend leur nom aux variables déjà renommées : le suivi reste celui de la reprise.
+      // Un renommage ou un rangement refusé rend leur nom aux variables déjà renommées : le suivi reste celui de la reprise.
       const restes: { id: string; nom: string }[] = [];
       for (const { variable, de } of faits.reverse()) {
         try {
@@ -581,17 +620,6 @@ export async function convertirLaReprise(figma: FigmaDesVariablesEcrites, demand
       figma.commitUndo();
       return { issue: 'interrompue', message: messageDe(erreur), restes };
     }
-
-    const palettes: { [id: string]: PaletteSuivie } = { ...rangee.palettes };
-    if (conversion.enPlace) palettes[demande.palette] = conversion.suivie;
-    else {
-      // Hors de la collection ou de la forme de la destination : les variables d'origine attendent leur retrait dans Gestion.
-      delete palettes[demande.palette];
-      let rang = 1;
-      while (palettes[`ancienne:${demande.palette}:${rang}`]) rang += 1;
-      palettes[`ancienne:${demande.palette}:${rang}`] = { ...conversion.suivie, sortieAnterieureDe: demande.palette };
-    }
-    figma.root.setSharedPluginData(ESPACE_PARTAGE, CLES_PARTAGEES_DE_PALETTES.variables, texteDuSuivi({ ...rangee, palettes }));
     figma.commitUndo();
     return { issue: 'convertie', renommees: faits.length, enPlace: conversion.enPlace };
   } catch (erreur) {

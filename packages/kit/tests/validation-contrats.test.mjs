@@ -2161,3 +2161,11 @@ test("N3. validation-contrat.mjs ne porte plus de seconde reconstruction du nom 
   assert.doesNotMatch(source, /nomFigmaDuVariant11/);
   assert.match(source, /nomFigmaDuVariant\(contrat, variant\)/);
 });
+
+test("des diagnostics qui ne sont pas une liste sont refusés, avant et après la version 15", () => {
+  for (const fabrique of [contrat120, contrat130, contrat140, contratCourant]) {
+    const valeur = structuredClone(fabrique());
+    valeur.meta.diagnostics = "export interrompu";
+    assert.deepEqual(champsInvalidesDuContrat(valeur), ["meta.diagnostics"], fabrique.name);
+  }
+});

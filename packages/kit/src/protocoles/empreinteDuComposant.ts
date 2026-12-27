@@ -261,6 +261,7 @@ function sansLesValeursLiees(champs: Record<string, unknown>, liees: readonly st
  * Une valeur liée se hache par l'identifiant de sa variable : `variables` nomme les champs liés, et la valeur résolue ou de
  * repli de chacun sort. Dans un calque ou un segment, la valeur vit dans `champs` : un scalaire, une mesure de texte et la famille
  * ou le style d'une police sortent (une liste d'effets ne porte pas la valeur d'un champ lié) ; dans une peinture, un arrêt de dégradé ou un effet, elle est un champ voisin.
+ * Le décalage d'une ombre se lie par `offsetX` et `offsetY`, et sa valeur vit dans `offset.x` et `offset.y`.
  */
 function normaliserUnObjet(objet: Record<string, unknown>): Record<string, unknown> {
   const liees = estUnObjet(objet.variables) ? Object.keys(objet.variables) : [];
@@ -269,6 +270,10 @@ function normaliserUnObjet(objet: Record<string, unknown>): Record<string, unkno
   for (const [cle, contenu] of Object.entries(objet)) {
     if (contenu === undefined) continue;
     if (!duCalque && liees.includes(cle)) continue;
+    if (cle === 'offset' && estUnObjet(contenu)) {
+      sortie[cle] = normaliser(Object.fromEntries(Object.entries(contenu).filter(([axe]) => !liees.includes(`offset${axe.toUpperCase()}`))));
+      continue;
+    }
     if (cle === 'champs' && duCalque) {
       sortie[cle] = normaliser(sansLesValeursLiees(contenu as Record<string, unknown>, liees));
     } else if (cle === 'color' && estUneCouleur(contenu)) sortie[cle] = normaliserLaCouleur(contenu);
