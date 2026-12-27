@@ -29,11 +29,11 @@ test('choisirTache saute une unité réservée', async () => assert.equal(await 
 test('choisirTache reprend une réservation de plus de 2 heures avec le même moteur', async () => assert.equal((await choisir({ reservations: { 'passage:u:conformite': { ...reservation, debut: '2026-01-02T09:00:00Z' } } })).id, 'passage:u:conformite'));
 test('choisirTache ne reprend pas une réservation de l’autre moteur', async () => assert.equal(await choisir({ reservations: { 'passage:u:conformite': { ...reservation, moteur: 'claude', debut: '2026-01-02T09:00:00Z' } } }), null));
 test('choisirTache ne rend jamais une tâche à deux échecs', async () => assert.equal(await choisir({ echecs: TOUT_BLOQUE }), null));
-test('choisirTache première lentille non faite', async () => assert.equal((await choisir({ passes: [p()] })).lentille, 'cas-limites'));
+test('choisirTache première lentille non faite', async () => assert.equal((await choisir({ passes: [p()] })).lentille, 'lecteurs-multiples'));
 test('choisirTache toutes faites prend la lentille la moins récemment passée', async () => {
   const { LENTILLES } = await import('../lib/chemins.mjs');
   const passes = LENTILLES.map((l, i) => p('u', l, `2026-01-${String(i + 1).padStart(2, '0')}`)); passes.push(p('u', 'conformite', '2026-02-01'));
-  assert.equal((await choisir({ passes })).lentille, 'cas-limites');
+  assert.equal((await choisir({ passes })).lentille, 'lecteurs-multiples');
 });
 test('choisirTache null quand rien disponible', async () => assert.equal(await choisir({ carte: { unites: [] } }), null));
 test('choisirTache ignore un jugement réservé ou bloqué', async () => {
@@ -81,8 +81,8 @@ test('choisirTache donne toutes ses lentilles à une unité critique inchangée,
   assert.equal(await choisir({ carte: { unites: [u('u', 2)] }, passes, relireInchange: false }), null);
 });
 test('choisirTache passe à la lentille suivante quand une passe est bloquée', async () => {
-  const echecs = { 'passage:u:conformite': 2 };
-  assert.equal((await choisir({ echecs, relireInchange: false })).lentille, 'cas-limites');
+  const echecs = { 'passage:u:lecteurs-multiples': 2 };
+  assert.equal((await choisir({ echecs, relireInchange: false })).lentille, 'conformite');
 });
 test('choisirTache alterne recherche critique et jugements secondaires, jamais avant un défaut critique', async () => {
   const carte = { unites: [u(), u('v', 3)] };
@@ -102,21 +102,22 @@ test('elaguer retire d’une réservation les constats déjà jugés', async () 
     { a: { ...r, constats: ['u-001'] }, c: reservation, d: { type: 'jugement', unite: 'u', moteur: 'claude', constats: ['u-001'] } });
 });
 test('choisirTache fait relire par Codex, sans passe neuve à faire, ce que Claude seul a lu', async () => {
-  const { lentillesDe, LENTILLES_CROISEES } = await import('../lib/chemins.mjs');
+  const { convientA, lentillesDe, LENTILLES_CROISEES } = await import('../lib/chemins.mjs');
   const passes = lentillesDe('u').map(l => ({ ...p('u', l), moteur: 'claude' }));
   const options = { passes, relireInchange: false };
   const t = await choisir(options);
-  assert.equal(t.id, `relecture:u:${LENTILLES_CROISEES[0]}`); assert.equal(t.croisee, true); assert.equal(t.type, 'passage');
+  assert.equal(t.id, `relecture:u:${LENTILLES_CROISEES.find(l => convientA(l, 'u'))}`); assert.equal(t.croisee, true); assert.equal(t.type, 'passage');
   assert.equal(await choisir({ ...options, carte: { unites: [u('u', 3)] } }), null);
   assert.equal(await choisir({ ...options, passes: [...passes, ...LENTILLES_CROISEES.map(l => ({ ...p('u', l), moteur: 'codex' }))] }), null);
   assert.equal((await choisir({ ...options, reservations: { [t.id]: { ...t, debut: '2026-01-02T09:00:00Z' } } })).croisee, true, 'une relecture coupée reste une relecture');
 });
 test('choisirTache fait relire par Opus chaque unité critique, une lentille après l’autre, puis s’arrête', async () => {
-  const { lentillesDe, LENTILLES_APPROFONDIES } = await import('../lib/chemins.mjs');
+  const { convientA, lentillesDe, LENTILLES_APPROFONDIES } = await import('../lib/chemins.mjs');
   const passes = lentillesDe('u').map(l => ({ ...p('u', l), moteur: 'claude' }));
   const options = { moteur: 'claude', relireInchange: false };
   assert.equal((await choisir({ ...options, passes: passes.slice(1) })).modele, 'sonnet', 'une passe neuve passe avant');
-  for (const lentille of LENTILLES_APPROFONDIES) {
+  assert.ok(!convientA('parcours', 'u'), 'une lentille réservée ne relit que ses unités');
+  for (const lentille of LENTILLES_APPROFONDIES.filter(l => convientA(l, 'u'))) {
     const t = await choisir({ ...options, passes });
     assert.deepEqual([t.id, t.lentille, t.modele, t.croisee, t.approfondie], [`approfondie:u:${lentille}`, lentille, 'opus', true, true]);
     assert.equal((await choisir({ ...options, passes, reservations: { [t.id]: { ...t, debut: '2026-01-02T09:00:00Z' } } })).approfondie, true, 'une relecture coupée reste approfondie');

@@ -1,5 +1,5 @@
 // Choix de la tâche suivante d'un moteur : sa réservation expirée, puis un défaut critique à juger, puis en alternance une passe critique et un autre lot à juger.
-import { lentillesDe, LENTILLES_CROISEES, LENTILLES_APPROFONDIES, NIVEAU_CRITIQUE, EXPIRATION_RESERVATION_MS, ECHECS_MAX, LOT_DE_JUGEMENTS } from './chemins.mjs';
+import { convientA, lentillesDe, LENTILLES_CROISEES, LENTILLES_APPROFONDIES, NIVEAU_CRITIQUE, EXPIRATION_RESERVATION_MS, ECHECS_MAX, LOT_DE_JUGEMENTS } from './chemins.mjs';
 import { etatUnite } from './registre.mjs';
 // Un niveau revient plus souvent que le suivant : une passe compte 1/4 en N1, 1/2 en N2, 1 en N3.
 // Toute unité jamais lue passe avant une seconde passe, dans l'ordre des niveaux.
@@ -63,7 +63,7 @@ function choisirRelecture({ carte, passes, reservations, moteur, disponible }) {
   if (moteur === 'claude') {
     for (const lentille of LENTILLES_APPROFONDIES) for (const u of libres) {
       const id = `approfondie:${u.id}:${lentille}`;
-      if (!approfondie(u, lentille) && disponible(id)) return { id, type: 'passage', croisee: true, approfondie: true, unite: u.id, lentille, moteur, modele: 'opus' };
+      if (convientA(lentille, u.id) && !approfondie(u, lentille) && disponible(id)) return { id, type: 'passage', croisee: true, approfondie: true, unite: u.id, lentille, moteur, modele: 'opus' };
     }
     return null;
   }

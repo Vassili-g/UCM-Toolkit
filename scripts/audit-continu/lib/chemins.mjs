@@ -16,26 +16,31 @@ const heure = v => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v)
 // Le clone voisin du dépôt, sans URL de push : les agents y lisent et y lancent les tests sans toucher au dépôt de travail.
 export const CLONE = process.env.AUDIT_CLONE || reglages.clone || resolve(DEPOT, '..', 'UCM-Audit');
 export const SORTIE = join(CLONE, '_local', 'audit-sortie');
-/** L'ordre des passes d'une unité : les défauts publiés, tus ou lents avant l'entretien du code. */
-export const LENTILLES = Object.freeze(['parcours', 'conformite', 'cas-limites', 'performance', 'controles-silencieux', 'ecriture', 'lecteurs-multiples', 'anciens-fichiers', 'securite', 'regles-dupliquees', 'dette']);
-/** Lentilles sans nouvelle passe : l'entretien du code ne prend plus le quota des défauts. */
-export const LENTILLES_EN_PAUSE = Object.freeze(['regles-dupliquees', 'dette']);
-/** Lentilles que Codex relit seul sur une unité critique déjà lue par Claude : celles qui ont donné le plus de défauts. */
-export const LENTILLES_CROISEES = Object.freeze(['cas-limites', 'conformite', 'ecriture', 'lecteurs-multiples']);
+/** L'ordre des passes d'une unité : ce qui publie une valeur fausse, trompe par un constat ou perd une donnée, puis le reste. */
+export const LENTILLES = Object.freeze(['parcours', 'anciens-fichiers', 'lecteurs-multiples', 'conformite', 'cas-limites', 'ecriture', 'controles-silencieux', 'securite', 'performance', 'regles-dupliquees', 'dette']);
+/** Lentilles sans nouvelle passe : elles n'ont presque jamais donné de défaut grave. Le quota va aux autres. */
+export const LENTILLES_EN_PAUSE = Object.freeze(['performance', 'regles-dupliquees', 'dette']);
+/** Lentilles que Codex relit seul sur une unité critique déjà lue par Claude, dans l'ordre des priorités. */
+export const LENTILLES_CROISEES = Object.freeze(['parcours', 'anciens-fichiers', 'lecteurs-multiples', 'ecriture', 'conformite', 'cas-limites']);
 /** Méthodes d'une relecture approfondie par Opus, sur chaque unité critique ; `epreuve` et `variantes` n'existent que là. */
-export const LENTILLES_APPROFONDIES = Object.freeze(['cas-limites', 'epreuve', 'variantes', 'lecteurs-multiples', 'conformite', 'ecriture']);
+export const LENTILLES_APPROFONDIES = Object.freeze(['parcours', 'anciens-fichiers', 'lecteurs-multiples', 'ecriture', 'conformite', 'cas-limites', 'epreuve', 'variantes']);
 /** Défauts prouvés ailleurs que la lentille `variantes` donne en modèles. */
 export const MODELES_DE_DEFAUTS = 40;
 /** Un constat d'une relecture croisée à cette distance d'un constat ouvert du même fichier est le même défaut. */
 export const LIGNES_DU_MEME_DEFAUT = 15;
 /** Une lentille citée ici ne passe que sur ces unités ; les autres passent partout. */
 const LENTILLES_RESERVEES = {
-  parcours: ['contrat-assemblage-publication', 'exporter-tokens-calcul', 'exporter-publication-forges', 'validation-du-contrat', 'ucm-check-et-controle-du-code', 'adaptateur-typescript', 'architect-ecriture', 'palettes-ecriture-variables'],
+  parcours: ['contrat-assemblage-publication', 'exporter-tokens-calcul', 'exporter-publication-forges', 'validation-du-contrat', 'ucm-check-et-controle-du-code', 'adaptateur-typescript', 'architect-ecriture', 'palettes-ecriture-variables',
+    'contrat-liaisons-couleurs', 'contrat-proprietes-variants', 'contrat-pieces-et-echantillons', 'tokens-dtcg-du-kit', 'exporter-tokens-changements', 'exporter-orchestration', 'architect-gestes-sandbox', 'palettes-lecture-edition',
+    'cli-init-et-sorties', 'cli-check-et-rapports'],
   securite: ['exporter-publication-forges', 'exporter-orchestration', 'noms-et-protocoles', 'cli-init-et-sorties', 'cli-check-et-rapports', 'exporter-interface'],
   'anciens-fichiers': ['format-du-contrat', 'validation-du-contrat', 'tokens-dtcg-du-kit', 'noms-et-protocoles', 'exporter-tokens-changements', 'exporter-orchestration', 'palettes-ecriture-variables', 'palettes-lecture-edition',
-    'architect-ecriture', 'architect-gestes-sandbox', 'architect-analyse-sandbox', 'architect-nomenclature', 'cli-init-et-sorties', 'ucm-check-et-controle-du-code'],
+    'architect-ecriture', 'architect-gestes-sandbox', 'architect-analyse-sandbox', 'architect-nomenclature', 'cli-init-et-sorties', 'ucm-check-et-controle-du-code',
+    'contrat-assemblage-publication', 'exporter-tokens-calcul', 'exporter-publication-forges', 'cli-check-et-rapports', 'adaptateur-typescript'],
 };
-export const lentillesDe = id => LENTILLES.filter(l => !LENTILLES_EN_PAUSE.includes(l) && (LENTILLES_RESERVEES[l]?.includes(id) ?? true));
+/** Vrai quand la lentille peut passer sur cette unité, une passe neuve comme une relecture. */
+export const convientA = (lentille, id) => LENTILLES_RESERVEES[lentille]?.includes(id) ?? true;
+export const lentillesDe = id => LENTILLES.filter(l => !LENTILLES_EN_PAUSE.includes(l) && convientA(l, id));
 /** Jusqu'à ce niveau, une unité inchangée reçoit toutes ses lentilles. Au-delà, elle n'est relue que si son code change. */
 export const NIVEAU_CRITIQUE = 2;
 // Sans heure réglée, la journée ne s'arrête qu'à la fin des tâches ou par Ctrl+C.
