@@ -619,6 +619,12 @@ Quand les deux variables ont la même valeur dans chaque mode, le constat porte 
 
 ## Lecture
 
+Le catalogue du fichier garde la clé publiée d'une variable quand elle est unique
+dans le relevé. Plusieurs copies de même clé prennent chacune leur identifiant
+Figma comme identité, même si leurs valeurs sont identiques. Les alias du fichier
+visent ces identités. Une correction vers une copie lit cet identifiant par
+`getVariableByIdAsync`, sans réimporter la clé publiée.
+
 | Donnée | Lecture | Limite |
 |---|---|---|
 | Collections et variables locales | `getLocalVariableCollectionsAsync`, `getLocalVariablesAsync` | Un type de variable inconnu des typings est écarté |

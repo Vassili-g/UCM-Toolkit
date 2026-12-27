@@ -23,7 +23,7 @@ export type LectureDuCatalogue =
   | { readonly etat: 'lu'; readonly catalogue: CatalogueDeReference }
   | { readonly etat: 'illisible'; readonly motif: string };
 
-/** `cles` donne, pour un alias du fichier, la clé de la variable visée quand le relevé la porte : le catalogue nomme les variables par leur clé. */
+/** `cles` donne l'identité de la copie visée : sa clé publiée si elle est unique, son identifiant Figma sinon. */
 function valeurDuCatalogue(source: ValeurSource, deLibrary = false, cles?: ReadonlyMap<string, string>): ValeurDeMode {
   const cle = (id: string): string => (deLibrary ? (cleDeBibliotheque(id) ?? id) : (cles?.get(id) ?? id));
   switch (source.nature) {
@@ -78,9 +78,11 @@ export function catalogueDuFichier(releve: Pick<Releve, 'collections' | 'variabl
     cle: c.id, nom: c.nom, modes: c.modes.map((m) => ({ id: m.id, nom: m.nom })), ...(c.modeParDefaut ? { modeParDefaut: c.modeParDefaut } : {}), etat: 'lue' as const,
     ...(c.variables.some((id) => !lues.has(id)) ? { lectureEnPartie: true as const } : {}),
   }));
-  const cles = new Map(releve.variables.map((v) => [v.id, v.cle ?? v.id] as const));
+  const occurrences = new Map<string, number>();
+  for (const v of releve.variables) if (v.cle !== null) occurrences.set(v.cle, (occurrences.get(v.cle) ?? 0) + 1);
+  const cles = new Map(releve.variables.map((v) => [v.id, v.cle !== null && occurrences.get(v.cle) === 1 ? v.cle : v.id] as const));
   const variables: VariableDuCatalogue[] = releve.variables.map((v) => ({
-    cle: v.cle ?? v.id,
+    cle: cles.get(v.id)!,
     nom: v.nom,
     collection: v.collection,
     type: v.type as VariableDuCatalogue['type'],

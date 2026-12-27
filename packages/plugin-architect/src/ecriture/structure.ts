@@ -51,11 +51,12 @@
  * C63 réutilise cette liaison pour les jeux de styles. Une valeur saisie est relue avec son unité (`fait-faux` si elle change).
  * La ligne `valeur-de-style` écrit la valeur des autres jeux et garde l'état précédent, valeur ou liaison, pour l'Historique.
  *
- * Une cible d'alias absente des variables locales s'importe par `importVariableByKeyAsync` avant la dernière relecture de l'état d'avant.
+ * Une cible d'alias distante se lit par son identifiant de copie, sinon s'importe par clé avant la dernière relecture de l'état d'avant.
  */
 import { REGLE_DU_RENOMMAGE_DE_DOSSIER } from '@ucm-kit/core/controles';
 import type { Correction, ValeurSaisie } from '@ucm-kit/core/controles';
 import { CIBLES_DES_COLLECTIONS, COLLECTIONS_SANS_PORTEE, ESPACE_ARCHITECT, architectureDuDocument, collectionUcmReconnue, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
+import { cleDeBibliotheque } from 'ucm-plugin-socle/src/identifiantsDeLibrary';
 
 import { COUCHE_DES_COULEURS } from '../preparations';
 import { pendantUneEcriture } from '../sandbox/acquisition';
@@ -151,7 +152,7 @@ export interface ApiDeStructure {
   getLocalGridStylesAsync?(): Promise<readonly StyleDUsage[]>;
   readonly variables: {
     getLocalVariablesAsync(): Promise<readonly VariableEcrivable[]>;
-    getVariableByIdAsync(id: string): Promise<{ readonly key: string } | null>;
+    getVariableByIdAsync(id: string): Promise<VariableEcrivable | null>;
     importVariableByKeyAsync(cle: string): Promise<VariableEcrivable>;
     getLocalVariableCollectionsAsync(): Promise<readonly CollectionEcrivable[]>;
     createVariable(nom: string, collection: CollectionEcrivable, type: string): VariableEcrivable;
@@ -253,17 +254,19 @@ function trouverLaVariable(locales: readonly VariableEcrivable[], cle: string | 
     ?? (importee?.key === cle || importee?.id === cle ? importee : undefined);
 }
 
-/** Les cibles de library importées par un lot, par clé : chaque import est un aller-retour vers Figma. */
+/** Les cibles distantes lues par un lot, par identité : chaque lecture attend Figma. */
 type CiblesImportees = Map<string, Promise<VariableEcrivable | undefined>>;
 
-/** L'import abonne la cible au fichier ; il ne l'ajoute pas à la liste des variables locales. Une clé s'importe une fois par lot. */
+/** Une copie connue se lit par identifiant. Seule une clé publiée s'importe et abonne sa cible au fichier. */
 async function trouverOuImporterLaCible(api: ApiDeStructure, locales: readonly VariableEcrivable[], cle: string | undefined, importees: CiblesImportees): Promise<VariableEcrivable | undefined> {
   const locale = trouverLaVariable(locales, cle);
   if (locale || !cle) return locale;
   const importer = async (): Promise<VariableEcrivable | undefined> => {
     try {
-      const importee = await api.variables.importVariableByKeyAsync(cle);
-      return importee.key === cle ? importee : undefined;
+      const importee = cleDeBibliotheque(cle) !== null
+        ? await api.variables.getVariableByIdAsync(cle)
+        : await api.variables.importVariableByKeyAsync(cle);
+      return importee?.key === cle || importee?.id === cle ? importee : undefined;
     } catch {
       return undefined;
     }
@@ -560,7 +563,7 @@ async function planifier(
   const avecOpacite = opacite === undefined ? {} : { opacite };
   if (avant === null && !(absent && correction.aRelire.avant === null)) return 'fait-faux';
   const visee = locales.find((candidate) => candidate.id === avant) ?? (avant ? await api.variables.getVariableByIdAsync(avant).catch(() => null) : null);
-  const cleAvant = visee?.key ? visee.key : avant;
+  const cleAvant = correction.aRelire.avant === avant ? avant : (visee?.key || avant);
   if (cleAvant !== correction.aRelire.avant) return 'fait-faux';
   // Sans variable cible, la correction pose la valeur `apres.valeur` en dur à la place de l'alias.
   const enDur = correction.apres.cle === undefined ? correction.apres.valeur : undefined;

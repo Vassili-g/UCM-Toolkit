@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { collectionsDeReference, type CatalogueDeReference, type Correction, type VariableDuCatalogue } from '@ucm-kit/core/controles';
+import { collectionsDeReference, controlerLesAliasAttendus, type CatalogueDeReference, type Correction, type VariableDuCatalogue } from '@ucm-kit/core/controles';
 import { VARIABLES_DE_PALETTE, cranDeLaVariable, type ModeDuTheme } from '@ucm-kit/core/emplois';
 import type { EcritureChoisie } from '@ucm-kit/core/protocoles';
 import { CLES_D_ARCHITECT, CLES_PARTAGEES_DE_PALETTES, ESPACE_ARCHITECT, ESPACE_PARTAGE, texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
@@ -22,11 +22,53 @@ import { commencerUneAcquisition, pendantUneEcriture } from '../src/sandbox/acqu
 import type { DemandeDeStructure } from '../src/messages/structure';
 import { ACCES_DE_FIGMA, estDeStructure, oublierLaLectureGardee, traiterAvec, type Acces } from '../src/sandbox/structure';
 import { atelierDEcriture, type OptionsDeLEcriture, type VariableDEcriture } from './figmaDeTest';
+import { constructeur, couleur } from './fixtures';
 
 const COLLECTION = 'C:1';
 const CLAIR = 'C:1:light';
 const SOMBRE = 'C:1:dark';
 const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id });
+
+test('un constat relie la seconde copie de library par son identifiant sans import', async () => {
+  const fichier = constructeur();
+  fichier.collection('source', 'Surfaces', ['clair']);
+  fichier.collection('cible', 'Nuancier', ['clair'], { distante: true });
+  const premiere = 'VariableID:marine/1:1';
+  const seconde = 'VariableID:marine/1:2';
+  const valeur = { r: 0x44 / 255, g: 0x55 / 255, b: 0x66 / 255, a: 1 };
+  fichier.variable(premiere, 'cible', 'Marine/500', 'COLOR', { clair: couleur('#112233') }, { cle: 'marine' });
+  fichier.variable(seconde, 'cible', 'Marine/500', 'COLOR', { clair: couleur('#445566') }, { cle: 'marine' });
+  fichier.variable('v', 'source', 'fond', 'COLOR', { clair: couleur('#445566') });
+  const catalogue = catalogueDuFichier(fichier.releve(), 'libre');
+  const constats = controlerLesAliasAttendus(catalogue, [{ source: 'Surfaces', cible: 'Nuancier', type: 'COLOR' }]);
+  const corrections = constats.flatMap(c => c.corrections ?? []);
+  assert.equal(corrections.length, 1);
+  assert.equal(corrections[0]!.apres.cle, seconde);
+  const m = monde({
+    locales: [{ id: 'v', key: 'cle-v', name: 'fond', collection: 'source', valuesByMode: { 'source:clair': valeur } }],
+    lisibles: [
+      { id: premiere, key: 'marine', name: 'Marine/500', remote: true, scopes: [] },
+      { id: seconde, key: 'marine', name: 'Marine/500', remote: true, scopes: [] },
+    ],
+    importables: [{ id: premiere, key: 'marine', name: 'Marine/500', remote: true }],
+  });
+  assert.deepEqual(await m.ecrire(corrections), { ecrites: [corrections[0]!.id], sautees: [], sansAnnulation: [] });
+  assert.deepEqual(m.a.variable('v')!.valuesByMode['source:clair'], alias(seconde));
+  assert.equal(m.a.journal.some(l => l.startsWith('import:')), false);
+});
+
+test('la relecture d’un alias de mode distingue deux copies de même clé', async () => {
+  const premiere = 'VariableID:marine/1:1';
+  const seconde = 'VariableID:marine/1:2';
+  const m = monde({
+    locales: [{ ...defaut(), valuesByMode: { [CLAIR]: alias(seconde) } }, sombre()],
+    lisibles: [{ id: seconde, key: 'marine', name: 'Marine/500', remote: true }],
+  });
+  const correction: Correction = { ...versLeSombre(), cible: { variable: 'k-defaut', mode: CLAIR }, aRelire: { regle: 'Alias lu.', avant: seconde } };
+  assert.deepEqual((await m.ecrire([correction])).ecrites, [correction.id]);
+  const autre = monde({ locales: [{ ...defaut(), valuesByMode: { [CLAIR]: alias(premiere) } }], lisibles: [{ id: premiere, key: 'marine', name: 'Marine/500', remote: true }] });
+  assert.deepEqual((await autre.ecrire([correction])).sautees, [{ id: correction.id, motif: 'fait-faux' }]);
+});
 
 const defaut = (): VariableDEcriture => ({
   id: 'V:1', key: 'k-defaut', name: 'success/surface/default', scopes: ['TEXT_FILL'], collection: COLLECTION,

@@ -21,9 +21,8 @@
  * encore, elle déclare ce wrapper propre à cet hôte, et la clé de l'hôte est celle qu'elle porte (`objet-change`). Le composant du wrapper doit être local : `remote` vaut faux sur le
  * variant qui porte le calque, et n'est pas vrai sur son jeu (`maitre-distant`) ; une valeur qui manque saute aussi. Sans déclaration relue, rien ne s'écrit dans le maître.
  *
- * La variable cible se cherche d'abord parmi les variables locales, puis
- * s'importe par sa clé (`importVariableByKeyAsync`) : une fois par clé et par
- * lot. Seul ce fichier importe une variable pendant une écriture.
+ * Une copie de library se lit par son identifiant. Une clé publiée se cherche parmi les variables locales, puis
+ * s'importe par `importVariableByKeyAsync`, une fois par clé et par lot.
  *
  * `ecrireLesLiaisons` ne pose aucun point d'annulation ; `ecrireLeLot` en pose un
  * seul, après les liaisons et les règles, pour qu'un Ctrl+Z défasse le lot. Il en pose un aussi quand une écriture interrompue a pu laisser
@@ -39,6 +38,7 @@ import { lireLesReglesDUsage } from './configuration';
 import { documentEnUcmComplet } from '@ucm-kit/core/referentiel';
 import type { Annonce } from 'ucm-plugin-socle/src/composant/annonce';
 import type { ModeleDeRegles } from 'ucm-plugin-socle/src/composant/template/modele';
+import { cleDeBibliotheque } from 'ucm-plugin-socle/src/identifiantsDeLibrary';
 
 import { trouverUnePreparation, type PortDeStockage, type PreparationRangee } from '../preparations';
 import { ecrireLesNomsDeCalques, type ApiDeNomsDeCalques } from './noms-de-calques';
@@ -83,8 +83,8 @@ export interface ApiDeLiaisons {
   readonly clientStorage?: PortDeStockage;
   getNodeByIdAsync(id: string): Promise<LayerEcrivable | null>;
   readonly variables: {
-    getVariableByIdAsync(id: string): Promise<{ readonly name: string; readonly key?: string } | null>;
-    getLocalVariablesAsync(): Promise<ReadonlyArray<{ readonly key: string }>>;
+    getVariableByIdAsync(id: string): Promise<{ readonly id?: string; readonly name: string; readonly key?: string } | null>;
+    getLocalVariablesAsync(): Promise<ReadonlyArray<{ readonly id?: string; readonly key: string }>>;
     importVariableByKeyAsync(cle: string): Promise<object>;
     setBoundVariableForPaint(peinture: unknown, champ: 'color', variable: object): unknown;
   };
@@ -147,7 +147,7 @@ function axesEgaux(axes: Readonly<Record<string, string>>, valeurs: Record<strin
   return cles.length === Object.keys(valeurs).length && cles.every((cle) => valeurs[cle] === axes[cle]);
 }
 
-type VariableLiee = { readonly name: string; readonly key?: string };
+type VariableLiee = { readonly id?: string; readonly name: string; readonly key?: string };
 
 /** L'objet vivant de la variable que lie `alias` ; `null` sans liaison, `undefined` quand la variable liée ne se lit pas. */
 async function variableLiee(api: ApiDeLiaisons, alias: unknown): Promise<VariableLiee | null | undefined> {
@@ -163,7 +163,7 @@ async function variableLiee(api: ApiDeLiaisons, alias: unknown): Promise<Variabl
 /** Une autre variable de même nom, ou une clé illisible, ne remplace pas celle que l'analyse a lue. */
 function liaisonConforme(liee: VariableLiee | null | undefined, correction: Correction): boolean {
   return (liee === null ? null : liee?.name) === correction.aRelire.avant
-    && (correction.cible.variable === undefined || !liee || liee.key === correction.cible.variable);
+    && (correction.cible.variable === undefined || !liee || liee.key === correction.cible.variable || liee.id === correction.cible.variable);
 }
 
 /** Ce qu'une correction cible, relu dans le document : une valeur numérique, une peinture ou une plage de texte. */
@@ -269,13 +269,14 @@ export async function ecrireLesLiaisons(corrections: readonly Correction[], api:
   const aEcrire = corrections.filter((correction) => correction.sorte === 'liaison');
   if (aEcrire.length === 0) return { ecrites, sautees };
 
-  let locales: Promise<ReadonlyArray<{ readonly key: string }>> | null = null;
+  let locales: ReturnType<ApiDeLiaisons['variables']['getLocalVariablesAsync']> | null = null;
   const cibles = new Map<string, Promise<object | null>>();
   const declarations = new Map<string, Promise<PreparationRangee | null>>();
   const chercher = async (cle: string): Promise<object | null> => {
     try {
+      if (cleDeBibliotheque(cle) !== null) return await api.variables.getVariableByIdAsync(cle);
       locales ??= api.variables.getLocalVariablesAsync();
-      const locale = (await locales).find((variable) => variable.key === cle);
+      const locale = (await locales).find((variable) => variable.key === cle || variable.id === cle);
       return locale ?? (await api.variables.importVariableByKeyAsync(cle));
     } catch {
       return null;

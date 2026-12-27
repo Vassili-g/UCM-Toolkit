@@ -9,6 +9,23 @@ import { atelierDEcriture } from './figmaDeTest';
 
 const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id });
 
+for (const liee of ['VariableID:marine/1:1', 'VariableID:marine/1:2']) {
+  test(`une liaison vers une copie conserve son identifiant et relit la copie liée (${liee})`, async () => {
+    const premiere = { id: 'VariableID:marine/1:1', key: 'marine', name: 'Marine/500' };
+    const seconde = { ...premiere, id: 'VariableID:marine/1:2' };
+    const a = atelierDEcriture({ lisibles: [premiere, seconde], importables: [premiere] });
+    const layer = a.layer('layer', 'FRAME', { paddingLeft: 8, boundVariables: { paddingLeft: alias(liee) } });
+    const correction: Correction = {
+      id: 'liaison', sorte: 'liaison', cible: { layer: 'layer', champ: 'paddingLeft', variable: seconde.id },
+      avant: seconde.name, apres: { cle: premiere.id, nom: premiere.name }, aRelire: { regle: 'Copie lue.', avant: seconde.name },
+    };
+    const resultat = await ecrireLesLiaisons([correction], a.api as unknown as ApiDeLiaisons);
+    assert.deepEqual(resultat, liee === seconde.id ? { ecrites: ['liaison'], sautees: [] } : { ecrites: [], sautees: [{ id: 'liaison', motif: 'fait-faux' }] });
+    assert.deepEqual(layer.boundVariables, { paddingLeft: alias(liee === seconde.id ? premiere.id : liee) });
+    assert.equal(a.journal.some(l => l.startsWith('import:')), false);
+  });
+}
+
 for (const changement of ['aucun', 'nom', 'cle', 'declaration'] as const) {
   test(`la liaison revalide la variable liée après import (${changement})`, async () => {
     const ancienne = { id: 'ancienne', key: 'k-ancienne', name: 'Rosace/Size/sm/padding-x' };
