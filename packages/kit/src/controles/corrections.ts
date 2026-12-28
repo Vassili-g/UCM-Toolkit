@@ -785,7 +785,7 @@ function* clesDesTokensDeCouleurParEtapes(releve: ReleveDeComposant, catalogue: 
     if (champ !== 'fills' && champ !== 'strokes') continue;
     const roles = rolesAdmisDuLayer(layer, champ, plage);
     if (!roles) continue;
-    const cleDeCache = JSON.stringify([variant.id, roles, formeReconnue(layer.nom), layer.instanceDe?.valeurs ?? null]);
+    const cleDeCache = cleDesCandidatsDeCouleur(variant, layer, roles);
     if (vus.has(cleDeCache)) continue;
     vus.add(cleDeCache);
     // Pas de `yield*` dans l'itérable d'un `for…of` : QuickJS, qui exécute le sandbox, le refuse.
@@ -795,9 +795,14 @@ function* clesDesTokensDeCouleurParEtapes(releve: ReleveDeComposant, catalogue: 
   return [...cles];
 }
 
+/** Ce dont dépendent les candidats de couleur d'un layer. Deux pièces peuvent donner les mêmes valeurs : la clé porte aussi celle de la pièce, qui qualifie ses propriétés. */
+function cleDesCandidatsDeCouleur(variant: VariantLu, layer: LayerLu, roles: readonly string[]): string {
+  return JSON.stringify([variant.id, roles, formeReconnue(layer.nom), layer.instanceDe ? [layer.instanceDe.cle, layer.instanceDe.valeurs ?? null] : null]);
+}
+
 /** Les tokens de couleur présents du composant qui conviennent aux rôles du layer, retenus par variant, rôles et forme du nom du layer. */
 function* candidatsDeCouleurDuLayer(index: IndexDeCorrection, variant: VariantLu, layer: LayerLu, roles: readonly string[]): Generator<void, VariableDuCatalogue[]> {
-  const cleDeCache = JSON.stringify([variant.id, roles, formeReconnue(layer.nom), layer.instanceDe?.valeurs ?? null]);
+  const cleDeCache = cleDesCandidatsDeCouleur(variant, layer, roles);
   let candidats = index.candidatsDeCouleur.get(cleDeCache);
   if (!candidats) {
     const axes = yield* index.axesParEtapes();

@@ -33,7 +33,8 @@ export type DemandeDeConfiguration =
   | { type: 'lire-configuration' }
   | { type: 'ranger-library'; cle: string }
   /** Sans composant, l'ancien protocole range le choix du fichier. L'interface donne toujours la clé du composant. */
-  | { type: 'ranger-collections'; noms: readonly string[]; composant?: string; nom?: string }
+  /** `rang` numérote le choix d'un composant : la réponse `configuration` le rend, et l'écran sait qu'elle suit son dernier clic. */
+  | { type: 'ranger-collections'; noms: readonly string[]; composant?: string; nom?: string; rang?: number }
   | { type: 'retirer-choix-composant'; composant: string }
   | { type: 'ranger-mot'; composant: string; nom: string; propriete: string; valeur: string; mot: string | null }
   /** Range une réponse de la fonction du composant (5.15) ; `reponse` absent remet le champ à « À choisir », `null` répond « Aucune ». */
@@ -81,7 +82,7 @@ export interface ExempleDeStyles { readonly nom: string; readonly dossiers: read
 
 export type MessageDeConfiguration =
   /** `collections` : seulement en structure libre, celles du fichier et de la library retenue. */
-  | { type: 'configuration'; library: LibraryConfiguree | null; candidates: readonly LibraryConfiguree[]; niveau: NiveauDAccessibilite; reglesDUsage?: boolean; collections?: readonly CollectionConfiguree[]; composant?: ChoixDeComposant | null; composants?: readonly ChoixDeComposant[]; choixDuFichier?: readonly string[]; variantes?: ReturnType<typeof variantesLibresAConfigurer>; fonction?: ReturnType<typeof fonctionAConfigurer> }
+  | { type: 'configuration'; library: LibraryConfiguree | null; candidates: readonly LibraryConfiguree[]; niveau: NiveauDAccessibilite; reglesDUsage?: boolean; collections?: readonly CollectionConfiguree[]; composant?: ChoixDeComposant | null; composants?: readonly ChoixDeComposant[]; choixDuFichier?: readonly string[]; rang?: number; variantes?: ReturnType<typeof variantesLibresAConfigurer>; fonction?: ReturnType<typeof fonctionAConfigurer> }
   /** `proposees` : absent quand la réponse suit un rangement, l'écran garde alors la liste qu'il a reçue. Hors structure libre, les deux listes sont vides. */
   | { type: 'regles-d-alias'; rangees: readonly RegleDAlias[]; dossiersDesAlias?: readonly DossiersDesNuances[]; proposees?: readonly RegleProposee[];
     /** Par source et type de `proposees`. */

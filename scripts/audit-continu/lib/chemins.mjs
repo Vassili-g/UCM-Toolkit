@@ -19,7 +19,13 @@ export function lireReglages(dossier = ETAT) {
   }
 }
 const reglages = lireReglages();
-const heure = v => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : null);
+/** L'heure d'un réglage, `null` quand la clé est absente. Une heure mal écrite s'arrête ici : ignorée, elle laisserait la journée sans fin. */
+const heure = cle => {
+  const v = reglages[cle];
+  if (v === undefined || v === null) return null;
+  if (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v)) return v;
+  throw new Error(`Corrigez ${join(ETAT, 'reglages.json')} : « ${cle} » vaut ${JSON.stringify(v)}. Écrivez une heure de 00:00 à 23:59, comme « 07:30 ».`);
+};
 
 // Le clone voisin du dépôt, sans URL de push : les agents y lisent et y lancent les tests sans toucher au dépôt de travail.
 export const CLONE = process.env.AUDIT_CLONE || reglages.clone || resolve(DEPOT, '..', 'UCM-Audit');
@@ -52,8 +58,8 @@ export const lentillesDe = id => LENTILLES.filter(l => !LENTILLES_EN_PAUSE.inclu
 /** Jusqu'à ce niveau, une unité inchangée reçoit toutes ses lentilles. Au-delà, elle n'est relue que si son code change. */
 export const NIVEAU_CRITIQUE = 2;
 // Sans heure réglée, la journée ne s'arrête qu'à la fin des tâches ou par Ctrl+C.
-export const HEURE_DERNIER_LANCEMENT = heure(reglages.heureDernierLancement);
-export const HEURE_ARRET = heure(reglages.heureArret);
+export const HEURE_DERNIER_LANCEMENT = heure('heureDernierLancement');
+export const HEURE_ARRET = heure('heureArret');
 export const DUREE_SESSION_MS = 90 * 60_000;
 export const EXPIRATION_RESERVATION_MS = 2 * 3600_000;
 // Pendant une session, le clone ne bouge pas. Passé ce délai, un moteur libre attend la fin de l'autre pour que le clone rejoigne `main`.

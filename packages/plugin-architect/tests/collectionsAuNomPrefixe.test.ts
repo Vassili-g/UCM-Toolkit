@@ -36,7 +36,7 @@ test('cocher « Brand » garde la collection « Brand/Dark » cochée et dans le
   const b = await banc();
   b.ligne('Brand').querySelector('input')!.clic();
   assert.equal(b.ligne('Brand/Dark').querySelector('input')!.checked, true);
-  assert.deepEqual(envoyes.at(-1), { type: 'ranger-collections', composant: choix.cle, nom: choix.nom, noms: ['Brand', 'Brand/Dark'] });
+  assert.deepEqual(envoyes.at(-1), { type: 'ranger-collections', composant: choix.cle, nom: choix.nom, noms: ['Brand', 'Brand/Dark'], rang: 1 });
 });
 
 test('un groupe dont l’unité est le nom d’une autre collection n’est pas proposé : sa case changerait le choix de cette collection', async () => {
@@ -44,5 +44,5 @@ test('un groupe dont l’unité est le nom d’une autre collection n’est pas 
   assert.deepEqual(b.groupes(), ['Bois']);
   assert.equal(b.ligne('Brand').querySelector('input')!.indeterminate, false);
   b.ligne('Brand').querySelector('input')!.clic();
-  assert.deepEqual(envoyes.at(-1), { type: 'ranger-collections', composant: choix.cle, nom: choix.nom, noms: ['Brand', 'Brand/Dark'] });
+  assert.deepEqual(envoyes.at(-1), { type: 'ranger-collections', composant: choix.cle, nom: choix.nom, noms: ['Brand', 'Brand/Dark'], rang: 1 });
 });

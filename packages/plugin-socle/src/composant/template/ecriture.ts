@@ -448,12 +448,14 @@ async function defaire(
   let restes = 0;
   for (const conteneur of crees) {
     const id = conteneur.id;
+    let refusee = false;
     try {
       conteneur.remove();
     } catch {
-      // La suppression refusée est dite par la relecture qui suit.
+      refusee = true;
     }
-    if ((await figma.getNodeByIdAsync(id).catch(() => null)) !== null) restes += 1;
+    // La relecture tranche ; impossible, elle laisse le dernier mot au retrait : refusé, le conteneur compte comme resté.
+    if ((await figma.getNodeByIdAsync(id).catch(() => (refusee ? conteneur : null))) !== null) restes += 1;
   }
   const cause = erreur instanceof Error ? erreur.message : 'La création n’a pas abouti.';
   const phrases: string[] = [];

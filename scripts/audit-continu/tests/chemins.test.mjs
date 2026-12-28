@@ -44,3 +44,21 @@ test('un reglages.json absent donne des réglages vides, un reglages.json illisi
     rmSync(dossier, { recursive: true, force: true });
   }
 });
+
+test("une heure mal écrite dans reglages.json arrête le lancement, une heure juste ou absente non", async () => {
+  const avant = process.env.AUDIT_ETAT;
+  const charger = async (reglages) => {
+    const dossier = mkdtempSync(join(tmpdir(), 'ucm-heure-'));
+    writeFileSync(join(dossier, 'reglages.json'), JSON.stringify(reglages));
+    process.env.AUDIT_ETAT = dossier;
+    try { return await import(`../lib/chemins.mjs?heure=${encodeURIComponent(JSON.stringify(reglages))}`); }
+    finally {
+      if (avant === undefined) delete process.env.AUDIT_ETAT; else process.env.AUDIT_ETAT = avant;
+      rmSync(dossier, { recursive: true, force: true });
+    }
+  };
+  await assert.rejects(charger({ heureArret: '7:30' }), /Corrigez .*reglages\.json : « heureArret » vaut "7:30"/);
+  await assert.rejects(charger({ heureDernierLancement: '24:00' }), /Corrigez .*reglages\.json : « heureDernierLancement » vaut "24:00"/);
+  assert.equal((await charger({ heureArret: '19:20' })).HEURE_ARRET, '19:20');
+  assert.equal((await charger({})).HEURE_ARRET, null);
+});

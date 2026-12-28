@@ -109,14 +109,20 @@ test('un mode forcé efficace a sa perte, un mode forcé inerte n’en a aucune'
 });
 
 test('une couleur posée sans variable dans une dépendance reçoit une perte nommant la surcharge, dans la variante comme dans l’occurrence', async () => {
-  const doc = dessinerLaboratoire('glyphe');
   const libre = { type: 'SOLID', visible: true, opacity: 1, blendMode: 'NORMAL', color: { r: 0.9, g: 0.1, b: 0.1 } };
-  calqueDe(doc, idDeCopie('pose', 'glyphe-0')).props.fills = [libre];
-  calqueDe(doc, 'glyphe-0').props.fills = [libre];
-  const { contrat15 } = await assembler(doc, 'glyphe repeint à la main');
-  const surcharges = diagnosticsDe(contrat15).filter((perte) => /composant référencé.*couleur sans variable/.test(perte.message));
-  assert.ok(surcharges.length >= 1, 'au moins une surcharge de peinture est dite');
-  assert.ok(surcharges.every((perte) => perte.code === PERTE && perte.contractPath !== undefined));
+  const surchargesDe = async (variante: boolean, dessin: string) => {
+    const doc = dessinerLaboratoire('glyphe');
+    calqueDe(doc, idDeCopie('pose', 'glyphe-0')).props.fills = [structuredClone(libre)];
+    if (variante) calqueDe(doc, 'glyphe-0').props.fills = [structuredClone(libre)];
+    const { contrat15 } = await assembler(doc, dessin);
+    const surcharges = diagnosticsDe(contrat15).filter((perte) => /composant référencé.*couleur sans variable/.test(perte.message));
+    assert.ok(surcharges.every((perte) => perte.code === PERTE));
+    return surcharges.map((perte) => perte.contractPath);
+  };
+  // L'occurrence seule repeinte : sa perte est au renvoi.
+  assert.deepEqual(await surchargesDe(false, 'occurrence repeinte'), ['variants[0].pieces[0]']);
+  // La variante et l'occurrence repeintes de même : la perte est à la variante, l'occurrence n'en reçoit aucune (§2.11).
+  assert.deepEqual(await surchargesDe(true, 'glyphe repeint à la main'), ['pieces.Cellule.variants[0]']);
 });
 
 // ---- Props et échanges ----------------------------------------------------------------------------------------------------------

@@ -837,6 +837,26 @@ test('P22 10.4e un conteneur du geste que Figma refuse de supprimer reste, et le
   assert.equal(m.pageHote.children.filter((n: any) => n.name === '.componentRules').length, 1);
 });
 
+test('un conteneur que Figma refuse de supprimer puis de relire compte comme resté (audit contrat-assemblage-publication-014)', async (t) => {
+  const m = monterLeGeste(t);
+  const hote = m.composant('Lanternon', m.pageHote, 0);
+  m.echecs.nom.add(1);
+  const poser = m.pageHote.appendChild;
+  const { getNodeByIdAsync } = (globalThis as any).figma;
+  m.pageHote.appendChild = (enfant: any) => {
+    poser(enfant);
+    if (enfant.name !== '.componentRules') return;
+    enfant.remove = () => {
+      (globalThis as any).figma.getNodeByIdAsync = async (id: string) => { if (id === enfant.id) throw new Error('Relecture impossible.'); return getNodeByIdAsync(id); };
+      throw new Error('Figma refuse la suppression.');
+    };
+  };
+  await assert.rejects(
+    creerLesReglesEnUnGeste([m.cible(hote)], () => undefined),
+    (erreur: any) => erreur.name === 'CreationInterrompue' && erreur.instancesRestantes === 1 && !/Rien n’a été laissé/.test(erreur.message),
+  );
+});
+
 test('un seul conteneur collé, vu par l’hôte et par sa pièce, sert à l’hôte et la pièce reçoit un conteneur neuf', async (t) => {
   const m = monterLeGeste(t);
   const hote = m.composant('Lanternon', m.pageHote, 0);

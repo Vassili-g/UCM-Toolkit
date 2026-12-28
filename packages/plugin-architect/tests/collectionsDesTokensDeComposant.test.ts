@@ -90,10 +90,22 @@ test('5.7-A : les collections portent leur origine et le groupe choisi déplie s
 
 test('5.7-A : cocher une collection coche ses groupes et un groupe envoie son unité', async () => {
   const b = await banc(); b.envoyer(); b.cocher('Tokens');
-  assert.deepEqual(envoyes.at(-1), { type: 'ranger-collections', composant: choix.cle, nom: choix.nom, noms: ['Tokens'] });
+  assert.deepEqual(envoyes.at(-1), { type: 'ranger-collections', composant: choix.cle, nom: choix.nom, noms: ['Tokens'], rang: 1 });
   for (const nom of ['base', 'feedback', 'button']) assert.equal(b.ligne(nom).querySelector('input')!.checked, true);
   b.cocher('Tokens'); b.cocher('feedback');
-  assert.deepEqual(envoyes.at(-1), { type: 'ranger-collections', composant: choix.cle, nom: choix.nom, noms: ['Tokens/feedback'] });
+  assert.deepEqual(envoyes.at(-1), { type: 'ranger-collections', composant: choix.cle, nom: choix.nom, noms: ['Tokens/feedback'], rang: 3 });
+});
+
+test('une réponse antérieure au dernier clic ne décoche rien ; celle de ce clic fait foi (audit architect-ui-nomenclature-gestes-009)', async () => {
+  const b = await banc();
+  const recevoir = (unites: string[], rang?: number) => b.envoyer({ collections, composant: { ...choix, unites }, composants: [choix], choixDuFichier: [], ...(rang === undefined ? {} : { rang }) });
+  const cochee = (nom: string) => b.ligne(nom).querySelector('input')!.checked;
+  recevoir([]);
+  b.cocher('base'); b.cocher('feedback');
+  recevoir(['Tokens/base'], 1);
+  assert.deepEqual([cochee('base'), cochee('feedback')], [true, true], 'la réponse au premier clic ne décoche pas le second');
+  recevoir(['Tokens/base'], 2);
+  assert.deepEqual([cochee('base'), cochee('feedback')], [true, false], 'la réponse au dernier clic dit ce qui est rangé');
 });
 
 test('5.7-A : Autres composants montre le résumé, le retrait et le choix du fichier', async () => {
@@ -138,7 +150,7 @@ test('5.7-A : deux collections homonymes partagent leurs unités choisies', asyn
   b.cocher('Tokens');
   const parents = b.configuration.querySelectorAll('.config-collection');
   assert.deepEqual(parents.map((ligne) => ligne.querySelector('input')!.checked), [true, true]);
-  assert.deepEqual(envoyes.at(-1), { type: 'ranger-collections', composant: choix.cle, nom: choix.nom, noms: ['Tokens'] });
+  assert.deepEqual(envoyes.at(-1), { type: 'ranger-collections', composant: choix.cle, nom: choix.nom, noms: ['Tokens'], rang: 1 });
 });
 
 test('5.7-A : le bouton du mode Composant élide Alert et garde de Carte', () => {

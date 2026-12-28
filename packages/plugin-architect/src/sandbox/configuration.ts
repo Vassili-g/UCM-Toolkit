@@ -105,8 +105,10 @@ function choixDeLaConfiguration(figma: PluginAPI) {
   };
 }
 
-async function lireLaConfiguration(contexte: Contexte): Promise<void> {
+/** `rang` est celui du `ranger-collections` auquel cette lecture répond. */
+async function lireLaConfiguration(contexte: Contexte, rang?: number): Promise<void> {
   const { figma } = contexte;
+  const reponse = rang === undefined ? {} : { rang };
   const niveau = await lireLeNiveau(figma);
   let lecture;
   try {
@@ -116,7 +118,7 @@ async function lireLaConfiguration(contexte: Contexte): Promise<void> {
   }
   if (lecture === null || lecture.etat === 'illisible') {
     const collections = await collectionsAChoisir(figma, null, []);
-    contexte.envoyer({ type: 'configuration', library: null, candidates: [], niveau, ...collections, ...choixDeLaConfiguration(figma) });
+    contexte.envoyer({ type: 'configuration', library: null, candidates: [], niveau, ...collections, ...choixDeLaConfiguration(figma), ...reponse });
     return;
   }
   const comptes = new Map(choisirLaLibrary(lecture.collections, liaisonsRetenues()).candidates.map(({ library, liaisons }) => [library, liaisons]));
@@ -126,7 +128,7 @@ async function lireLaConfiguration(contexte: Contexte): Promise<void> {
   const composant = choixDeLaConfiguration(figma).composant;
   const choisie = libraryDeReference(lecture.collections, liaisonsRetenues(), lireLaLibraryRangee(figma), fichierEnStructureLibre(figma) ? composant?.nom : undefined, fichierEnStructureLibre(figma) ? composant?.unites : undefined);
   const collections = await collectionsAChoisir(figma, choisie, lecture.collections);
-  contexte.envoyer({ type: 'configuration', library: candidates.find((candidate) => candidate.cle === choisie) ?? null, candidates, niveau, ...collections, ...choixDeLaConfiguration(figma) });
+  contexte.envoyer({ type: 'configuration', library: candidates.find((candidate) => candidate.cle === choisie) ?? null, candidates, niveau, ...collections, ...choixDeLaConfiguration(figma), ...reponse });
 }
 
 /** Les noms des collections que l'onglet Composants montre : celles du fichier et de la library retenue. */
@@ -226,7 +228,7 @@ export const traiterAvec = (controles: (contexte: Contexte) => ControlesDistants
         const avant = JSON.stringify(lireLesChoixDesComposants(contexte.figma));
         const mots = lireLesChoixDesComposants(contexte.figma).find((c) => c.cle === demande.composant)?.mots;
         if (rangerLeChoixDuComposant(contexte.figma, demande.composant, { nom: demande.nom ?? demande.composant, unites: demande.noms, ...(mots ? { mots } : {}) }) && avant !== JSON.stringify(lireLesChoixDesComposants(contexte.figma))) perimerApresUneEcriture(contexte, 'configuration');
-        await lireLaConfiguration(contexte);
+        await lireLaConfiguration(contexte, demande.rang);
         return;
       }
       // Seule une liste rangée et différente de l'ancienne change la configuration ; un refus d'écriture ou la même liste n'invalide rien.

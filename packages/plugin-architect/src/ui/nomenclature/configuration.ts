@@ -318,6 +318,9 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
   panneauDesComposants.append(sansComposant, sectionDesCollectionsDeTokens, sectionDesVariantes, sectionDeLaFonction, sectionDesAutres);
   let configurationDesTokens: Extract<MessageDeConfiguration, { type: 'configuration' }> | null = null;
   let choixDesTokens = new Set<string>();
+  let rangDuChoix = 0;
+  /** Le dernier choix de tokens envoyé, sans sa réponse : une réponse antérieure décocherait ce que le designer vient de cocher. */
+  let choixEnAttente: { readonly composant: string; readonly rang: number } | null = null;
   let identiteDeLArbre = '';
   let lignesDeTokens: { collection: CollectionConfiguree; ligne: LigneDeCollection; groupes: { nom: string; ligne: LigneDeCollection }[]; bloc: HTMLElement }[] = [];
   let collectionsAMontrer = false;
@@ -474,7 +477,9 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
       if (cochee) choixDesTokens.add(unite); else choixDesTokens.delete(unite);
     }
     poserLesCasesDeTokens();
-    versSandbox({ type: 'ranger-collections', composant: composant.cle, nom: composant.nom, noms: [...choixDesTokens].sort() });
+    rangDuChoix += 1;
+    choixEnAttente = { composant: composant.cle, rang: rangDuChoix };
+    versSandbox({ type: 'ranger-collections', composant: composant.cle, nom: composant.nom, noms: [...choixDesTokens].sort(), rang: rangDuChoix });
   }
 
   function poserLesCasesDeTokens(): void {
@@ -518,7 +523,10 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
     poserLesVariantes(message);
     poserLaFonction(message);
     if (collections === undefined || !composant) return;
-    choixDesTokens = new Set(composant.unites);
+    if (choixEnAttente?.composant !== composant.cle || message.rang === choixEnAttente.rang) {
+      choixEnAttente = null;
+      choixDesTokens = new Set(composant.unites);
+    }
     sansCollectionDeVariables.hidden = collections.length > 0;
     listeDesCollectionsDeTokens.hidden = collections.length === 0;
     const identite = JSON.stringify([composant.cle, collections.map(({ nom, library, groupes }) => ({ nom, library, groupes }))]);
