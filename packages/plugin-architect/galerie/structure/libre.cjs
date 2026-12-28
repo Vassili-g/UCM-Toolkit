@@ -62,8 +62,8 @@ const catalogue = {
 };
 
 const REGLE = { source: 'ambiance', cible: 'teintes', type: 'COLOR' };
-function constatsDe(lu, dossiers = []) {
-  const constats = [...controlerLesModesCroises(lu), ...controlerLesAliasAttendus(lu, [REGLE])];
+function constatsDe(lu, dossiers = [], regles = [REGLE]) {
+  const constats = [...controlerLesModesCroises(lu), ...controlerLesAliasAttendus(lu, regles)];
   poserLesEffetsDAlias(lu, constats, dossiers);
   return constats;
 }
@@ -71,12 +71,11 @@ function constatsDe(lu, dossiers = []) {
 /** Le relevé de l'explorateur : les mêmes variables, dont les valeurs se rangent par nom de mode. */
 function releveLibre(lu = catalogue) {
   const c = constructeur('Projet libre');
-  c.collection('teintes', 'teintes', ['valeur']);
-  c.collection('ambiance', 'ambiance', MODES.map(([, nom]) => nom));
-  const nomDuMode = Object.fromEntries([['teintes:v', 'valeur'], ...MODES]);
+  for (const collection of lu.collections) c.collection(collection.cle, collection.nom, collection.modes.map(m => m.nom));
+  const nomDuMode = Object.fromEntries(lu.collections.flatMap(c => c.modes.map(m => [m.id, m.nom])));
   const enHex = (teinteLue) => `#${['r', 'g', 'b'].map((canal) => Math.round(teinteLue[canal] * 255).toString(16).padStart(2, '0')).join('')}`;
-  for (const { cle, nom, collection, valeurs } of lu.variables) {
-    c.variable(cle, collection, nom, 'COLOR', Object.fromEntries(Object.entries(valeurs).map(([mode, entree]) => [nomDuMode[mode], entree.alias === undefined ? couleur(enHex(entree.valeur)) : alias(entree.alias)])), { cle });
+  for (const { cle, nom, collection, valeurs, scopes } of lu.variables) {
+    c.variable(cle, collection, nom, 'COLOR', Object.fromEntries(Object.entries(valeurs).map(([mode, entree]) => [nomDuMode[mode], entree.alias === undefined ? couleur(enHex(entree.valeur)) : alias(entree.alias)])), { cle, ...(scopes ? { scopes } : {}) });
   }
   return { ...c.releve(), luA: new Date(2026, 0, 1, 14, 0).getTime() };
 }
@@ -93,4 +92,4 @@ function reponseDesPieces({ choisis = [DOSSIER_DES_PIECES], demande = 1, sans } 
   return reponseDe(constats, { demande, reglesDAlias: [REGLE], dossiersDeComposants: { choisis, proposes: DOSSIERS_PROPOSES } });
 }
 
-module.exports = { releveLibre, reponse, releveDesPieces, reponseDesPieces };
+module.exports = { releveLibre, reponse, releveDesPieces, reponseDesPieces, hex, variable, constatsDe, reponseDe };

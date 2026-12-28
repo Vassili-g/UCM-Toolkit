@@ -76,6 +76,7 @@ export interface ReponseDeChoix {
   id: string;
   texte: readonly Morceau[];
   meta?: string;
+  toujoursVisible?: boolean;
   apercu?: ApercuDeReponse;
 }
 
@@ -168,13 +169,14 @@ export interface EncartDeChamps {
 export type ValeurDeLigne =
   | { couleur: string }
   | { texte: string }
-  | { exemple: { encre: string; fond: string; contraste: string } };
+  | { exemple: { encre: string; fond: string; contraste: string } }
+  | { paire: { couleurs: readonly string[]; contraste: string } };
 
 /** Une variable d'un défaut. `detail` dit ses modes, en petit. Sans `apres`, la ligne n'a pas de flèche. `cochee` absente : cochée. */
-export interface LigneDObjet { id: string; nom: readonly Morceau[]; nomAccessible: string; detail?: string; avant?: ValeurDeLigne; apres?: ValeurDeLigne; cochee?: boolean }
+export interface LigneDObjet { id: string; nom: readonly Morceau[]; nomAccessible: string; detail?: string; raison?: string; avant?: ValeurDeLigne; apres?: ValeurDeLigne; cochee?: boolean; action?: ActionDeCarte }
 
 /** Les variables d'un défaut. Au-delà de `visibles` lignes, `suite` ouvre les autres sur place. */
-export interface EncartDObjets { forme: 'objets'; cases?: boolean; casesInactives?: boolean; visibles?: number; suite?: string; lignes: readonly LigneDObjet[] }
+export interface EncartDObjets { forme: 'objets'; titreAvant?: string; titreApres?: string; cases?: boolean; casesInactives?: boolean; visibles?: number; suite?: string; lignes: readonly LigneDObjet[] }
 
 export type EncartDeCarte = EncartDeChamps | EncartDeValeurs | EncartDeChoix | EncartDeSaisie | EncartDeMesure | EncartDeListe | EncartDeRampe | EncartDObjets;
 
@@ -212,6 +214,8 @@ export interface CarteDeConstat {
   consequence?: readonly Morceau[];
   /** Les variables du défaut, avant `encart` : une question les montre avant ses réponses. */
   objets?: EncartDObjets;
+  /** Une liste secondaire, après les objets et avant les réponses. */
+  complement?: { introduction: string; objets: EncartDObjets };
   encart?: EncartDeCarte;
   geste?: readonly Morceau[];
   /** Un texte gris, juste avant les actions. */
@@ -287,7 +291,7 @@ function erreursDesObjets(encart: EncartDObjets): string[] {
   for (const id of identifiantsEnDouble(encart.lignes.map((l) => l.id))) erreurs.push(`encart objets : l’identifiant « ${id} » est employé deux fois`);
   for (const valeur of encart.lignes.flatMap((l) => [l.avant, l.apres])) {
     if (valeur === undefined || 'texte' in valeur) continue;
-    const couleurs = 'couleur' in valeur ? [valeur.couleur] : [valeur.exemple.encre, valeur.exemple.fond];
+    const couleurs = 'couleur' in valeur ? [valeur.couleur] : 'paire' in valeur ? valeur.paire.couleurs : [valeur.exemple.encre, valeur.exemple.fond];
     for (const couleur of couleurs) if (!COULEUR.test(couleur)) erreurs.push(`encart objets : « ${couleur} » n’est pas une couleur #rrggbb ou #rrggbbaa`);
   }
   const { visibles, suite, lignes } = encart;

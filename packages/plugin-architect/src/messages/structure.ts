@@ -14,7 +14,7 @@ export type DemandeDeStructure =
    * `garder` : les constats que la même réponse garde tels quels (une réponse partielle relie des variables et garde les autres liens, P58 11.4).
    * `reponse` : la variable choisie pour un `alias-attendu` à plusieurs candidates ; ses corrections s'écrivent avec les autres.
    */
-  | { type: 'appliquer-structure'; demande: number; ids: readonly string[]; garder?: readonly string[]; reponse?: { readonly constat: string; readonly choix: string } }
+  | { type: 'appliquer-structure'; demande: number; ids: readonly string[]; garder?: readonly string[]; reponse?: { readonly constat: string; readonly choix: string; readonly modes?: readonly string[] } }
   /** Garde tous ces constats en une fois (alias, styles rangés par écran), puis juge de nouveau la dernière lecture sans relire Figma (P58, 11.8). */
   | { type: 'garder-les-constats'; demande: number; constats: readonly string[] }
   /** Range les dossiers de composants cochés, vides quand le designer ne réunit pas par composant, puis juge de nouveau la dernière lecture (P58, 11.9). */

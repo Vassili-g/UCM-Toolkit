@@ -760,13 +760,14 @@ function nomsLues(corrections: readonly Correction[]): ReadonlyMap<string, strin
 }
 
 /** Les corrections de la variable que le designer choisit pour un `alias-attendu` ; aucune quand la lecture ou la question n'est plus celle du choix. */
-function correctionsDeLaReponse({ constat: id, choix }: { readonly constat: string; readonly choix: string }, acces: Acces, contexte: Contexte): readonly Correction[] {
+function correctionsDeLaReponse({ constat: id, choix, modes }: { readonly constat: string; readonly choix: string; readonly modes?: readonly string[] }, acces: Acces, contexte: Contexte): readonly Correction[] {
   const constat = envoyes.get(id);
   const libre = lectureLibre;
   if (constat?.faits.genre !== 'alias-attendu' || !libre || libre.reper !== reperDesLectures()) return [];
   let paires: readonly ChoixDePaire[] = [];
   try { paires = acces.choixDePaires?.(contexte) ?? []; } catch { /* des choix illisibles ne jugent rien */ }
-  return constat.question === undefined ? corrigerVersUneVariable(libre.catalogue, constat, choix) : corrigerLaQuestionDAlias(libre.catalogue, constat, choix, paires);
+  const corrections = constat.question === undefined ? corrigerVersUneVariable(libre.catalogue, constat, choix) : corrigerLaQuestionDAlias(libre.catalogue, constat, choix, paires);
+  return modes === undefined ? corrections : corrections.filter(c => modes.includes(c.cible.mode ?? '') || modes.includes(c.aRelire.axes?.mode ?? ''));
 }
 
 async function appliquer(demande: Extract<DemandeDeStructure, { type: 'appliquer-structure' }>, acces: Acces, contexte: Contexte): Promise<void> {

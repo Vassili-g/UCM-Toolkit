@@ -406,6 +406,7 @@ function phraseDe(genre: GenreDeConstat, lecture: Lecture): readonly Morceau[] {
     }
     case 'dossier-d-un-seul-cote': {
       const T = TEXTES.paireDeGroupes;
+      if (dossierADeuxNoms(constat)) return [T.nomsDesGroupes(fait(constat, 'groupe'), nomsDesDossiers(constat)[0], fait(constat, 'autreGroupe'), fait(constat, 'candidats').split('/').at(-1)!)];
       const autre = fait(constat, 'autreGroupe');
       const candidats = fait(constat, 'candidats').split('\n').filter(Boolean);
       const dossiers = dossiersDuConstat(constat);
@@ -522,6 +523,7 @@ function statutDe(genre: GenreDeConstat, lecture: Lecture): string | null {
     case 'nom-d-un-seul-cote':
       return TEXTES.paireDeGroupes.gesteDuNom;
     case 'dossier-d-un-seul-cote': {
+      if (dossierADeuxNoms(constat)) return null;
       if (constat.question !== undefined) return TEXTES.paireDeGroupes.effetDuRenommage;
       const noms = nomsDesDossiers(constat);
       return noms.length === 1 ? TEXTES.paireDeGroupes.gesteDuDossier(noms[0], fait(constat, 'autreGroupe')) : TEXTES.paireDeGroupes.gesteDesDossiers;
@@ -639,11 +641,13 @@ const dossiersDuConstat = (constat: Constat): string[] => fait(constat, 'dossier
 /** Les noms des dossiers qu'un groupe n'a pas, sans leur chemin ; un même nom sous deux parents compte une fois. */
 export const nomsDesDossiers = (constat: Constat): string[] => [...new Set(dossiersDuConstat(constat).map((chemin) => chemin.split('/').at(-1)!))];
 
+const dossierADeuxNoms = (constat: Constat): boolean => dossiersDuConstat(constat).length === 1 && fait(constat, 'candidats').split('\n').filter(Boolean).length === 1 && (constat.question !== undefined || (constat.corrections?.length ?? 0) > 0);
+
 /** Le titre des constats de la structure libre ; les autres commencent par leur phrase. */
 function titreDe(genre: GenreDeConstat, constat: Constat): string | undefined {
   switch (genre) {
     case 'nom-d-un-seul-cote': return TEXTES.paireDeGroupes.variableManquante(fait(constat, 'nom').split('/').at(-1)!, fait(constat, 'autreGroupe'));
-    case 'dossier-d-un-seul-cote': return TEXTES.paireDeGroupes.dossierManquant(nomsDesDossiers(constat), fait(constat, 'autreGroupe'));
+    case 'dossier-d-un-seul-cote': return dossierADeuxNoms(constat) ? TEXTES.paireDeGroupes.deuxNoms(fait(constat, 'groupe'), fait(constat, 'autreGroupe')) : TEXTES.paireDeGroupes.dossierManquant(nomsDesDossiers(constat), fait(constat, 'autreGroupe'));
     case 'jeux-identiques': return TEXTES.jeuxIdentiques.titre(fait(constat, 'jeux').split('\n'));
     case 'couleur-transparente': return TEXTES.couleurTransparente.titre(Number(constat.faits.modes));
     case 'texte-avec-espace': return textesDuTexteAvecEspace(constat).titre;

@@ -26,7 +26,7 @@ const COULEUR = /^#(?:[0-9A-F]{6}|[0-9A-F]{8})$/i;
 const memeValeur = (a: string | undefined, b: unknown): boolean => a !== undefined && typeof b === 'string' && a.toUpperCase() === b.toUpperCase();
 
 /** Vrai pour un défaut dont une variable peut se chercher : un alias attendu sans correction ni question. */
-export const seChoisit = ({ etat, constats }: Pick<DefautLu, 'etat' | 'constats'>): boolean => etat === 'corriger' && constats[0].faits.genre === 'alias-attendu';
+export const seChoisit = ({ etat, constats }: Pick<DefautLu, 'etat' | 'constats'>): boolean => (etat === 'corriger' || etat === 'correction') && constats[0].faits.genre === 'alias-attendu';
 
 /** Les variables du même type que la règle admet : celles qui ont la valeur actuelle d'abord, puis dans l'ordre des chemins. */
 export function variablesAChoisir(constat: Constat, index: Index): VariableAChoisir[] {
@@ -48,6 +48,8 @@ export const ACTIONS_DU_CHOIX = { choisir: 'choisir', valider: 'valider', passer
 
 export interface ChoixOuvert {
   readonly constat: Constat;
+  readonly ligne?: string;
+  readonly modes?: readonly string[];
   readonly variables: readonly VariableAChoisir[];
   readonly recherche: string;
   readonly choisie?: string;
@@ -56,11 +58,11 @@ export interface ChoixOuvert {
 }
 
 /** La carte d'un défaut pendant le choix : la variable traitée, le champ, les variables admises, et ce que la variable choisie change. */
-export function carteDuChoix(carte: CarteDeConstat, defaut: DefautLu, { constat, variables, recherche, choisie, restantes }: ChoixOuvert, inactif: boolean): CarteDeConstat {
+export function carteDuChoix(carte: CarteDeConstat, defaut: DefautLu, { constat, ligne: idDeLigne, variables, recherche, choisie, restantes }: ChoixOuvert, inactif: boolean): CarteDeConstat {
   const cibles = lireLesCiblesDAlias(constat);
-  const ligne = defaut.lignes(defaut.effetParDefaut).find(({ id }) => id === constat.id)!;
+  const ligne = defaut.lignes(defaut.effetParDefaut).find(({ id }) => id === (idDeLigne ?? constat.id))!;
   const prise = variables.find(({ cle }) => cle === choisie);
-  const actuelle = constat.faits.apercu;
+  const actuelle = ligne.avant && 'couleur' in ligne.avant ? ligne.avant.couleur : ligne.avant && 'texte' in ligne.avant ? ligne.avant.texte : constat.faits.apercu;
   const change = prise?.valeur !== undefined && typeof actuelle === 'string' && !memeValeur(prise.valeur, actuelle);
   const { note: _note, ...reste } = carte;
   return {

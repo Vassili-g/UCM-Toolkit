@@ -112,7 +112,7 @@ test('B garde sa question visible quand un autre mode possède déjà sa correct
   const noms = { nom: () => null, cle: () => null };
   assert.equal(constat.corrections?.length, 1);
   const [carte] = lireLesCartesDAlias([constat], [], noms);
-  assert.equal(carte.defauts[0].reponses.length, 2);
+  assert.equal(carte.defauts[0].reponses.length, 3);
   assert.deepEqual(casesDesAlias([carte], noms), [], 'la correction de l’autre mode attend la réponse');
   const reponse = { ...constat, question: undefined, corrections: corrigerLaQuestionDAlias(cat, constat, 'b') };
   assert.equal(reponse.corrections.length, 2);

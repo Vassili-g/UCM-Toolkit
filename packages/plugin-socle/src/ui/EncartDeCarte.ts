@@ -169,6 +169,7 @@ function creerValeurDeLigne(valeur: ValeurDeLigne, textes: TextesDeCarte): HTMLE
   racine.className = 'carte-constat-valeur';
   if ('couleur' in valeur) racine.append(creerPastilleDeCouleur(valeur.couleur), valeur.couleur);
   else if ('texte' in valeur) racine.append(valeur.texte);
+  else if ('paire' in valeur) racine.append(...valeur.paire.couleurs.map(c => creerPastilleDeCouleur(c)), valeur.paire.contraste);
   else {
     const exemple = element('i', textes.exempleDeTexte);
     exemple.className = 'carte-constat-exemple';
@@ -180,13 +181,27 @@ function creerValeurDeLigne(valeur: ValeurDeLigne, textes: TextesDeCarte): HTMLE
 }
 
 /** Le nom et son détail, puis avant, flèche et après. La feuille les range en colonnes, ou sous le nom quand l'encart est étroit. */
-function creerContenuDObjet(donnee: LigneDObjet, textes: TextesDeCarte): HTMLElement[] {
+function creerContenuDObjet(donnee: LigneDObjet, textes: TextesDeCarte, gestes: GestesDeCarte): HTMLElement[] {
   const nom = element('span', ...rendreLesMorceaux(donnee.nom));
   nom.className = 'carte-constat-objet-nom';
   if (donnee.detail !== undefined) {
     const detail = element('small', donnee.detail);
     detail.className = 'carte-constat-objet-detail';
     nom.append(detail);
+  }
+  if (donnee.raison) { const raison = element('small', donnee.raison); raison.className = 'carte-constat-objet-detail'; nom.append(raison); }
+  if (donnee.action !== undefined) {
+    const action = donnee.action;
+    const bouton = element('button', action.libelle) as HTMLButtonElement;
+    bouton.type = 'button';
+    bouton.className = 'btn-texte';
+    bouton.disabled = action.inactive === true;
+    bouton.addEventListener('click', evenement => {
+      evenement.preventDefault();
+      evenement.stopPropagation();
+      gestes.action?.(action.id);
+    });
+    nom.append(bouton);
   }
   if (donnee.avant === undefined && donnee.apres === undefined) return [nom];
   const avant = element('span', ...(donnee.avant === undefined ? [] : [creerValeurDeLigne(donnee.avant, textes)]));
@@ -218,6 +233,20 @@ function creerEncartDObjets(encart: EncartDObjets, gestes: GestesDeCarte, textes
   racine.className = 'carte-constat-encart carte-constat-objets';
   racine.dataset.forme = 'objets';
   if (!encart.lignes.some((ligne) => ligne.apres !== undefined)) racine.classList.add('carte-constat-objets-sans-apres');
+  if (encart.titreAvant !== undefined) {
+    const avant = element('span', encart.titreAvant);
+    avant.className = 'carte-constat-avant';
+    const valeurs = element('span', avant);
+    valeurs.className = 'carte-constat-objet-valeurs';
+    if (encart.titreApres !== undefined) {
+      const apres = element('span', encart.titreApres);
+      apres.className = 'carte-constat-apres';
+      valeurs.append(element('span'), apres);
+    }
+    const titres = element('div', element('span'), valeurs);
+    titres.className = 'carte-constat-objet carte-constat-titres';
+    racine.append(titres);
+  }
 
   const cases: HTMLInputElement[] = [];
   let ensemble: ReturnType<typeof creerCaseDEnsemble> | null = null;
@@ -245,7 +274,7 @@ function creerEncartDObjets(encart: EncartDObjets, gestes: GestesDeCarte, textes
       ligne.classList.add('carte-constat-objet-cochable');
       ligne.append(celluleDeCase(caseDeLigne));
     }
-    ligne.append(...creerContenuDObjet(donnee, textes));
+    ligne.append(...creerContenuDObjet(donnee, textes, gestes));
     if (encart.visibles !== undefined && rang >= encart.visibles) {
       ligne.hidden = true;
       cachees.push(ligne);
@@ -375,7 +404,7 @@ function creerEncartDeChoix(encart: EncartDeChoix, gestes: GestesDeCarte, textes
       if (radio.checked) gestes.reponseChoisie?.(reponse.id);
     });
     lignes.push({ radio, ligne });
-    ligne.hidden = encart.suite !== undefined && encart.visibles !== undefined && lignes.length > encart.visibles && !radio.checked;
+    ligne.hidden = encart.suite !== undefined && encart.visibles !== undefined && lignes.length > encart.visibles && !radio.checked && !reponse.toujoursVisible;
     hote.append(ligne);
   }
   if (encart.recherche !== undefined) {

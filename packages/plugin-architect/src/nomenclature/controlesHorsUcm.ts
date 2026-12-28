@@ -82,6 +82,8 @@ export function controlerHorsUcm(entree: EntreeHorsUcm, horloge: () => number = 
     ...(jeux === null || catalogue === null ? [] : mesurer('structure-jeux', () => controlerLesEspaces(catalogue, jeux, { gardes: true }))),
   ];
   // Les effets se calculent avec les corrections d'un même défaut appliquées ensemble : ils passent après tous les contrôles.
-  if (catalogue) mesurer('structure-alias', () => poserLesEffetsDAlias(catalogue, constats, dossiers, undefined, paires));
+  if (catalogue) mesurer('structure-alias', () => {
+    poserLesEffetsDAlias(catalogue, constats, dossiers, undefined, paires);
+  });
   return { constats, heures, dossiersProposes: catalogue ? dossiersDeComposantsAProposer(catalogue) : [] };
 }

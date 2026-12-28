@@ -23,6 +23,13 @@ test('12.1 les absences se rangent par collection, sorte et raison du lien manqu
   assert.deepEqual(forme(constats), [[null, 'corriger 2'], [null, 'corriger 2']]);
 });
 
+test('12.4 les couleurs blanches d’un seul mode forment leur défaut hors composant avant tout calcul d’effet, et une blanche sans effet reste une correction', () => {
+  const blanc = (r: number) => JSON.stringify({ r, g: 1, b: 1, a: 1 });
+  const reprise = (variable: string, r: number, renduIdentique: string) => attendu(variable, { memeQueLesAutresModes: 'oui', valeurAvant: blanc(r), renduIdentique }, CORRECTION);
+  const constats = [reprise('pieces/banniere/a', 1, 'non'), reprise('pieces/banniere/b', 1, 'non'), reprise('pieces/banniere/c', 0, 'non'), reprise('pieces/banniere/d', 1, 'oui')];
+  assert.deepEqual(forme(constats, []), [[null, 'question 2'], [null, 'question 1'], [null, 'correction 1']]);
+});
+
 test('un composant à deux défauts a une carte, question d’abord, puis à corriger, puis correction', () => {
   const constats = [
     attendu('pieces/banniere/fond', { renduIdentique: 'oui' }, CORRECTION), attendu('pieces/banniere/trait'), entre('nuit/pieces/banniere/texte'), entre('nuit/pieces/Banniere/signe'),

@@ -15,7 +15,7 @@ import { TEXTES_ALIAS as T } from '../textes/alias';
 import { designationDesConstats } from '../tokens/designation';
 import { ACTION_VOIR, relierUneCarte, type AccesAuTableau } from '../tokens/lienVersLeTableau';
 import type { CarteDeSection } from '../virtualisation';
-import { ACTIONS_D_ALIAS, carteDeDefaut, carteDuComposant, casesDesAlias, lireLesCartesDAlias, reponseChoisie, type CarteLue, type DefautLu, type EtatDesCartes, type GesteDAlias } from './alias';
+import { ACTIONS_D_ALIAS, ACTION_CHOISIR_LA_LIGNE, constatDeLaLigne, modesDeLaLigne, correctionsDeLaLigne, carteDeDefaut, carteDuComposant, casesDesAlias, lireLesCartesDAlias, reponseChoisie, type CarteLue, type DefautLu, type EtatDesCartes, type GesteDAlias } from './alias';
 import type { CaseDAlias } from './corrections';
 import { ACTIONS_DU_CHOIX, carteDuChoix, seChoisit, variablesAChoisir, type ChoixOuvert } from './choixDUneVariable';
 import type { Noms } from './lecture';
@@ -55,6 +55,8 @@ export function monterLesAlias({ lecture, noms, tableau, cochees, cocher, repond
   const ouvertures = new Map<string, boolean>();
   /** Les variables que le designer relie une par une depuis leur carte, et celles qu'il a passées. */
   const aRelier = new Set<string>();
+  const decochees = new Set<string>();
+  const lignesChoisies = new Map<string, string>();
   const passees = new Set<string>();
   const recherches = new Map<string, string>();
   /** La dernière réponse donnée, proposée aux composants dans le même cas. */
@@ -69,7 +71,7 @@ export function monterLesAlias({ lecture, noms, tableau, cochees, cocher, repond
     for (const { element, cle } of posees) marquerLaCarteMontree(element, cle === ouverte);
   });
 
-  const etat = (): EtatDesCartes => ({ cochees: cochees(), inactif: figees, choisies });
+  const etat = (): EtatDesCartes => ({ cochees: cochees(), inactif: figees, choisies, decochees });
 
   function dessinerDeNouveau(posee: CartePosee): void {
     const [ancienne, nouvelle] = [posee.element, posee.dessiner()];
@@ -91,7 +93,8 @@ export function monterLesAlias({ lecture, noms, tableau, cochees, cocher, repond
     const restantes = index && seChoisit(defaut) ? defaut.constats.filter(({ id }) => aRelier.has(id) && !passees.has(id)) : [];
     const [constat] = restantes;
     if (!index || constat === undefined) return null;
-    return { constat, variables: variablesAChoisir(constat, index), recherche: recherches.get(constat.id) ?? '', choisie: choisies.get(constat.id), restantes: restantes.length };
+    const ligne = lignesChoisies.get(constat.id);
+    return { constat, ...(ligne ? { ligne, modes: modesDeLaLigne(defaut, ligne) } : {}), variables: variablesAChoisir(constat, index), recherche: recherches.get(constat.id) ?? '', choisie: choisies.get(constat.id), restantes: restantes.length };
   }
 
   function dessinerLeDefaut(defaut: DefautLu, lu: EtatDesCartes, ou?: CarteLue['ou'], duComposant?: boolean): CarteDeConstat {
@@ -100,7 +103,7 @@ export function monterLesAlias({ lecture, noms, tableau, cochees, cocher, repond
     if (lecture || !index || !seChoisit(defaut)) return carte;
     const ouvert = choixDe(defaut);
     if (ouvert) return carteDuChoix(carte, defaut, ouvert, figees);
-    return variablesAChoisir(defaut.constats[0], index).length === 0 ? carte : { ...carte, actions: [...(carte.actions ?? []), { id: ACTIONS_DU_CHOIX.choisir, libelle: T.choix.choisir }] };
+    return carte.objets?.lignes.every(l => l.action) || variablesAChoisir(defaut.constats[0], index).length === 0 ? carte : { ...carte, actions: [...(carte.actions ?? []), { id: ACTIONS_DU_CHOIX.choisir, libelle: T.choix.choisir }] };
   }
 
   /** Les gestes d'une carte pendant le choix d'une variable. */
@@ -118,7 +121,7 @@ export function monterLesAlias({ lecture, noms, tableau, cochees, cocher, repond
         if (id === ACTIONS_DU_CHOIX.annuler) for (const { id: suivi } of defaut.constats) aRelier.delete(suivi);
         if (id === ACTIONS_DU_CHOIX.passer || id === ACTIONS_DU_CHOIX.annuler) dessinerDeNouveau(carte());
         const choix = choisies.get(constat.id);
-        if (id === ACTIONS_DU_CHOIX.valider && !figees && choix !== undefined) repondre({ sorte: 'choisir', constat: constat.id, choix });
+        if (id === ACTIONS_DU_CHOIX.valider && !figees && choix !== undefined) repondre({ sorte: 'choisir', constat: constat.id, choix, ...(ouvert.modes ? { modes: ouvert.modes } : {}) });
       },
     };
   }
@@ -126,22 +129,38 @@ export function monterLesAlias({ lecture, noms, tableau, cochees, cocher, repond
   function gestesDuDefaut(lue: CarteLue, defaut: DefautLu, carte: () => CartePosee, montrer: () => void): GestesDeCarte {
     const ouvert = lecture ? null : choixDe(defaut);
     if (ouvert) return gestesDuChoix(defaut, ouvert, carte, montrer);
-    const parId = new Map(defaut.constats.map((constat) => [constat.id, correctionsDe([constat])]));
     return {
-      ligneCochee: (id, cochee) => cocher(parId.get(id) ?? [], cochee),
-      toutesCochees: (cochee) => cocher(correctionsDe(defaut.constats), cochee),
+      ligneCochee(id, cochee) {
+        if (defaut.etat === 'corriger') { if (cochee) decochees.delete(constatDeLaLigne(id)); else decochees.add(constatDeLaLigne(id)); dessinerDeNouveau(carte()); }
+        else cocher(correctionsDeLaLigne(defaut, id), cochee);
+      },
+      toutesCochees(cochee) {
+        if (defaut.etat === 'corriger') { for (const c of defaut.constats) if (cochee) decochees.delete(c.id); else decochees.add(c.id); dessinerDeNouveau(carte()); }
+        else cocher(correctionsDe(defaut.constats), cochee);
+      },
       reponseChoisie(id) {
         choisies.set(defaut.id, id);
         dessinerDeNouveau(carte());
       },
       action(id) {
         if (id === ACTION_VOIR) montrer();
+        if (id.startsWith(ACTION_CHOISIR_LA_LIGNE) && !figees) {
+          const ligne = id.slice(ACTION_CHOISIR_LA_LIGNE.length);
+          const suivi = constatDeLaLigne(ligne);
+          lignesChoisies.set(suivi, ligne);
+          aRelier.clear(); aRelier.add(suivi); passees.delete(suivi);
+          dessinerDeNouveau(carte());
+        }
         if (id === ACTIONS_DU_CHOIX.choisir) {
+          lignesChoisies.clear();
           for (const { id: suivi } of defaut.constats) { aRelier.add(suivi); passees.delete(suivi); }
           dessinerDeNouveau(carte());
         }
         if (figees) return;
-        if (id === ACTIONS_D_ALIAS.garder && defaut.garder) repondre(defaut.garder.geste);
+        if (id === ACTIONS_D_ALIAS.garder && defaut.garder) {
+          const geste = defaut.garder.geste;
+          repondre(geste.sorte === 'garder' ? { ...geste, constats: geste.constats.filter(id => !decochees.has(id)) } : geste);
+        }
         const reponse = id === ACTIONS_D_ALIAS.valider ? reponseChoisie(defaut, { choisies }) : undefined;
         if (!reponse) return;
         donnee = lecture ? null : reponseDonnee(lue, defaut, reponse);

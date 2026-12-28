@@ -108,7 +108,7 @@ export function lireLesCategories({ nomenclature, constats, corrections, noms, p
   const questions = new Set(constats.filter(estUneQuestionDeStructure).map(({ id }) => id));
   for (const [constat] of grouperLesStylesEnDur(constats)) ajouter(categorieDuStyle(constat), { sorte: 'style', constat, estUneQuestion: false });
   for (const _question of lireLesStylesParEcran(constats)) ajouter('textes', { sorte: 'styles-par-ecran', estUneQuestion: true });
-  if (demandeLesDossiers(dossiersDeComposants)) ajouter('alias', { sorte: 'dossiers-de-composants', estUneQuestion: true });
+  if (demandeLesDossiers(dossiersDeComposants, constats)) ajouter('alias', { sorte: 'dossiers-de-composants', estUneQuestion: true });
   for (const { id, defauts } of rangerLesAlias(constats, dossiersDeComposants?.choisis ?? [])) ajouter('alias', { sorte: 'alias', id, estUneQuestion: defauts.some(({ etat }) => etat === 'question') });
   for (const constat of lireLesConstats(constats, noms)) {
     ajouter(constat.groupe, { sorte: 'constat', constat, estUneQuestion: questions.has(constat.id) });

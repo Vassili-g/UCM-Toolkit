@@ -32,8 +32,8 @@ test('la carte de dossier arrive décochée avec Garder les noms actuels', () =>
   assert.equal(carte.cocheeParDefaut, false);
   const rendue = carteDeModes(carte, { cochees: new Set(), inactif: false });
   assert.ok(rendue.actions?.some(a => a.libelle === 'Garder les noms actuels'));
-  assert.equal(rendue.quoi!.map((m: any) => m.texte).join(''), 'Les liens restent identiques. Le nom publié change.');
-  assert.equal(rendue.titre!.map((m: any) => m.texte).join(''), 'Le dossier f manque dans b');
+  assert.equal(rendue.quoi!.map((m: any) => m.texte).join(''), 'a dit f, b dit h. Les liens ne changent pas. Le nom du token change dans le code.');
+  assert.equal(rendue.titre!.map((m: any) => m.texte).join(''), 'Un même dossier a deux noms dans a et b');
   assert.equal(rendue.actions!.find(a => a.libelle === 'Garder les noms actuels')!.nomAccessible, 'Garder les noms actuels : Nuage/a/p/f');
   assert.equal((rendue.encart as any).lignes.length, 1);
   assert.equal((rendue.encart as any).lignes[0].cochee, false);

@@ -11,8 +11,56 @@ import { comme, poserLeDom, ElementDeTest } from '../../plugin-socle/tests/aides
 import { lireLesGardes } from 'ucm-plugin-socle/src/sceau/ignores';
 import { collection, modes, variable } from './outils/cataloguesDAlias';
 import { modeTokensDuFichier } from './outils/ecranDesAlias';
+import { constatsDAlias } from './outils/ecranDesAlias';
+import { dossiersDeComposantsAProposer, rangerLesAlias } from '@ucm-kit/core/controles';
+import { demandeLesDossiers } from '../src/ui/structure/dossiersDeComposants';
 
 poserLeDom();
+
+test('12.4.6 la même couleur et le lien des autres modes s’écrivent chacun jusqu’au double de Figma', async () => {
+  for (const [choix, attendu] of [['Teintes/ton/a', 'ton/a'], ['comme les autres modes', 'ton/c']]) {
+    const catalogue = catalogueDe(brute('ton/a', '#112233'), brute('ton/b', '#112233'), brute('ton/c', '#445566'), deuxModes('secondaire/clair', '#112233', 'ton/c'));
+    catalogue.collections[1].modes.push({ id: 'bois', nom: 'Bois' });
+    catalogue.variables.at(-1)!.valeurs!.bois = { alias: 'ton/c' };
+    const b = await modeTokensDuFichier(catalogue, { regles: [regle] });
+    b.repondre(b.cartes()[0], choix);
+    b.bouton(b.cartes()[0], 'Valider').clic();
+    await b.repartir();
+    assert.equal(b.lien('secondaire/clair', 'clair'), attendu);
+    assert.equal(b.lien('secondaire/clair', 'sombre'), 'ton/c');
+  }
+});
+
+test('12.4.1 et 12.4.8 décocher une valeur conserve ce mode dans une carte réunie', async () => {
+  const b = await modeTokensDuFichier(catalogueDe(brute('ton/a', '#112233'), brute('ton/b', '#445566'), deuxModes('carte/a', '#112233', '#445566')), { regles: [regle] });
+  assert.equal(casesDeLignes(b.hote('alias')).length, 2);
+  casesDeLignes(b.hote('alias'))[1].clic();
+  b.appliquer(); await b.repartir();
+  assert.equal(b.lien('carte/a', 'clair'), 'ton/a');
+  assert.equal(b.lien('carte/a', 'sombre'), undefined);
+});
+
+test('12.4.8 choisir depuis une valeur écrit seulement les modes de cette ligne', async () => {
+  const b = await modeTokensDuFichier(catalogueDe(brute('ton/a', '#112233'), brute('ton/b', '#445566'), brute('ton/c', '#778899'), deuxModes('carte/a', '#112233', '#445566')), { regles: [regle] });
+  b.bouton(b.cartes()[0], 'Choisir la variable').clic();
+  b.repondre(b.cartes()[0], 'ton/c');
+  b.bouton(b.cartes()[0], 'Valider').clic(); await b.repartir();
+  assert.equal(b.lien('carte/a', 'clair'), 'ton/c');
+  assert.equal(b.lien('carte/a', 'sombre'), undefined);
+});
+
+test('12.4.8 Garder compte les seules lignes cochées et le choix d’une ligne ouvre cette variable', async () => {
+  const b = await modeTokensDuFichier(catalogueDe(brute('ton/a', '#112233'), deuxModes('carte/a', '#223344'), deuxModes('carte/b', '#556677')), { regles: [regle] });
+  casesDeLignes(b.hote('alias'))[0].clic();
+  b.bouton(b.cartes()[0], 'Garder cette variable').clic(); await b.repartir();
+  assert.equal(b.cartes().length, 1);
+  assert.match(b.cartes()[0].textContent, /#223344/);
+  b.bouton(b.cartes()[0], 'Choisir la variable').clic();
+  b.repondre(b.cartes()[0], 'ton/a');
+  b.bouton(b.cartes()[0], 'Valider').clic(); await b.repartir();
+  assert.equal(b.lien('carte/a', 'clair'), 'ton/a');
+  assert.equal(b.lien('carte/b', 'clair'), undefined);
+});
 
 /** Les cases des lignes, sans celle qui les coche toutes. */
 const casesDeLignes = (dans: ElementDeTest): ElementDeTest[] =>
@@ -68,7 +116,7 @@ test('choisir une variable dans la question l’écrit dans chaque mode', async 
 
 test('Garder range toutes les variables du défaut sans relire Figma, et Ne plus garder les rend', async () => {
   const b = await modeTokensDuFichier(catalogueDe(brute('ton/bleu', '#1f63e0'), deuxModes('fond/a', '#e04080'), deuxModes('fond/b', '#e04081')), { regles: [regle] });
-  b.bouton(b.cartes()[0], 'Garder les valeurs').clic();
+  b.bouton(b.cartes()[0], 'Garder ces 2 variables').clic();
   assert.deepEqual(b.envoyes.map(({ type }) => type), ['garder-les-constats'], 'un seul message pour les deux variables');
   await b.repartir();
   assert.equal(b.lectures(), 1, 'aucune variable n’a changé : le catalogue ne se relit pas');
@@ -129,9 +177,9 @@ function chercher(carte: ElementDeTest, texte: string): string[] {
 
 test('sans variable proposée, le designer cherche et relie une variable à la fois depuis la carte', async () => {
   const b = await modeTokensDuFichier(catalogueDe(brute('ton/bleu', '#1f63e0'), brute('ton/vert', '#1f8040'), deuxModes('fond/a', '#e04080'), deuxModes('fond/b', '#e04081')), { regles: [regle] });
-  b.bouton(b.cartes()[0], 'Choisir une variable').clic();
+  b.bouton(b.cartes()[0], 'Choisir la variable').clic();
   const carte = () => b.cartes()[0];
-  assert.match(carte().textContent, /Choisissez la variable de Teintes à relier\. 2 variables restent à relier\./);
+  assert.match(carte().textContent, /Choisissez la variable de Teintes à relier\./);
   assert.equal(carte().querySelectorAll('.carte-constat-reponse input').some(({ checked }) => checked), false, 'aucune variable choisie d’avance');
   assert.equal(b.bouton(carte(), 'Valider').disabled, true);
   assert.deepEqual(chercher(carte(), 'VERT'), ['ton/vert']);
@@ -145,23 +193,18 @@ test('sans variable proposée, le designer cherche et relie une variable à la f
   await b.repartir();
   assert.deepEqual([b.lien('fond/a', 'clair'), b.lien('fond/a', 'sombre'), b.lien('fond/b', 'clair')], ['ton/vert', 'ton/vert', undefined]);
   assert.match(carte().textContent, /fond/);
+  b.bouton(carte(), 'Choisir la variable').clic();
   assert.match(carte().textContent, /Choisissez la variable de Teintes à relier\.(?! \d)/, 'la carte passe à la variable suivante');
   b.bouton(carte(), 'Annuler').clic();
-  assert.ok(b.bouton(carte(), 'Garder la valeur'));
+  assert.ok(b.bouton(carte(), 'Garder cette variable'));
   assert.equal((await b.annuler()).defaites, 2);
 });
 
-test('Passer cette variable montre la suivante, et la dernière passée rend la carte', async () => {
+test('Annuler le choix d’une ligne rend la carte réunie sans écriture', async () => {
   const b = await modeTokensDuFichier(catalogueDe(brute('ton/bleu', '#1f63e0'), deuxModes('fond/a', '#e04080'), deuxModes('fond/b', '#e04081')), { regles: [regle] });
-  const ligne = () => b.cartes()[0].querySelectorAll('.carte-constat-objet').map(({ textContent }) => textContent);
-  b.bouton(b.cartes()[0], 'Choisir une variable').clic();
-  assert.equal(ligne().length, 1);
-  assert.match(ligne()[0], /^a/);
-  b.bouton(b.cartes()[0], 'Passer cette variable').clic();
-  assert.match(ligne()[0], /^b/);
-  assert.throws(() => b.bouton(b.cartes()[0], 'Passer cette variable'), /Aucun bouton/);
+  b.bouton(b.cartes()[0], 'Choisir la variable').clic();
   b.bouton(b.cartes()[0], 'Annuler').clic();
-  assert.equal(ligne().length, 2);
+  assert.equal(casesDeLignes(b.hote('alias')).length, 2);
   assert.deepEqual(b.envoyes, []);
 });
 
@@ -229,25 +272,35 @@ function composants(): CatalogueDeReference {
   return catalogue;
 }
 
-test('la question des dossiers arrive décochée en tête d’Alias, et sa réponse réunit les défauts d’un composant dans une carte', async () => {
+test('12.4.10 la question des dossiers arrive cochée en tête d’Alias, et sa réponse réunit les défauts d’un composant dans une carte', async () => {
   const b = await modeTokensDuFichier(composants(), { regles: [regle] });
   const [question] = b.cartes();
-  assert.match(question.textContent, /Quels dossiers contiennent vos composants \?/);
-  assert.equal(b.bouton(question, 'Valider').disabled, true);
-  assert.ok(casesDeLignes(question).every(({ checked }) => !checked));
+  assert.match(question.textContent, /Réunir les constats par composant \?/);
+  assert.equal(b.bouton(question, 'Réunir').disabled, false);
+  assert.ok(casesDeLignes(question).every(({ checked }) => checked));
+  const c = composants(); const constats = constatsDAlias(c, [regle]); const proposes = dossiersDeComposantsAProposer(c);
+  const phrase = (dossiers: typeof proposes) => `Le panneau passe de ${rangerLesAlias(constats).length} à ${rangerLesAlias(constats, dossiers).length} cartes.`;
+  assert.ok(question.textContent.includes(phrase(proposes)));
   assert.equal(b.hote('alias').querySelectorAll('.carte-composant').length, 0);
-  question.querySelectorAll('.carte-constat-objet').find((ligne) => ligne.textContent.includes('composants'))!.querySelectorAll('input')[0].clic();
-  b.bouton(b.cartes()[0], 'Valider').clic();
+  question.querySelectorAll('.carte-constat-objet').find((ligne) => ligne.textContent.includes('pieces'))!.querySelectorAll('input')[0].clic();
+  assert.ok(b.cartes()[0].textContent.includes(phrase(proposes.filter(d => d.dossier !== 'pieces'))));
+  b.bouton(b.cartes()[0], 'Réunir').clic();
   await b.repartir();
   assert.deepEqual(b.envoyes.map(({ type }) => type), ['repondre-aux-dossiers']);
-  assert.doesNotMatch(b.hote('alias').textContent, /Quels dossiers contiennent vos composants/);
+  assert.doesNotMatch(b.hote('alias').textContent, /Réunir les constats par composant/);
   assert.equal(b.hote('alias').querySelectorAll('.carte-composant').length, 4);
   assert.equal(b.lectures(), 1);
 });
 
+test('12.4.10 le même nombre de cartes et une réponse partielle rangée ne posent aucune question', () => {
+  const proposes = [{ collection: 'Ambiance', dossier: 'composants', sousDossiers: 4 }];
+  assert.equal(demandeLesDossiers({ proposes, choisis: null }, []), false);
+  assert.equal(demandeLesDossiers({ proposes, choisis: [proposes[0]] }, constatsDAlias(composants(), [regle])), false);
+});
+
 test('« Ne pas réunir par composant » range une réponse vide, et la question ne revient pas', async () => {
   const b = await modeTokensDuFichier(composants(), { regles: [regle] });
-  b.bouton(b.cartes()[0], 'Ne pas réunir par composant').clic();
+  b.bouton(b.cartes()[0], 'Ne pas réunir').clic();
   await b.repartir();
   assert.deepEqual(b.envoyes, [{ type: 'repondre-aux-dossiers', demande: b.envoyes[0].demande, dossiers: [] }]);
   assert.doesNotMatch(b.hote('alias').textContent, /Quels dossiers contiennent vos composants/);

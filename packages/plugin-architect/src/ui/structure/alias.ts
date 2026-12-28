@@ -4,11 +4,10 @@
  * (`carteDeDefaut`), ou plusieurs défauts du même composant (`carteDuComposant`).
  *
  * Une réponse s'écrit par Valider. Une correction qui ne change rien à l'écran porte des cases, qu'Appliquer écrit : une ligne par variable,
- * dont l'identifiant est celui du constat. La colonne « après » suit la réponse choisie ; sans réponse, elle montre la réponse partielle
- * quand elle rend des textes lisibles, sinon la correction entière.
+ * dont l'identifiant retrouve son constat et ses modes. La colonne de droite suit la réponse choisie, ou la première avant tout choix.
  */
 import {
-  aliasCocheParDefaut, cheminDeLAlias, enListe, lireLesCiblesDAlias, lireLesContrastes, lireLesRendus, rangDuComposant, rangerLesAlias,
+  CONTRASTE_LISIBLE, aliasCocheParDefaut, cheminDeLAlias, enListe, lireLesCiblesDAlias, lireLesContrastes, lireLesRendus, lireLesValeursParMode, rangDuComposant, rangerLesAlias,
   type CarteDAlias, type DefautDAlias, type DossierDeComposants, type LigneDeContraste,
 } from '@ucm-kit/core/controles';
 import {
@@ -25,16 +24,18 @@ import type { Noms } from './lecture';
 export type GesteDAlias =
   | { readonly sorte: 'ecrire'; readonly ids: readonly string[]; readonly garder: readonly string[] }
   | { readonly sorte: 'garder'; readonly constats: readonly string[] }
-  | { readonly sorte: 'choisir'; readonly constat: string; readonly choix: string }
+  | { readonly sorte: 'choisir'; readonly constat: string; readonly choix: string; readonly modes?: readonly string[] }
   | { readonly sorte: 'dossier'; readonly constat: string; readonly choix: 'voulu' | 'signaler' };
 
-type Effet = 'apres' | 'partielle' | 'garder';
+type Effet = 'apres' | 'partielle' | 'garder' | `cible:${string}`;
 
 export interface ReponseDAlias {
   readonly id: string;
   readonly texte: readonly Morceau[];
   readonly geste: GesteDAlias;
   readonly effet?: Effet;
+  readonly toujoursVisible?: boolean;
+  readonly apercu?: import('@ucm-kit/core/referentiel').ApercuDeReponse;
 }
 
 export interface DefautLu {
@@ -47,6 +48,7 @@ export interface DefautLu {
   /** Le bouton d'un défaut sans réponse à choisir. */
   readonly garder?: { readonly libelle: string; readonly nomAccessible: string; readonly geste: GesteDAlias };
   readonly note?: string;
+  readonly complement?: CarteDeConstat['complement'];
   /** Les lignes selon l'effet montré. */
   readonly lignes: (effet: Effet) => readonly LigneDObjet[];
   readonly effetParDefaut: Effet;
@@ -70,8 +72,10 @@ export interface EtatDesCartes {
   readonly inactif: boolean;
   /** La réponse choisie, par défaut. */
   readonly choisies: ReadonlyMap<string, string>;
+  readonly decochees?: ReadonlySet<string>;
 }
 
+export const ACTION_CHOISIR_LA_LIGNE = 'choisir-la-ligne:';
 export const ACTIONS_D_ALIAS = { valider: 'valider', garder: 'garder' } as const;
 /** Les lignes et les réponses montrées avant « Voir les N autres ». */
 const LIGNES_VISIBLES = 3;
@@ -137,9 +141,15 @@ function nomsDuDossier(constats: readonly Constat[]): NomsCourts {
 
 const valeurDeLigne = (valeur: string): ValeurDeLigne => (COULEUR.test(valeur) ? { couleur: valeur } : { texte: valeur.replace(/^(-?\d+)\.(\d+)$/, '$1,$2') });
 
+function modesAffiches(constat: Constat, modes: readonly string[]): string[] {
+  if (constat.faits.nombreDeModesDeLaCollection !== 1) return [...modes];
+  const unique = fait(constat, 'ordreDesModes') || modesDe(constat, 'modes')[0] || modesDe(constat, 'modesAilleurs')[0] || '';
+  return unique === '' ? [] : modes.filter(mode => mode !== unique).map(mode => mode.startsWith(`${unique}, `) ? mode.slice(unique.length + 2) : mode);
+}
+
 function ligneDeVariable(constat: Constat, court: NomsCourts['court'], id: string, modes: readonly string[], valeurs: Pick<LigneDObjet, 'avant' | 'apres'>, cible?: string): LigneDObjet {
   const nom = court(nomEntier(constat));
-  const detail = [T.modes(modes), ...(cible === undefined ? [] : [T.vers(cible)])].filter((partie) => partie !== '').join(' ');
+  const detail = [T.modes(modesAffiches(constat, modes)), ...(cible === undefined ? [] : [T.vers(cible)])].filter((partie) => partie !== '').join(' ');
   return { id, nom: [morceauMention(mentionDuChemin(nom))], nomAccessible: detail === '' ? nom : `${nom}, ${detail}`, ...(detail === '' ? {} : { detail }), ...valeurs };
 }
 
@@ -151,16 +161,51 @@ function modesDuConstat(constat: Constat): string[] {
 
 const apercuDe = (constat: Constat): Pick<LigneDObjet, 'avant'> => (typeof constat.faits.apercu === 'string' ? { avant: valeurDeLigne(constat.faits.apercu) } : {});
 
+function raisonDeLAbsence(constat: Constat, court: (nom: string) => string = nom => nom): string {
+  if (constat.faits.sansCandidate === 'lecture-partielle') return T.corriger.lecturePartielle(lireLesCiblesDAlias(constat));
+  if (constat.faits.sansCandidate !== 'ecartee') return '';
+  const causes = JSON.parse(fait(constat, 'causesEcartees') || '[]') as {variable: string; cause: string}[];
+  if (causes.length) return causes.map(c => c.cause === 'boucle' ? T.corriger.boucle(court(c.variable)) : c.cause === 'saisie-aussi' ? T.corriger.saisieAussi(court(c.variable)) : T.corriger.ecartee).join(' ');
+  const noms = lignesDuFait(constat, 'variablesEcartees');
+  return noms.length > 0 ? T.corriger.ecartees(noms.map(court)) : T.corriger.ecartee;
+}
+
 /** Une ligne par variable, sa valeur d'aujourd'hui, et la variable proposée quand le titre ne la dit pas. */
+const idDeLigne = (constat: Constat, rang: number): string => rang === 0 ? constat.id : `${constat.id}\nvaleur:${rang}`;
+export const constatDeLaLigne = (id: string): string => id.split('\nvaleur:')[0];
+const rangDeLaLigne = (id: string): number => Number(id.split('\nvaleur:')[1] ?? 0);
+
+export function modesDeLaLigne(defaut: DefautLu, id: string): readonly string[] {
+  const constat = defaut.constats.find(c => c.id === constatDeLaLigne(id));
+  const rang = rangDeLaLigne(id);
+  return constat ? lireLesValeursParMode(constat)[rang]?.modes ?? modesDuConstat(constat) : [];
+}
+
+/** Les corrections de la seule valeur que la ligne montre. Sans détail de modes, toutes celles du constat. */
+export function correctionsDeLaLigne(defaut: DefautLu, id: string): readonly string[] {
+  const constat = defaut.constats.find(c => c.id === constatDeLaLigne(id));
+  if (!constat) return [];
+  const rang = rangDeLaLigne(id);
+  const valeur = lireLesValeursParMode(constat)[rang];
+  return (constat.corrections ?? []).filter(c => !valeur || valeur.modes.includes(c.aRelire.axes?.mode ?? c.cible.mode ?? '')).map(c => c.id);
+}
+
 function lignesSimples(constats: readonly Constat[], court: NomsCourts['court'], noms: Noms): LigneDObjet[] {
-  return constats.map((constat) => {
-    const cibles = constat.faits.genre === 'alias-attendu' ? uniques((constat.corrections ?? []).map(({ apres }) => (apres.cle ? noms.nom(apres.cle) : null) ?? apres.nom)) : [];
-    return ligneDeVariable(constat, court, constat.id, modesDuConstat(constat), apercuDe(constat), cibles.length === 1 ? cibles[0] : undefined);
+  return constats.flatMap((constat) => {
+    const valeurs = lireLesValeursParMode(constat);
+    const groupes = valeurs.length > 0 ? valeurs : [{ modes: modesDuConstat(constat), valeur: fait(constat, 'apercu') }];
+    return groupes.map(({ modes, valeur }, rang) => {
+      const corrections = (constat.corrections ?? []).filter(c => modes.includes(c.aRelire.axes?.mode ?? c.cible.mode ?? ''));
+      const cibles = uniques(corrections.map(({ apres }) => (apres.cle ? noms.nom(apres.cle) : null) ?? apres.nom));
+      const ligne = ligneDeVariable(constat, court, idDeLigne(constat, rang), modes, valeur === '' ? {} : { avant: valeurDeLigne(valeur) }, cibles.length === 1 ? cibles[0] : undefined);
+      const raison = raisonDeLAbsence(constat, court) || (constat.faits.parDossierDeMode === 'oui' ? T.correction.raisonDecochee : constat.faits.sansVoisineEnRegle === 'oui' ? T.correction.decocheesSansVoisine(1, enListe(lireLesCiblesDAlias(constat))) : '');
+      return raison === '' ? ligne : { ...ligne, raison };
+    });
   });
 }
 
 /** Une ligne par variable et par valeur qui change. */
-function lignesDesRendus(constats: readonly Constat[], court: NomsCourts['court'], effet: Effet): LigneDObjet[] {
+function lignesDesRendus(constats: readonly Constat[], court: NomsCourts['court'], effet: Effet, noms: Noms): LigneDObjet[] {
   return constats.flatMap((constat) => {
     const rendus = Object.values(lireLesRendus(constat)).flat();
     const changes = rendus.filter(({ avant, apres }) => avant !== apres);
@@ -171,7 +216,7 @@ function lignesDesRendus(constats: readonly Constat[], court: NomsCourts['court'
     }
     if (parValeurs.size === 0) return [ligneDeVariable(constat, court, constat.id, modesDuConstat(constat), apercuDe(constat))];
     return [...parValeurs.values()].map((groupe, rang) => ligneDeVariable(constat, court, rang === 0 ? constat.id : `${constat.id}:${rang}`, uniques(groupe.map(({ mode }) => mode)),
-      { avant: valeurDeLigne(groupe[0].avant), ...(effet === 'garder' ? {} : { apres: valeurDeLigne(groupe[0].apres) }) }));
+      { avant: valeurDeLigne(groupe[0].avant), ...(effet === 'garder' ? {} : { apres: valeurDeLigne(groupe[0].apres) }) }, enListe(uniques((constat.corrections ?? []).filter(c => groupe.some(r => { const mode = c.aRelire.axes?.mode ?? c.cible.mode; return mode !== undefined && (r.mode === mode || r.mode.startsWith(`${mode}, `)); })).map(c => (c.apres.cle ? noms.nom(c.apres.cle) : null) ?? c.apres.nom)))));
   });
 }
 
@@ -183,16 +228,17 @@ function lignesDesContrastes(constats: readonly Constat[], nommer: (cle: string)
     const groupes = new Map<string, { etat: LigneDeContraste['etat']; ligne: LigneDeContraste; apres: LigneDeContraste['apres']; modes: string[] }>();
     for (const ligne of paire.lignes) {
       const apres = effet === 'partielle' ? ligne.partielle ?? ligne.apres : ligne.apres;
+      if (effet === 'garder' || ligne.avant.contraste === apres.contraste) continue;
       const cle = JSON.stringify([ligne.etat, ligne.avant, apres]);
       const groupe = groupes.get(cle);
       if (groupe) groupe.modes.push(ligne.mode); else groupes.set(cle, { etat: ligne.etat, ligne, apres, modes: [ligne.mode] });
     }
     const [encre, fond] = [nommer(paire.encre), nommer(paire.fond)];
-    const exemple = (vue: LigneDeContraste['apres']): ValeurDeLigne => ({ exemple: { encre: vue.encre, fond: vue.fond, contraste: T.contraste(vue.contraste) } });
+    const exemple = (vue: LigneDeContraste['apres']): ValeurDeLigne => paire.sensConnu ? { exemple: { encre: vue.encre, fond: vue.fond, contraste: T.contraste(vue.contraste) } } : { paire: { couleurs: [vue.encre, vue.fond], contraste: T.contraste(vue.contraste) } };
     return [...groupes.values()].map(({ etat, ligne, apres, modes }, rang) => ({
       etat,
       ligne: {
-        id: `${paire.encre}|${paire.fond}|${rang}`, nom: [morceauTexte(encre), morceauTexte(T.sur), morceauTexte(fond)], nomAccessible: `${encre}${T.sur}${fond}`, detail: T.modes(uniques(modes)),
+        id: `${paire.encre}|${paire.fond}|${rang}`, nom: [morceauTexte(encre), morceauTexte(paire.sensConnu ? T.sur : T.et), morceauTexte(fond)], nomAccessible: `${encre}${paire.sensConnu ? T.sur : T.et}${fond}`, detail: T.modes(modesAffiches(constats[0], uniques(modes))),
         avant: exemple(ligne.avant), ...(effet === 'garder' ? {} : { apres: exemple(apres) }),
       } satisfies LigneDObjet,
     }));
@@ -273,7 +319,10 @@ function lireCeQuiSeCorrige(constats: readonly Constat[], { court }: Lieu): Ecri
   const garder = lien ? T.garderLeLien(nombre) : T.garderLaValeur(nombre);
   if (typeof premier.faits.sansListe === 'number') return { titre: T.corriger.memeValeur(premier.faits.sansListe, feuille(court(nomEntier(premier))), couleur), description: T.corriger.choisirDansFigma(cibles, lien), garder };
   if (lien) return { titre: saisis.length > 0 || citees.length === 0 ? T.corriger.sansLien(nombre, couleur, cibles) : T.corriger.lieesA(nombre, couleur, citees), description: T.corriger.pasTrouvee(nombre, cibles), garder };
-  if (couleur) return { titre: T.corriger.absentes(nombre, cibles), description: T.corriger.creerLesCouleurs(nombre), garder };
+  const absence = constats.find(c => c.faits.sansCandidate === 'lecture-partielle') ?? constats.find(c => c.faits.sansCandidate === 'ecartee');
+  const raisons = uniques(constats.map(c => raisonDeLAbsence(c, court)));
+  const description = raisons.length > 1 ? T.corriger.creerOuGarder : absence ? raisonDeLAbsence(absence, court) : T.corriger.creerLesCouleurs(nombre);
+  if (couleur) return { titre: T.corriger.absentes(nombre, cibles), description, garder };
   return { titre: T.corriger.sansLien(nombre, false, cibles), description: T.corriger.creerPourLesModes(nombre, cibles, Math.max(...constats.map((constat) => modesDe(constat, 'modes').length))), garder };
 }
 
@@ -301,8 +350,8 @@ function lireLeChangement(constats: readonly Constat[]): Ecrit & { readonly reli
   }
   const autres = fait(constats[0], 'ordreDesModes').split(', ').length - saisis.length;
   const reprise = autres > 0 && constats.every(({ faits }) => faits.memeQueLesAutresModes === 'oui');
-  const blanches = reprise && nombre > 1 && saisis.length === 1 && constats.every((constat) => fait(constat, 'apercu').toUpperCase() === BLANC);
-  if (blanches) return { titre: T.attendu.blanches(saisis[0]), description: T.attendu.blanchesDetail(nombre, autres, cibles), relier: T.attendu.reprendre(autres), garder: T.attendu.garderBlanches, cible, titreFixe: true };
+  const blanches = reprise && saisis.length === 1 && constats.every((constat) => fait(constat, 'apercu').toUpperCase() === BLANC);
+  if (blanches) return { titre: T.attendu.blanches(nombre, saisis[0]), description: T.attendu.blanchesDetail(nombre, autres, cibles), relier: T.attendu.reprendre(autres), garder: T.attendu.garderBlanches(nombre), cible, titreFixe: true };
   return {
     titre: autres > 0 ? T.attendu.sansLienDans(nombre, couleur, saisis) : T.corriger.sansLien(nombre, couleur, cibles),
     description: `${T.attendu.ecrites(nombre, couleur)} ${reprise ? T.attendu.repriseDesModes : T.attendu.differente(nombre, couleur)}`, relier: T.attendu.lier(nombre, couleur), garder: T.garderLaValeur(nombre), cible,
@@ -331,37 +380,46 @@ function lireUneQuestionDeRendu(defaut: DefautDAlias, { court, noms: lus }: Lieu
     id: 'partielle', effet: 'partielle', geste: { sorte: 'ecrire', ids: idsDesCorrections(relies), garder: gardes.map(({ id }) => id) },
     texte: enTexte(relies.length <= 2 && gardes.length <= 2 ? T.partielle.noms(T.partielle.verbe, nomme(relies), mots.cible, nomme(gardes)) : T.partielle.nombres(T.partielle.verbe, relies.length, mots.cible, gardes.length)),
   }];
+  const reponses = partielle ? [...enPartie, garder, relier] : pertes.length > 0 ? [garder, relier] : [relier, garder];
+  const gainsPremiers = gains.filter(ligne => reponses[0].effet === 'apres' || reponses[0].effet === 'partielle' && (ligne.partielle?.contraste ?? 0) >= CONTRASTE_LISIBLE);
+  const scopesConnus = paires.every(paire => paire.sensConnu);
   const titre = mots.titreFixe || !enContrastes ? mots.titre
-    : gains.length > 0 && (partielle || pertes.length === 0) ? T.contrastes.gains(gains.every(({ avant }) => avant.encre === BLANC && avant.fond === BLANC), uniques(gains.map(({ mode }) => mode)))
-      : T.contrastes.pertes(mots.relier);
+    : gainsPremiers.length > 0 ? scopesConnus ? T.contrastes.gains(gainsPremiers.every(({ avant }) => avant.encre === BLANC && avant.fond === BLANC), uniques(gainsPremiers.map(({ mode }) => mode))) : T.contrastes.gainsSansScopes(uniques(gainsPremiers.map(({ mode }) => mode)))
+      : pertes.length > 0 && gains.length === 0 ? scopesConnus ? T.contrastes.pertes(mots.relier) : T.contrastes.pertesSansScopes(uniques(pertes.map(({ mode }) => mode))) : mots.titre;
   const inconnues = enContrastes ? paires.filter(({ sensConnu }) => sensConnu !== true) : [];
   const note = inconnues.length === 0 ? undefined : inconnues.length === 1 ? T.contrastes.sensInconnu(nommer(inconnues[0].encre), nommer(inconnues[0].fond)) : T.contrastes.sensInconnuPluriel;
   return {
     id: defaut.id, etat: 'question', constats, titre,
     // Un titre qui parle des textes laisse la place au défaut dans la description.
     description: titre === mots.titre ? mots.description : `${T.enPhrase(mots.titre, constats.length)} ${mots.description}`,
-    reponses: partielle ? [...enPartie, garder, relier] : pertes.length > 0 ? [garder, relier] : [relier, garder],
+    reponses,
     ...(note === undefined ? {} : { note }),
-    // Un titre qui annonce des textes illisibles montre ceux de la correction entière.
-    effetParDefaut: partielle && gains.length > 0 ? 'partielle' : 'apres',
-    lignes: (effet) => (enContrastes ? lignesDesContrastes(constats, nommer, effet) : lignesDesRendus(constats, court, effet)),
+    complement: pertesAVerifier(constats, nommer),
+    effetParDefaut: reponses[0].effet ?? 'apres',
+    lignes: effet => { const paires = enContrastes ? lignesDesContrastes(constats, nommer, effet) : []; return paires.length ? paires : lignesDesRendus(effet === 'garder' && enContrastes ? [] : effet === 'partielle' ? relies : constats, court, effet, lus); },
   };
 }
 
-/** Plusieurs variables ont la valeur de celle-ci : le designer en choisit une. */
+/** Les variables de même valeur précèdent celle des autres modes ; le designer choisit celle à relier. */
 function lireLesCandidates(defaut: DefautDAlias, { court, noms: lus }: Lieu): DefautLu {
   const [constat] = defaut.constats;
   const candidats = constat.question?.candidats ?? [];
   const couleur = estUneCouleur(constat);
   const chemins = candidats.map(({ cle, nom }) => (cle ? lus.nom(cle) : null) ?? nom);
-  // Une seule collection visée : la question la dit déjà par ses réponses, dont le nom commence sous elle.
-  const [cible, ...autres] = lireLesCiblesDAlias(constat);
-  const relatif = (chemin: string): string => (autres.length === 0 && chemin.startsWith(`${cible}/`) ? chemin.slice(cible.length + 1) : chemin);
+  const change = candidats.some(c => c.raison === 'autres-modes');
+  const reponses: ReponseDAlias[] = candidats.map((c, rang) => ({
+    toujoursVisible: c.raison === 'autres-modes', id: c.cle ?? chemins[rang], effet: `cible:${rang}`, texte: [...(c.valeur === undefined ? [] : [morceauTexte(`${c.valeur} `)]), morceauMention(mentionDuChemin(chemins[rang])), ...(c.raison === 'autres-modes' ? [morceauTexte(T.candidates.autresModes)] : [])],
+    ...(typeof c.valeur === 'string' && COULEUR.test(c.valeur) ? { apercu: { forme: 'rampe' as const, couleurs: [c.valeur] } } : {}),
+    geste: { sorte: 'choisir', constat: constat.id, choix: c.cle ?? chemins[rang] },
+  }));
+  reponses.push({ toujoursVisible: true, id: 'garder', effet: 'garder', texte: enTexte(T.garderLaValeur(1)), geste: { sorte: 'garder', constats: [constat.id] } });
   return {
     id: defaut.id, etat: 'question', constats: defaut.constats,
-    titre: T.candidates.titre(candidats.length, feuille(court(nomEntier(constat))), couleur), description: T.candidates.description(couleur),
-    reponses: candidats.map(({ cle }, rang) => ({ id: cle ?? chemins[rang], texte: [morceauMention(mentionDuChemin(relatif(chemins[rang])))], geste: { sorte: 'choisir', constat: constat.id, choix: cle ?? chemins[rang] } })),
-    effetParDefaut: 'apres', lignes: () => [ligneDeVariable(constat, court, constat.id, modesDuConstat(constat), apercuDe(constat))],
+    titre: T.candidates.titre(candidats.filter(c => c.raison !== 'autres-modes').length, court(nomEntier(constat)), couleur), description: change ? T.candidates.changement(couleur) : T.candidates.description(couleur),
+    reponses, effetParDefaut: reponses[0]?.effet ?? 'garder', lignes: effet => {
+      const cible = effet.startsWith('cible:') ? candidats[Number(effet.slice(6))] : undefined;
+      return lignesSimples([constat], court, lus).map(ligne => ({ ...ligne, ...(cible?.valeur === undefined ? {} : { apres: valeurDeLigne(String(cible.valeur)) }) }));
+    },
   };
 }
 
@@ -377,7 +435,7 @@ function lireUnDossier(defaut: DefautDAlias): DefautLu {
   };
 }
 
-export function lireUnDefaut(defaut: DefautDAlias, lieu: Lieu): DefautLu {
+function lireUnDefautBrut(defaut: DefautDAlias, lieu: Lieu): DefautLu {
   const { constats, etat, id } = defaut;
   if (constats[0].faits.genre === 'dossier-hors-regle') return lireUnDossier(defaut);
   if (constats[0].question !== undefined) return lireLesCandidates(defaut, lieu);
@@ -385,13 +443,22 @@ export function lireUnDefaut(defaut: DefautDAlias, lieu: Lieu): DefautLu {
   const lignes = lignesSimples(constats, lieu.court, lieu.noms);
   if (etat === 'correction') {
     const cochees = new Set(constats.filter(aliasCocheParDefaut).map((constat) => constat.id));
-    // Les lignes cochées d'avance passent en tête : la note parle de celles qui suivent.
-    return { id, etat, constats, ...lireUneCorrection(constats), reponses: [], effetParDefaut: 'apres', lignes: () => [...lignes.filter((ligne) => cochees.has(ligne.id)), ...lignes.filter((ligne) => !cochees.has(ligne.id))] };
+    // Les lignes décochées demandent une lecture avant les autres.
+    return { id, etat, constats, ...lireUneCorrection(constats), reponses: [], effetParDefaut: 'apres', lignes: () => [...lignes.filter(ligne => !cochees.has(constatDeLaLigne(ligne.id))), ...lignes.filter(ligne => cochees.has(constatDeLaLigne(ligne.id)))] };
   }
   const { garder, ...ecrit } = lireCeQuiSeCorrige(constats, lieu);
   return {
-    id, etat, constats, ...ecrit, reponses: [], effetParDefaut: 'apres', lignes: () => lignes,
+    id, etat, constats, ...ecrit, reponses: [], effetParDefaut: 'apres', lignes: () => { const communes = uniques(lignes.map(l => l.raison ?? '')); return communes.length === 1 && ecrit.description.includes(communes[0]) ? lignes.map(l => ({...l, raison: undefined})) : lignes; },
     garder: { libelle: garder, nomAccessible: T.garderPour(garder, enListe(constats.map((constat) => lieu.court(nomEntier(constat))))), geste: { sorte: 'garder', constats: constats.map((constat) => constat.id) } },
+  };
+}
+
+export function lireUnDefaut(defaut: DefautDAlias, lieu: Lieu): DefautLu {
+  const lu = lireUnDefautBrut(defaut, lieu);
+  const raisons = uniques(lu.lignes(lu.effetParDefaut).map(l => l.raison ?? ''));
+  if (raisons.length !== 1 || raisons[0] === '') return lu;
+  return { ...lu, description: lu.description.includes(raisons[0]) ? lu.description : `${lu.description} ${raisons[0]}`,
+    lignes: effet => lu.lignes(effet).map(l => ({...l, raison: undefined})),
   };
 }
 
@@ -429,37 +496,58 @@ const TETES: Readonly<Record<DefautDAlias['etat'], CarteDeConstat['tete']>> = { 
 
 export const reponseChoisie = (defaut: DefautLu, { choisies }: Pick<EtatDesCartes, 'choisies'>): ReponseDAlias | undefined => defaut.reponses.find(({ id }) => id === choisies.get(defaut.id));
 
-/** Vrai quand toutes les corrections de la variable sont cochées. */
-const estCochee = (constat: Constat, cochees: ReadonlySet<string>): boolean => (constat.corrections ?? []).every(({ id }) => cochees.has(id));
-
 function objetsDe(defaut: DefautLu, etat: EtatDesCartes): EncartDObjets | undefined {
   const lignes = defaut.lignes(reponseChoisie(defaut, etat)?.effet ?? defaut.effetParDefaut);
   if (lignes.length === 0) return undefined;
+  const raisons = uniques(lignes.map(l => l.raison ?? ''));
   const parId = new Map(defaut.constats.map((constat) => [constat.id, constat]));
   return {
-    forme: 'objets', visibles: LIGNES_VISIBLES, ...(lignes.length > LIGNES_VISIBLES ? { suite: T.voirLesAutres(lignes.length - LIGNES_VISIBLES) } : {}),
-    ...(defaut.etat !== 'correction' ? { lignes } : {
+    forme: 'objets', ...(defaut.etat === 'question' ? { titreAvant: T.aujourdhui, titreApres: reponseChoisie(defaut, etat) ? T.cetteReponse : T.premiereReponse } : {}), visibles: LIGNES_VISIBLES, ...(lignes.length > LIGNES_VISIBLES ? { suite: T.voirLesAutres(lignes.length - LIGNES_VISIBLES) } : {}),
+    ...(defaut.etat === 'question' ? { lignes } : {
       cases: true, ...(etat.inactif ? { casesInactives: true } : {}),
-      lignes: lignes.map((ligne) => ({ ...ligne, cochee: estCochee(parId.get(ligne.id)!, etat.cochees) })),
+      lignes: lignes.map((ligne) => ({ ...ligne, ...(raisons.length === 1 && defaut.description.includes(raisons[0]) ? { raison: undefined } : {}), cochee: defaut.etat === 'corriger' ? !etat.decochees?.has(constatDeLaLigne(ligne.id)) : correctionsDeLaLigne(defaut, ligne.id).every(id => etat.cochees.has(id)), ...(parId.get(constatDeLaLigne(ligne.id))?.faits.genre === 'alias-attendu' ? { action: { id: `${ACTION_CHOISIR_LA_LIGNE}${ligne.id}`, libelle: T.choix.pourLaLigne, inactive: etat.inactif } } : {}) })).sort((a, b) => Number(a.cochee) - Number(b.cochee)),
     }),
   };
+}
+
+/** Les pertes sans paire prouvée restent à lire sous les couleurs, sans ajouter de réponse. */
+function pertesAVerifier(constats: readonly Constat[], nommer: (cle: string) => string): CarteDeConstat['complement'] {
+  const paires = JSON.parse(fait(constats[0], 'pertesAVerifier') || '[]') as import('@ucm-kit/core/controles').PaireComparee[];
+  const lignes = paires.flatMap(paire => {
+    const groupes = new Map<string, { ligne: typeof paire.lignes[number]; modes: string[] }>();
+    for (const ligne of paire.lignes) {
+      const cle = JSON.stringify([ligne.avant.contraste, ligne.apres.contraste]);
+      const groupe = groupes.get(cle);
+      if (groupe) groupe.modes.push(ligne.mode); else groupes.set(cle, {ligne, modes:[ligne.mode]});
+    }
+    const nom = `${nommer(paire.encre)}${T.et}${nommer(paire.fond)}`;
+    return [...groupes.values()].map(({ligne,modes},rang) => ({
+      id: `${paire.encre}|${paire.fond}|${rang}`, nom: enTexte(nom), nomAccessible: nom, detail: T.modes(modes),
+      avant: { paire: {couleurs:[ligne.avant.encre,ligne.avant.fond],contraste:T.contraste(ligne.avant.contraste)} },
+      apres: { paire: {couleurs:[ligne.apres.encre,ligne.apres.fond],contraste:T.contraste(ligne.apres.contraste)} },
+    }));
+  });
+  return lignes.length === 0 ? undefined : { introduction: T.pertesAVerifier, objets: { forme: 'objets', visibles: LIGNES_VISIBLES, ...(lignes.length > LIGNES_VISIBLES ? { suite: T.voirLesAutres(lignes.length - LIGNES_VISIBLES) } : {}), lignes } };
 }
 
 /** La carte d'un défaut. Dans une carte de composant, elle n'a pas de ligne Où. */
 export function carteDeDefaut(defaut: DefautLu, etat: EtatDesCartes, ou: readonly Mention[] = [], duComposant = false): CarteDeConstat {
   const objets = objetsDe(defaut, etat);
   const choisie = reponseChoisie(defaut, etat);
+  const lignesGardees = objets?.lignes.filter(ligne => ligne.cochee !== false) ?? [];
+  const variablesGardees = uniques(lignesGardees.map(l => constatDeLaLigne(l.id))).length;
   const actions: ActionDeCarte[] = defaut.garder
-    ? [{ id: ACTIONS_D_ALIAS.garder, libelle: defaut.garder.libelle, nomAccessible: defaut.garder.nomAccessible, principale: true, inactive: etat.inactif }]
+    ? [{ id: ACTIONS_D_ALIAS.garder, libelle: T.garderLesLignes(variablesGardees), nomAccessible: defaut.garder.nomAccessible, principale: true, inactive: etat.inactif || lignesGardees.length === 0 }]
     : defaut.reponses.length > 0 ? [{ id: ACTIONS_D_ALIAS.valider, libelle: T.valider, principale: true, inactive: etat.inactif || choisie === undefined }] : [];
   return {
     id: defaut.id, tete: TETES[defaut.etat], ou: [...ou], ...(duComposant ? { signeDuLieu: 'component' as const } : {}),
     titre: enTexte(defaut.titre), quoi: enTexte(defaut.description),
     ...(objets === undefined ? {} : { objets }),
+    ...(defaut.complement ? { complement: defaut.complement } : {}),
     ...(defaut.reponses.length === 0 ? {} : {
       encart: {
-        forme: 'choix', titre: TEXTES.titreDesReponses, reponses: defaut.reponses.map(({ id, texte }) => ({ id, texte })), ...(choisie === undefined ? {} : { propose: choisie.id }),
-        ...(defaut.reponses.length > REPONSES_VISIBLES ? { visibles: REPONSES_VISIBLES, suite: T.voirLesAutres(defaut.reponses.length - REPONSES_VISIBLES) } : {}),
+        forme: 'choix', titre: TEXTES.titreDesReponses, reponses: defaut.reponses.map(({ id, texte, apercu, toujoursVisible }) => ({ id, texte, toujoursVisible, ...(apercu ? { apercu } : {}) })), ...(choisie === undefined ? {} : { propose: choisie.id }),
+        ...(defaut.reponses.length > REPONSES_VISIBLES ? { visibles: LIGNES_VISIBLES, suite: T.voirLesAutres(defaut.reponses.filter(r => !r.toujoursVisible).length - LIGNES_VISIBLES) } : {}),
       } as const,
     }),
     ...(defaut.note === undefined ? {} : { note: defaut.note }),

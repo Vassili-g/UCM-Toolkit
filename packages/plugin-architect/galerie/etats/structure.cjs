@@ -358,7 +358,7 @@ const DANS_ALIAS = '#panneau-a-appliquer [data-element="alias"]';
 ETATS.push(
   {
     id: 't-alias-dossiers', titre: 'Tokens, dossiers de composants à cocher', quand: 'Le designer ouvre Constats pour la première fois sur un fichier libre qui range ses composants dans des dossiers.',
-    regarder: 'La question « Quels dossiers contiennent vos composants ? » est en tête d’Alias, sans case cochée. Valider est grisé, Ne pas réunir par composant est actif. La règle du fichier précède les cartes. Aucune carte n’a de bande violette.',
+    regarder: 'La question « Réunir les constats par composant ? » est en tête d’Alias, avec les cases cochées et le nombre de cartes calculé. Réunir et Ne pas réunir sont actifs. La règle du fichier précède les cartes. Aucune carte n’a de bande violette.',
     existe: true, atteinte: ouvrirLesPieces({ choisis: null }),
   },
   {
@@ -577,5 +577,11 @@ ETATS.push({
 });
 
 ETATS.push(...require('./styles.cjs').ETATS);
+
+const lots12 = require('../structure/lots12.cjs');
+for (const cas of lots12.CAS) ETATS.push({
+  id: `t-alias-12-${cas.id}`, titre: cas.titre, quand: cas.quand, regarder: cas.regarder, existe: true,
+  atteinte: [preferences(), releve(cas.releve), { message: { type: 'declaration', architecture: 'libre' } }, { message: messages.initial(true) }, { message: messages.bilan(1, { ...bilans.rienAFaire, architecture: 'libre' }) }, { message: cas.reponse, attendre: '#panneau-a-appliquer .carte-constat' }, ...(cas.gestes ?? [])],
+});
 
 module.exports = { ETATS };

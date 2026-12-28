@@ -1,8 +1,10 @@
 /**
- * La question « Quels dossiers contiennent vos composants ? » (P58, 11.9), en tête d'Alias tant que le designer n'a pas répondu. Les cases
- * arrivent décochées. Valider range les dossiers cochés, « Ne pas réunir par composant » range une réponse vide ; la réponse se change
+ * La question « Réunir les constats par composant ? » (P58, 11.9), en tête d'Alias tant que le designer n'a pas répondu. Les cases
+ * arrivent cochées. Réunir range les dossiers cochés, « Ne pas réunir » range une réponse vide ; la réponse se change
  * ensuite dans la Configuration, onglet Library.
  */
+import { rangerLesAlias } from '@ucm-kit/core/controles';
+import type { Constat } from '../../messages/commun';
 import type { DossierDeComposants, DossierDeComposantsPropose } from '@ucm-kit/core/controles';
 import { morceauMention, morceauTexte, type CarteDeConstat } from '@ucm-kit/core/referentiel';
 import { creerCarteDeConstat } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
@@ -18,21 +20,23 @@ const T = TEXTES_ALIAS.dossiersDeComposants;
 export const cleDuDossier = ({ collection, dossier }: DossierDeComposants): string => JSON.stringify([collection, dossier]);
 
 /** Vrai quand la question se pose : des dossiers à proposer, et aucune réponse rangée. */
-export const demandeLesDossiers = (lus: DossiersDeComposantsLus | undefined): lus is DossiersDeComposantsLus => lus !== undefined && lus.choisis === null && lus.proposes.length > 0;
+export const demandeLesDossiers = (lus: DossiersDeComposantsLus | undefined, constats: readonly Constat[]): lus is DossiersDeComposantsLus => lus !== undefined && lus.choisis === null && lus.proposes.length > 0 && rangerLesAlias(constats).length !== rangerLesAlias(constats, lus.proposes).length;
 
 export interface QuestionDesDossiers {
   /** La carte de la question, ou aucune. */
-  cartes(lus: DossiersDeComposantsLus | undefined): readonly CarteDeSection[];
+  cartes(lus: DossiersDeComposantsLus | undefined, constats: readonly Constat[]): readonly CarteDeSection[];
   figer(figees: boolean): void;
 }
 
 export function monterLaQuestionDesDossiers(repondre: (dossiers: readonly DossierDeComposants[]) => void): QuestionDesDossiers {
   const coches = new Set<string>();
   let figees = false;
+  let constats: readonly Constat[] = [];
+  let initialises = new Set<string>();
   let posee: { element: HTMLElement; readonly proposes: readonly DossierDeComposantsPropose[] } | null = null;
 
   const donnees = (proposes: readonly DossierDeComposantsPropose[]): CarteDeConstat => ({
-    id: 'dossiers-de-composants', tete: { gabarit: 'question' }, ou: [], titre: [morceauTexte(T.titre)], quoi: [morceauTexte(T.description)],
+    id: 'dossiers-de-composants', tete: { gabarit: 'question' }, ou: [], titre: [morceauTexte(T.titre)], quoi: [morceauTexte(T.description(rangerLesAlias(constats).length, rangerLesAlias(constats, proposes.filter(p => coches.has(cleDuDossier(p)))).length))],
     objets: {
       forme: 'objets', cases: true, ...(figees ? { casesInactives: true } : {}),
       lignes: proposes.map((propose) => {
@@ -41,7 +45,7 @@ export function monterLaQuestionDesDossiers(repondre: (dossiers: readonly Dossie
       }),
     },
     actions: [
-      { id: ACTIONS_D_ALIAS.valider, libelle: TEXTES_ALIAS.valider, principale: true, inactive: figees || !proposes.some((propose) => coches.has(cleDuDossier(propose))) },
+      { id: ACTIONS_D_ALIAS.valider, libelle: T.reunir, principale: true, inactive: figees || !proposes.some((propose) => coches.has(cleDuDossier(propose))) },
       { id: ACTIONS_D_ALIAS.garder, libelle: T.nePasReunir, inactive: figees },
     ],
   });
@@ -69,9 +73,12 @@ export function monterLaQuestionDesDossiers(repondre: (dossiers: readonly Dossie
   }
 
   return {
-    cartes(lus) {
+    cartes(lus, recus) {
+      constats = recus;
       posee = null;
-      if (!demandeLesDossiers(lus)) return [];
+      if (!demandeLesDossiers(lus, constats)) return [];
+      for (const propose of lus.proposes) { const cle = cleDuDossier(propose); if (!initialises.has(cle)) coches.add(cle); }
+      initialises = new Set(lus.proposes.map(cleDuDossier));
       return [{ cle: 'dossiers-de-composants', question: true, creer: () => (posee = { element: dessiner(lus.proposes), proposes: lus.proposes }).element }];
     },
     figer(suivantes) {

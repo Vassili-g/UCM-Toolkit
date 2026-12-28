@@ -60,6 +60,10 @@ export const lireLesRendus = (constat: Constat): Readonly<Record<string, readonl
 /** Les paires dont la lisibilité change, que porte le premier constat du défaut. */
 export const lireLesContrastes = (constat: Constat): readonly PaireComparee[] => lireLeFait(constat, 'contrastes', []);
 
+export interface ValeurParMode { readonly modes: readonly string[]; readonly valeur: string }
+export const lireLesValeursParMode = (constat: Constat): readonly ValeurParMode[] => lireLeFait(constat, 'valeursParMode', []);
+
+
 /** Les modes de chaque collection qu'une résolution lit ; une collection absente de la table n'a qu'un mode. */
 type Contexte = ReadonlyMap<string, string>;
 /** Les cibles que les corrections écrivent, par `variable\nmode`. */
@@ -135,6 +139,18 @@ function contextesDuMode(collection: CollectionDuCatalogue, mode: { id: string; 
 }
 
 const dossierDe = (variable: VariableDuCatalogue): string => variable.nom.split('/').slice(0, -1).join('/');
+const cleDuDossier = (variable: VariableDuCatalogue): string => JSON.stringify([variable.collection, dossierDe(variable)]);
+
+function dossiersDeCouleurs(catalogue: CatalogueDeReference): Map<string, VariableDuCatalogue[]> {
+  const dossiers = new Map<string, VariableDuCatalogue[]>();
+  for (const variable of catalogue.variables) {
+    if (variable.etat !== 'presente' || variable.type !== 'COLOR') continue;
+    const cle = cleDuDossier(variable);
+    const dossier = dossiers.get(cle);
+    if (dossier) dossier.push(variable); else dossiers.set(cle, [variable]);
+  }
+  return dossiers;
+}
 
 /** Ce que les scopes de Figma permettent à une paire : l'ordre donné, l'ordre inverse, les deux, ou aucun. Une variable sans scope réglé convient partout. */
 function sensDeLaPaire(a: VariableDuCatalogue, b: VariableDuCatalogue): 'direct' | 'inverse' | 'inconnu' | null {
@@ -173,7 +189,7 @@ function lecteurDeCouleurs(catalogue: CatalogueDeReference, ecrites: Ecrites): (
 type Lecteur = ReturnType<typeof lecteurDeCouleurs>;
 
 /** Le contraste exact d'une paire dans un contexte ; `undefined` quand une des couleurs manque ou laisse voir ce qu'elle couvre. */
-function contrasteDe(lire: Lecteur, { encre, fond }: PaireDeDossier, contexte: Contexte): { exact: number; vue: PaireVue } | undefined {
+function contrasteDe(lire: Lecteur, { encre, fond }: Pick<PaireDeDossier, 'encre' | 'fond'>, contexte: Contexte): { exact: number; vue: PaireVue } | undefined {
   const [dessus, dessous] = [lire(encre, contexte), lire(fond, contexte)];
   if (!opaque(dessus) || !opaque(dessous)) return undefined;
   const exact = contraste(versRgb8(dessus), versRgb8(dessous));
@@ -226,6 +242,7 @@ function poserLApercu(catalogue: CatalogueDeReference, constat: Constat): void {
   const variable = variableParCle(catalogue, String(constat.faits.cle));
   const collection = variable && collectionParCle(catalogue, variable.collection);
   if (!variable || !collection) return;
+  constat.faits.nombreDeModesDeLaCollection = collection.modes.length;
   const juges = new Set([...(constat.corrections ?? []).flatMap(({ cible }) => cible.mode ?? []), ...String(constat.faits.idsDesModes ?? constat.faits.idDuMode ?? '').split('\n')]);
   const groupes = new Map<string, { modes: string[]; valeur: string }>();
   const autres = collectionsAtteintes(catalogue, [variable], new Map());
@@ -343,14 +360,7 @@ function poserLesEffetsDuDefaut(catalogue: CatalogueDeReference, constats: reado
  */
 export function poserLesEffetsDAlias(catalogue: CatalogueDeReference, constats: readonly Constat[], dossiers: readonly DossierDeComposants[] = [], seulement?: string, paires: readonly ChoixDePaire[] = []): void {
   if (catalogue.architecture !== 'libre') return;
-  const parDossier = new Map<string, VariableDuCatalogue[]>();
-  const cleDuDossier = (variable: VariableDuCatalogue): string => JSON.stringify([variable.collection, dossierDe(variable)]);
-  for (const variable of catalogue.variables) {
-    if (variable.etat !== 'presente' || variable.type !== 'COLOR') continue;
-    const cle = cleDuDossier(variable);
-    const dossier = parDossier.get(cle);
-    if (dossier) dossier.push(variable); else parDossier.set(cle, [variable]);
-  }
+  const parDossier = dossiersDeCouleurs(catalogue);
   for (const { etat, constats: membres } of rangerLesAlias(constats, dossiers).flatMap(({ defauts }) => defauts)) {
     if (seulement !== undefined && !membres.some(({ id }) => id === seulement)) continue;
     for (const constat of membres) {

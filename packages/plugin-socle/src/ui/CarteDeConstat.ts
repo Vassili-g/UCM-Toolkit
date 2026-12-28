@@ -343,7 +343,13 @@ export function poserLeCorpsDeCarte(racine: HTMLElement, carte: CarteDeConstat, 
   };
   const quoi = creerQuoi(carte, dansUnPoint);
   if (quoi !== null) racine.append(quoi);
-  for (const encart of [carte.objets, carte.encart]) {
+  for (const encart of [carte.objets, carte.complement?.objets, carte.encart]) {
+    if (encart !== undefined && encart === carte.complement?.objets) {
+      const introduction = document.createElement('p');
+      introduction.className = 'carte-constat-note';
+      introduction.textContent = carte.complement.introduction;
+      racine.append(introduction);
+    }
     if (encart !== undefined) racine.append(...creerEncartsDeCarte(encart, gestesDuRendu, textes, mesure, !dansUnPoint));
   }
   const geste = creerGeste(carte);

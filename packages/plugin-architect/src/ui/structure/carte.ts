@@ -368,7 +368,7 @@ export function carteDeModes(carte: CarteDeModes, options: OptionsDeCorrection):
     const T = TEXTES.paireDeGroupes;
     const groupes = [...new Set(carte.lignes.map(l => l.groupe))];
     return sansRepetition({ id: carte.cle, tete: { gabarit: 'correction' }, ou: [],
-      titre: [morceauTexte(T.dossierManquant(nomsDesDossiers(carte.dossierDePaire), String(carte.dossierDePaire.faits.autreGroupe)))], quoi: [morceauTexte(T.effetDuRenommage)],
+      titre: [morceauTexte(T.deuxNoms(String(carte.dossierDePaire.faits.groupe), String(carte.dossierDePaire.faits.autreGroupe)))], quoi: [morceauTexte(T.nomsDesGroupes(String(carte.dossierDePaire.faits.groupe), String(carte.lignes[0].avant).split('/').at(-1)!, String(carte.dossierDePaire.faits.autreGroupe), String(carte.lignes[0].apres).split('/').at(-1)!))],
       actions: [{ id: ACTIONS_DE_STRUCTURE.garderUnEcart, libelle: T.garderLesNoms, nomAccessible: TEXTES.garderPour(T.garderLesNoms, groupes.join(', ')), inactive: options.inactif }],
       encart: encartDeValeurs(groupes.map(groupe => {
         const lignes = carte.lignes.filter(l => l.groupe === groupe);

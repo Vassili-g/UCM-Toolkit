@@ -167,7 +167,7 @@ export function monterStructure(coquille: Coquille, { envoyer, relireLesVariable
   }
   function repondreAUnAlias(geste: GesteDAlias): void {
     if (geste.sorte === 'ecrire') ecrire(geste.ids, geste.garder.length > 0 ? { garder: geste.garder } : {});
-    else if (geste.sorte === 'choisir') ecrire([], { reponse: { constat: geste.constat, choix: geste.choix } });
+    else if (geste.sorte === 'choisir') ecrire([], { reponse: { constat: geste.constat, choix: geste.choix, ...(geste.modes ? { modes: geste.modes } : {}) } });
     else if (geste.sorte === 'garder') demanderAvec((numero) => ({ type: 'garder-les-constats', demande: numero, constats: geste.constats }));
     else repondreAuLien(geste.constat, geste.choix);
   }
@@ -231,7 +231,7 @@ export function monterStructure(coquille: Coquille, { envoyer, relireLesVariable
     hoteDesStylesParEcran.poser(stylesParEcran.lire(recu?.constats ?? [], []).cartes.map(({ carte }) => carte), true);
     const autres = aFaire.cartesDAlias();
     hoteDAlias.poser([
-      ...questionDesDossiers.cartes(recu?.dossiersDeComposants),
+      ...questionDesDossiers.cartes(recu?.dossiersDeComposants, recu?.constats ?? []),
       ...cartes.filter(({ etat }) => etat === 'question').map(({ carte }) => carte), ...autres.filter(({ question }) => question),
       ...autres.filter(({ question }) => !question), ...cartes.filter(({ etat }) => etat !== 'question').map(({ carte }) => carte),
     ], true);

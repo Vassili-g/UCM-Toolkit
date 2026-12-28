@@ -8,8 +8,10 @@
  * Une carte porte un défaut, ou tous ceux d'un composant quand il en a plusieurs. Le composant vient des dossiers que le designer a cochés
  * (`dossiersDeComposants.ts`). Un composant dont le seul défaut est sans correction ou sans effet rejoint les cartes de sa collection.
  */
+import { hexaDeFigma } from '../emplois/couleur.js';
 import type { Constat } from './constat.js';
 import { composantDuChemin, type DossierDeComposants } from './dossiersDeComposants.js';
+import { lireUneCouleur } from './styles.js';
 import { estUnEcartGarde } from './pairesDeGroupes.js';
 
 export type EtatDeDefaut = 'question' | 'corriger' | 'correction';
@@ -39,6 +41,14 @@ export function aliasCocheParDefaut(constat: Constat): boolean {
 const texte = (constat: Constat, cle: string): string => String(constat.faits[cle] ?? '');
 /** Le dossier de la variable d'un `alias-attendu` ou d'un `mode-croise`, dont le fait `variable` est le nom dans la collection. */
 const dossierDeLaCarte = (constat: Constat): string => texte(constat, 'variable').split('/').slice(0, -1).join('/');
+
+/** Vrai quand la correction change une couleur écrite blanche dans un seul mode. La couleur vient de `valeurAvant`, posé avant le premier rangement. */
+function blancheDansUnMode(constat: Constat): boolean {
+  const { faits } = constat;
+  if (faits.memeQueLesAutresModes !== 'oui' || faits.renduIdentique === 'oui' || texte(constat, 'modes').split(', ').length !== 1 || typeof faits.valeurAvant !== 'string') return false;
+  const couleur = lireUneCouleur(JSON.parse(faits.valeurAvant), 1);
+  return couleur !== undefined && hexaDeFigma(couleur, { alpha: true }).toUpperCase() === '#FFFFFF';
+}
 
 export function etatDuDefaut(constat: Constat): EtatDeDefaut {
   if (constat.question !== undefined || constat.faits.genre === 'dossier-hors-regle') return 'question';
@@ -82,7 +92,8 @@ function cleOrdinaire(constat: Constat): string {
     return JSON.stringify(['groupes', etat, faits.collection, faits.groupeA, faits.groupeB, cote, composant]);
   }
   if (faits.genre === 'mode-croise') return JSON.stringify(['croise', etat, faits.collection, faits.cibles, dossierDeLaCarte(constat)]);
-  return JSON.stringify(['attendu', etat, faits.collection, faits.sorte, faits.cibles, faits.modes, faits.modesAilleurs, faits.memeQueLesAutresModes]);
+  const blanches = blancheDansUnMode(constat);
+  return JSON.stringify(['attendu', etat, blanches, faits.collection, faits.sorte, faits.cibles, faits.modes, faits.modesAilleurs, faits.memeQueLesAutresModes]);
 }
 
 /** La clé qui réunit les groupes d'un même dossier qu'un `alias-attendu` ne sépare que par ses modes ; `null` hors de ce cas. */
@@ -92,7 +103,7 @@ function cleDeDossier(groupe: readonly Constat[]): string | null {
   const dossier = dossierDeLaCarte(premier);
   if (groupe.some((constat) => dossierDeLaCarte(constat) !== dossier)) return null;
   const { faits } = premier;
-  return JSON.stringify([faits.collection, faits.sorte, faits.cibles, dossier, etatDuDefaut(premier), faits.memeQueLesAutresModes]);
+  return JSON.stringify([faits.collection, faits.sorte, faits.cibles, dossier, etatDuDefaut(premier), faits.memeQueLesAutresModes, blancheDansUnMode(premier)]);
 }
 
 function grouper<T>(elements: readonly T[], cle: (element: T) => string): T[][] {
@@ -124,7 +135,8 @@ function cleDansLeComposant(constat: Constat): string {
   const etat = etatDuDefaut(constat);
   if (etat === 'correction') return JSON.stringify([etat, faits.sorte]);
   if (faits.genre !== 'alias-attendu') return JSON.stringify([faits.genre, etat, faits.collection, faits.groupe, faits.cibles, faits.sorte]);
-  return JSON.stringify(['attendu', etat, faits.collection, faits.sorte, faits.cibles, texte(constat, 'modes') !== '', texte(constat, 'modesAilleurs') !== '',
+  const blanches = blancheDansUnMode(constat);
+  return JSON.stringify(['attendu', etat, blanches, faits.collection, faits.sorte, faits.cibles, texte(constat, 'modes') !== '', texte(constat, 'modesAilleurs') !== '',
     ...(etat === 'question' ? [faits.modes, faits.memeQueLesAutresModes] : [])]);
 }
 

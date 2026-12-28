@@ -35,7 +35,8 @@ const libelle = (constat: Constat): string => libelleDuChamp('texte', String(con
 /** « Les tailles de 36 styles sont écrites sans variable ». */
 export function titreDesStylesParEcran(constats: readonly Constat[]): string {
   const deTaille = constats.every(({ faits }) => faits.champ === 'fontSize' || faits.champ === 'lineHeight');
-  return T.titre(uniques(constats.map(({ faits }) => String(faits.jeu))), deTaille);
+  const styles = new Map(constats.map(({ faits }) => [String(faits.styleId ?? faits.style), String(faits.style)]));
+  return T.titre([...styles.values()], deTaille);
 }
 
 /** Une ligne par valeur qui change dans un cadre sans mode, la taille d'abord, puis le plus grand écart. */

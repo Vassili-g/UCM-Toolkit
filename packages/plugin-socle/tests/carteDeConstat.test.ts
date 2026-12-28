@@ -32,6 +32,22 @@ import { comme, poserLeDom, textes, type ElementDeTest } from './aides/domDeTest
 
 poserLeDom();
 
+test('les objets ont des titres, une action par ligne et une liste secondaire dépliable', () => {
+  const actions: string[] = [];
+  const carte = creer({ id: 'contrastes', tete: { gabarit: 'question' }, ou: [],
+    objets: { forme: 'objets', titreAvant: 'Aujourd’hui', titreApres: 'Avec cette réponse', lignes: [{ id: 'a', nom: [morceauTexte('carte/a')], nomAccessible: 'carte/a', avant: { couleur: '#000000' }, apres: { couleur: '#FFFFFF' }, action: { id: 'choisir:a', libelle: 'Choisir la variable' } }] },
+    complement: { introduction: 'À vérifier.', objets: { forme: 'objets', visibles: 1, suite: 'Voir les 2 autres', lignes: ['a', 'b', 'c'].map(id => ({ id, nom: [morceauTexte(id)], nomAccessible: id })) } },
+  }, { action: id => actions.push(id) });
+  assert.match(carte.textContent, /Aujourd’huiAvec cette réponse/);
+  carte.querySelectorAll('button').find(b => b.textContent === 'Choisir la variable')!.clic();
+  assert.deepEqual(actions, ['choisir:a']);
+  const encarts = carte.querySelectorAll('.carte-constat-encart');
+  assert.equal(encarts.length, 2);
+  assert.equal(encarts[1].querySelectorAll('.carte-constat-objet').filter(l => l.hidden).length, 2);
+  encarts[1].querySelector('button')!.clic();
+  assert.equal(encarts[1].querySelectorAll('.carte-constat-objet').filter(l => l.hidden).length, 0);
+});
+
 /** Les mots français du socle, sauf l'état périmé, écrit sans majuscule dans ce test. */
 const TEXTES: TextesDeCarte = { ...TEXTES_DE_CARTE_FR, etats: { ...TEXTES_DE_CARTE_FR.etats, perimee: 'à relire' } };
 
@@ -781,4 +797,16 @@ test('la feuille du langage cerne la carte montrée sans toucher à son liseré 
   assert.match(regle, /box-shadow: inset 0 0 0 1px var\(--texte-marque\)/);
   assert.match(regle, /border-top-color: var\(--texte-marque\)/);
   assert.doesNotMatch(regle, /border-color|border-left/);
+});
+
+
+test('les réponses permanentes restent visibles après les trois premières', () => {
+  const a = creer({id:'reponses',tete:{gabarit:'question'},ou:[],encart:{forme:'choix',titre:'Réponses',visibles:3,suite:'Voir l’autre',reponses:Array.from({length:6},(_,i)=>({id:String(i),texte:[morceauTexte(String(i))],toujoursVisible:i>3}))}});
+  const lignes=a.querySelectorAll('.carte-constat-reponse');
+  assert.deepEqual(lignes.map(l=>l.hidden),[false,false,false,true,false,false]);
+});
+test('une paire de pastilles ne dessine aucun échantillon de texte',()=>{
+  const a=creer({id:'couleurs',tete:{gabarit:'question'},ou:[],objets:{forme:'objets',lignes:[{id:'p',nom:[morceauTexte('a et b')],nomAccessible:'a et b',avant:{paire:{couleurs:['#000000','#FFFFFF'],contraste:'21,0'}}}]}});
+  assert.equal(a.querySelectorAll('.carte-constat-exemple').length,0);
+  assert.match(a.textContent,/21,0/);
 });

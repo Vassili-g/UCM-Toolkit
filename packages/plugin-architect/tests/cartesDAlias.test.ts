@@ -11,6 +11,8 @@ import { aplatirLesMorceaux, erreursDeCarte, type CarteDeConstat } from '@ucm-ki
 import { ACTIONS_D_ALIAS, carteDeDefaut, carteDuComposant, casesDesAlias, lireLesCartesDAlias, type CarteLue, type DefautLu, type EtatDesCartes } from '../src/ui/structure/alias';
 import { collection, modes, variable } from './outils/cataloguesDAlias';
 import { constatsDAlias, nomsDuCatalogue } from './outils/ecranDesAlias';
+import { lireLesConstats } from '../src/ui/structure/lecture';
+import type { Constat } from '../src/messages/commun';
 
 const teinte = (hexa: string) => ({ r: parseInt(hexa.slice(1, 3), 16) / 255, g: parseInt(hexa.slice(3, 5), 16) / 255, b: parseInt(hexa.slice(5, 7), 16) / 255, a: 1 });
 const brute = (cle: string, hexa: string): VariableDuCatalogue => variable(cle, cle, 'Teintes', { m: { valeur: teinte(hexa) } });
@@ -28,6 +30,16 @@ const seule = <V>(liste: readonly V[]): V => { assert.equal(liste.length, 1, `${
 const dit = (morceaux: CarteDeConstat['quoi']): string => aplatirLesMorceaux(morceaux ?? []);
 const reponses = (defaut: DefautLu): string[] => defaut.reponses.map(({ texte }) => aplatirLesMorceaux(texte));
 const valide = (carte: CarteDeConstat): CarteDeConstat => { assert.deepEqual(erreursDeCarte(carte), []); return carte; };
+
+test('12.4.12 un dossier de même structure dit les deux noms et ce que le renommage change', () => {
+  const c: Constat = { id: 'd', code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [], faits: {
+    genre: 'dossier-d-un-seul-cote', collection: 'Bureau', groupe: 'clair', autreGroupe: 'sombre', dossiers: 'Bureau/clair/survol-fermable', candidats: 'Bureau/sombre/survol-action',
+  } };
+  c.question = { id: c.id, candidats: [{ cle: 'renommer', nom: 'survol-action' }] };
+  const [lu] = lireLesConstats([c], { nom: () => null, cle: () => null });
+  assert.equal(lu.titre, 'Un même dossier a deux noms dans clair et sombre');
+  assert.match(JSON.stringify(lu.phrase), /clair dit survol-fermable, sombre dit survol-action/);
+});
 
 // ---------- Une correction, une ligne par variable ----------
 
@@ -63,11 +75,11 @@ test('des couleurs sans variable de même valeur font une carte, dont le bouton 
   const defaut = seule(carte.defauts);
   const rendue = valide(carteDeDefaut(defaut, etat(), carte.ou));
   assert.equal(rendue.tete.gravite, 'corriger');
-  assert.equal(dit(rendue.titre), '4 couleurs absentes de Teintes');
+  assert.equal(dit(rendue.titre), '4 couleurs sans variable correspondante dans Teintes');
   assert.equal(dit(rendue.quoi), 'Ces couleurs sont écrites en hexadécimal. Créez les variables dans Figma ou gardez ces valeurs.');
   assert.equal(rendue.objets?.lignes.length, 4);
   assert.deepEqual([rendue.objets?.visibles, rendue.objets?.suite], [3, 'Voir l’autre']);
-  assert.deepEqual(rendue.actions?.map(({ id, libelle, principale }) => [id, libelle, principale]), [[ACTIONS_D_ALIAS.garder, 'Garder les valeurs', true]]);
+  assert.deepEqual(rendue.actions?.map(({ id, libelle, principale }) => [id, libelle, principale]), [[ACTIONS_D_ALIAS.garder, 'Garder ces 4 variables', true]]);
   assert.deepEqual(defaut.garder?.geste, { sorte: 'garder', constats: carte.constats.map(({ id }) => id) });
 });
 
@@ -84,7 +96,7 @@ test('deux règles de la même collection font un seul défaut, qui nomme les de
   catalogue.collections.push(collection('Encres'));
   catalogue.variables.push(variable('noir', 'noir', 'Encres', { m: { valeur: teinte('#101010') } }));
   const cartes = lire(catalogue, { regles: [regle, { ...regle, cible: 'Encres' }] });
-  assert.deepEqual(cartes.flatMap(({ defauts }) => defauts.map(({ titre }) => titre)), ['1 couleur absente de Encres ou Teintes']);
+  assert.deepEqual(cartes.flatMap(({ defauts }) => defauts.map(({ titre }) => titre)), ['1 couleur sans variable correspondante dans Encres ou Teintes']);
 });
 
 // ---------- Les questions ----------
@@ -96,7 +108,7 @@ test('deux variables de même couleur : chaque réponse est une variable, et Val
   const rendue = valide(carteDeDefaut(defaut, etat(), carte.ou));
   assert.equal(rendue.tete.gabarit, 'question');
   assert.equal(dit(rendue.titre), '2 variables ont la couleur de fond');
-  assert.deepEqual(reponses(defaut), ['jour/rose', 'nuit/rose']);
+  assert.deepEqual(reponses(defaut), ['#E04080 Teintes/jour/rose', '#E04080 Teintes/nuit/rose', 'Garder la valeur']);
   assert.deepEqual(rendue.actions?.map(({ libelle, inactive }) => [libelle, inactive]), [['Valider', true]]);
   assert.equal(rendue.encart?.forme === 'choix' ? rendue.encart.propose : 'autre', undefined, 'aucune réponse n’est cochée d’avance');
   assert.equal(carteDeDefaut(defaut, etat({ [defaut.id]: 'jour/rose' })).actions?.[0].inactive, false);
@@ -122,7 +134,7 @@ test('un lien au dossier d’un autre mode : la question montre la couleur avant
   assert.equal(defaut.description, 'Une variable du même nom existe dans sombre.');
   assert.deepEqual(reponses(defaut), ['Relier à sombre', 'Garder le lien vers clair']);
   const [ligne] = valide(carteDeDefaut(defaut, etat(), carte.ou)).objets!.lignes;
-  assert.deepEqual([ligne.avant, ligne.apres, ligne.detail], [{ couleur: '#90B0F0' }, { couleur: '#002040' }, 'sombre']);
+  assert.deepEqual([ligne.avant, ligne.apres, ligne.detail], [{ couleur: '#90B0F0' }, { couleur: '#002040' }, 'sombre → Teintes/sombre/ton/a']);
   const garde = carteDeDefaut(defaut, etat({ [defaut.id]: 'garder' })).objets!.lignes[0];
   assert.equal(garde.apres, undefined);
   assert.deepEqual(defaut.reponses.map(({ geste }) => geste), [
@@ -138,12 +150,12 @@ test('une correction qui rend un texte illisible devient une question, dont Gard
   catalogue.variables.push(deuxModes('carte/fond', 'clair/ton/k', 'sombre/ton/a'), deuxModes('carte/texte', 'sombre/ton/a', 'clair/ton/a'));
   const cartes = lire(catalogue);
   const defaut = cartes.flatMap(({ defauts }) => defauts).find(({ constats }) => constats.some(({ faits }) => String(faits.variable).endsWith('carte/texte')))!;
-  assert.match(defaut.titre, /illisibles?$/);
+  assert.match(defaut.titre, /Tout relier ferait passer le contraste sous 3/);
   assert.equal(reponses(defaut)[0].startsWith('Garder'), true, reponses(defaut).join(' | '));
   const lignes = defaut.lignes('apres');
-  const perte = lignes.find(({ avant, apres }) => avant && apres && 'exemple' in avant && 'exemple' in apres)!;
+  const perte = lignes.find(({ avant, apres }) => avant && apres && 'paire' in avant && 'paire' in apres)!;
   assert.ok(perte, 'une ligne montre le texte sur son fond');
-  const lu = (valeur: unknown): number => Number((valeur as { exemple: { contraste: string } }).exemple.contraste.replace(',', '.'));
+  const lu = (valeur: unknown): number => Number((valeur as { paire: { contraste: string } }).paire.contraste.replace(',', '.'));
   assert.ok(lu(perte.avant) > lu(perte.apres));
 });
 
@@ -178,4 +190,100 @@ test('un composant à deux défauts a une seule carte, la question en premier ; 
   assert.equal(puce.defauts.length, 1);
   assert.equal(carteDeDefaut(puce.defauts[0], etat(), puce.ou, true).signeDuLieu, 'component');
   assert.equal(lire(catalogue).some(({ composant }) => composant), false, 'sans dossier choisi, aucune carte de composant');
+});
+
+
+test('12.4.1 chaque valeur distincte a sa ligne, même sans correction, et un mode unique reste muet', () => {
+  const sans = seule(seule(lire(catalogueDe(brute('ton/a', '#778899'), deuxModes('secondaire/clair', '#112233', '#445566')))).defauts);
+  assert.equal(sans.lignes('apres').length, 2);
+  assert.deepEqual(sans.lignes('apres').map(l => l.avant), [{ couleur: '#112233' }, { couleur: '#445566' }]);
+  const mono = catalogueDe(brute('ton/a', '#112233'), { ...brute('x/a', '#112233'), collection: 'Ambiance' });
+  mono.collections[1] = collection('Ambiance');
+  assert.doesNotMatch(JSON.stringify(lire(mono)[0].defauts[0].lignes('apres')), /→.*m,|m →/);
+  assert.equal(lire(mono)[0].defauts[0].lignes('apres')[0].detail, '→ Teintes/ton/a');
+});
+
+test('12.4.2 et 12.4.3 sans scopes, la paire dit et, le titre suit la première réponse et l’aperçu suit le choix', () => {
+  const catalogue = modesCroises({});
+  catalogue.variables.push(deuxModes('carte/fond', 'clair/ton/k', 'sombre/ton/a'), deuxModes('carte/texte', 'sombre/ton/a', 'clair/ton/a'));
+  const defaut = lire(catalogue).flatMap(c => c.defauts).find(d => d.constats.some(c => String(c.faits.variable).endsWith('carte/texte')))!;
+  assert.match(defaut.titre, /Tout relier ferait passer le contraste sous 3/);
+  assert.ok(defaut.lignes('apres').every(l => !l.nomAccessible.includes(' sur ')));
+  const avant = carteDeDefaut(defaut, etat());
+  assert.equal(avant.objets, undefined);
+
+
+  const apres = carteDeDefaut(defaut, etat({ [defaut.id]: 'relier' }));
+  assert.equal((apres.objets as unknown as { titreApres: string }).titreApres, 'Avec cette réponse');
+  assert.ok(apres.objets!.lignes.some(l => l.apres !== undefined));
+});
+
+test('12.4.4 les pertes À vérifier ont leur introduction, les deux noms et les deux contrastes', () => {
+  const catalogue = modesCroises({ 'carte/texte': 'a' });
+  const constats = constatsDAlias(catalogue, [regle]);
+  constats[0].faits.pertesAVerifier = JSON.stringify(Array.from({ length: 5 }, (_, i) => ({ encre: 'carte/texte', fond: `fond/${i}`, lignes: [{ mode: 'sombre', etat: 'perte', avant: { encre: '#FFFFFF', fond: '#000000', contraste: 21 }, apres: { encre: '#000000', fond: '#000000', contraste: 1 } }] })));
+  const defaut = lireLesCartesDAlias(constats, [], nomsDuCatalogue(catalogue))[0].defauts[0];
+  const c = carteDeDefaut(defaut, etat());
+  assert.match(JSON.stringify(c), /À vérifier si ces couleurs se superposent dans vos maquettes/);
+  assert.match(JSON.stringify(c), /Voir les 2 autres/);
+  assert.match(JSON.stringify(c), /21,0/);
+  assert.match(JSON.stringify(c), /1,0/);
+});
+
+test('12.4.5 le blanc d’un seul mode forme son défaut hors composant', () => {
+  const c = catalogueDe(brute('ton/a', '#112233'), deuxModes('carte/a', '#FFFFFF', 'ton/a'), deuxModes('carte/b', '#FFFFFF', 'ton/a'), deuxModes('carte/c', '#AABBCC', 'ton/a'));
+  c.collections[1].modes.push({ id: 'bois', nom: 'Bois' });
+  for (const v of c.variables.filter(v => v.collection === 'Ambiance')) v.valeurs!.bois = v.valeurs!.sombre;
+  const d = lire(c).flatMap(carte => carte.defauts);
+  assert.equal(d.length, 2, JSON.stringify(d.map(x => x.constats.map(c => c.faits))));
+  assert.ok(d.some(defaut => defaut.titre === '2 couleurs sont blanches dans clair seulement'));
+});
+
+test('12.4.6 une question distingue la même couleur et le lien des autres modes, puis permet de garder', () => {
+  const c = catalogueDe(brute('ton/a', '#112233'), brute('ton/b', '#112233'), brute('ton/c', '#445566'), deuxModes('secondaire/clair', '#112233', 'ton/c'));
+  c.collections[1].modes.push({ id: 'bois', nom: 'Bois' });
+  for (const v of c.variables.filter(v => v.collection === 'Ambiance')) v.valeurs!.bois = v.valeurs!.sombre;
+  const defaut = seule(seule(lire(c)).defauts);
+  assert.equal(defaut.titre, '2 variables ont la couleur de clair');
+  assert.match(defaut.description, /Celle des autres modes change la couleur/);
+  assert.match(reponses(defaut).join(' '), /comme les autres modes/);
+  assert.equal(reponses(defaut).at(-1), 'Garder la valeur');
+  assert.match(JSON.stringify(carteDeDefaut(defaut, etat())), /#112233/);
+  assert.match(JSON.stringify(carteDeDefaut(defaut, etat())), /#445566/);
+});
+
+test('12.4.7 une absence dit la limite de lecture ou la boucle et nomme la collection', () => {
+  const c = catalogueDe(brute('ton/a', '#778899'), deuxModes('carte/a', '#112233'));
+  const constats = constatsDAlias(c, [regle]);
+  for (const [raison, attendu] of [['lecture-partielle', /déjà utilisées dans ce fichier/], ['ecartee', /boucle/]] as const) {
+    constats[0].faits.sansCandidate = raison;
+    const defaut = lireLesCartesDAlias(constats, [], nomsDuCatalogue(c))[0].defauts[0];
+    assert.equal(defaut.titre, '1 couleur sans variable correspondante dans Teintes');
+    assert.match(defaut.description, attendu);
+  }
+});
+
+test('12.4.8 les corrections décochées précèdent les autres, avec leur raison sur la ligne', () => {
+  const c = catalogueDe(brute('ton/a', '#112233'), brute('jour/b', '#445566'), brute('nuit/b', '#445566'), deuxModes('carte/a', '#112233'), deuxModes('carte/b', '#445566'));
+  const cartes = lire(c, { regles: [{ ...regle, modesDesDossiers: [{ dossier: 'jour', mode: 'clair' }, { dossier: 'nuit', mode: 'sombre' }] }] });
+  const defaut = cartes[0].defauts[0];
+  assert.match(defaut.lignes('apres')[0].nomAccessible, /^b,/);
+  assert.match(defaut.lignes('apres')[0].raison!, /Plusieurs variables ont cette couleur/);
+});
+
+test('12.4.9 une question entre dossiers dit le chemin complet de sa cible', () => {
+  const c = modesCroises({ 'carte/bord': 'a' });
+  const defaut = seule(seule(lire(c)).defauts);
+  assert.match(defaut.lignes('apres')[0].detail!, /Teintes\/sombre\/ton\/a/);
+});
+
+test('12.4.2 le titre des liens reste quand la première réponse ne gagne pas le contraste', () => {
+  const c = modesCroises({ 'carte/texte': 'a' });
+  const constats = constatsDAlias(c, [regle]);
+  const ligne = { mode: 'sombre', avant: { encre: '#FFFFFF', fond: '#FFFFFF', contraste: 1 }, apres: { encre: '#000000', fond: '#FFFFFF', contraste: 21 } };
+  constats[0].faits.contrastes = JSON.stringify([{ encre: 'carte/texte', fond: 'carte/fond', lignes: [{ ...ligne, etat: 'gain' }, { ...ligne, mode: 'Bois', etat: 'perte', avant: ligne.apres, apres: ligne.avant }] }]);
+  delete constats[0].faits.partielle;
+  const defaut = lireLesCartesDAlias(constats, [], nomsDuCatalogue(c))[0].defauts[0];
+  assert.equal(defaut.reponses[0].id, 'garder');
+  assert.equal(defaut.titre, '1 couleur liée à clair dans sombre');
 });

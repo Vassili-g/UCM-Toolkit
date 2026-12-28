@@ -344,6 +344,11 @@ function constatDeLaRegle(catalogue: CatalogueDeReference, regle: RegleRegroupee
     },
   };
   const trouvees = saisis.map(({ id: mode }) => candidatsDuBas(catalogue, variable, mode, cibles, chercher(variable, mode)));
+  const causesEcartees = saisis.flatMap(({ id: mode }) => (chercher(variable, mode) ?? []).flatMap(c => {
+    const cause = fermeraitUneBoucle(catalogue, variable, c, mode) ? 'boucle' : c.collection === variable.collection && 'valeur' in (c.valeurs?.[mode] ?? {}) ? 'saisie-aussi' : undefined;
+    return cause ? [{ variable: cheminComplet(c.nom, collectionParCle(catalogue, c.collection)!), cause }] : [];
+  }));
+  if (causesEcartees.length) constat.faits.causesEcartees = JSON.stringify([...new Map(causesEcartees.map(c => [JSON.stringify(c), c])).values()]);
   const listes = trouvees.filter((trouves): trouves is VariableDuCatalogue[] => trouves !== null);
   const dossiers = [...new Map(listes.flatMap(trouves => dossiersDistinctifs(trouves).map(dossier => ({
     cible: collectionParCle(catalogue, trouves[0].collection)!.nom, dossier,
@@ -352,7 +357,8 @@ function constatDeLaRegle(catalogue: CatalogueDeReference, regle: RegleRegroupee
   if (listes.some((trouves) => trouves.length > 1)) constat.faits.candidats = Math.max(...listes.map((trouves) => trouves.length));
   const conflits: { mode: string; groupe: string }[] = [];
   return {
-    constat, dossiers, conflits, sansCandidate: partielle ? 'lecture-partielle' : listes.some(liste => liste.length > 0) ? 'ecartee' : 'aucune',
+    ecartees: [...new Set(listes.flat())].map(v => cheminComplet(v.nom, collectionParCle(catalogue, v.collection)!)),
+    constat, dossiers, conflits, sansCandidate: partielle ? 'lecture-partielle' : causesEcartees.length || listes.some(liste => liste.length > 0) ? 'ecartee' : 'aucune',
     terminer(associations: NonNullable<RegleRegroupee['associations']>, accepterIndiceDans: ReadonlySet<string> = new Set()): void {
       conflits.length = 0;
       delete constat.question;
@@ -390,6 +396,7 @@ function constatDeLaRegle(catalogue: CatalogueDeReference, regle: RegleRegroupee
             }
           }
         }
+        if (candidats.length > 1) candidats = candidats.filter(c => !fermeraitUneBoucle(catalogue, variable, c, mode.id) && !(c.collection === variable.collection && 'valeur' in (c.valeurs?.[mode.id] ?? {})));
         return { mode: mode.id, entree, candidats, raison };
       });
       // Les indices répondent aux questions du fichier : ils départagent, complètent les modes sans candidate d'une variable qui a une question,
@@ -410,10 +417,10 @@ function constatDeLaRegle(catalogue: CatalogueDeReference, regle: RegleRegroupee
       const choixParMode = (retenusParIndice ? resolus : lus).map(lu => {
         const cible = lu.candidats.length === 1 ? lu.candidats[0] : undefined;
         const valeurDeLaCible = cible && valeursResolues(catalogue, cible)[modeDeComparaison(catalogue, variable, cible, lu.mode)!];
-        const egales = !partielle && 'valeur' in lu.entree ? candidatsDuBas(catalogue, variable, lu.mode, cibles, chercher(variable, lu.mode))?.filter(candidate => !fermeraitUneBoucle(catalogue, variable, candidate, lu.mode)) ?? [] : [];
+        const egales = !partielle && 'valeur' in lu.entree ? candidatsDuBas(catalogue, variable, lu.mode, cibles, chercher(variable, lu.mode))?.filter(candidate => !fermeraitUneBoucle(catalogue, variable, candidate, lu.mode) && !(candidate.collection === variable.collection && 'valeur' in (candidate.valeurs?.[lu.mode] ?? {}))) ?? [] : [];
         const conflit = cible !== undefined && valeurDeLaCible !== undefined && (lu.raison === 'commune' || 'parIndice' in lu) && egales.length > 0 && egales.length <= CANDIDATES_LISTEES_AU_PLUS
           && !egales.some(candidate => candidate.cle === cible.cle) && !contexte.memeValeur(cible, lu.mode);
-        if (conflit) conflits.push({ mode: lu.mode, groupe: JSON.stringify([variable.collection, variable.nom.split('/').slice(0, -1), lu.mode, lu.entree]) });
+        if (conflit) conflits.push({ mode: lu.mode, groupe: JSON.stringify([variable.collection, lu.mode, lu.entree]) });
         return conflit && !accepterIndiceDans.has(lu.mode) ? { ...lu, candidats: [...egales, cible], conflit: true } : { ...lu, conflit: false };
       });
       const retenues = new Map<string, VariableDuCatalogue>();
@@ -483,6 +490,7 @@ export function controlerLesAliasAttendus(catalogue: CatalogueDeReference, regle
   preuvesMemorisees.delete(catalogue);
   const constats: Constat[] = [];
   const absences = new Map<Constat, string>();
+  const ecartees = new Map<Constat, string[]>();
   for (const regle of regrouperLesReglesDAlias(regles)) {
     const { cibles, variablesDeLaCible, variables, partielle, dossiers } = preparerLaRegle(catalogue, regle);
     const chercher = indexerLesCandidats(catalogue, variablesDeLaCible);
@@ -512,12 +520,15 @@ export function controlerLesAliasAttendus(catalogue: CatalogueDeReference, regle
       const modes = new Set(analyse.conflits.filter(({ groupe }) => uniformes.get(groupe)!.size >= 3).map(({ mode }) => mode));
       if (modes.size > 0) analyse.terminer(associations, modes);
       absences.set(analyse.constat, analyse.sansCandidate);
+      ecartees.set(analyse.constat, analyse.ecartees);
       constats.push(analyse.constat);
     }
   }
   retirerLesBoucles(catalogue, constats);
   for (const constat of constats) {
     if (constat.faits.genre !== 'alias-attendu' || constat.corrections?.length) continue;
+    if (constat.faits.sansListe !== undefined) { constat.faits.sansCandidate = 'liste-trop-longue'; continue; }
+    if (!constat.question && absences.get(constat) === 'ecartee' && ecartees.get(constat)?.length) constat.faits.variablesEcartees = ecartees.get(constat)!.join('\n');
     constat.faits.sansCandidate = constat.question && absences.get(constat) === 'ecartee' ? 'aucune' : absences.get(constat)!;
   }
   return constats;
@@ -658,12 +669,12 @@ export function corrigerLaQuestionDAlias(catalogue: CatalogueDeReference, consta
 }
 
 /**
- * Les corrections vers une variable que le designer cherche lui-même, quand Architect n'en propose aucune : `choix` est la clé d'une variable
+ * Les corrections vers une variable que le designer cherche lui-même, depuis une ligne sans correction ou dont la correction garde le rendu : `choix` est la clé d'une variable
  * du même type, dans une collection que la règle demande. Chaque mode en écart prend l'alias. Un constat qui porte une question ou une
- * correction, une variable d'une autre collection ou un alias qui fermerait une boucle ne rend rien.
+ * correction qui change le rendu, une variable d'une autre collection ou un alias qui fermerait une boucle ne rend rien.
  */
 export function corrigerVersUneVariable(catalogue: CatalogueDeReference, constat: Constat, choix: string): Correction[] {
-  if (constat.faits.genre !== 'alias-attendu' || constatPorteUneProposition(constat)) return [];
+  if (constat.faits.genre !== 'alias-attendu' || constat.question !== undefined || constatPorteUneProposition(constat) && constat.faits.renduIdentique !== 'oui') return [];
   const variable = variableParCle(catalogue, String(constat.faits.cle));
   const visee = variableParCle(catalogue, choix);
   if (!variable || !visee || variable.etat !== 'presente' || visee.etat !== 'presente' || visee.type !== variable.type || visee.cle === variable.cle) return [];

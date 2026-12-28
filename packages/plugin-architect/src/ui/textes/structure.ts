@@ -116,6 +116,8 @@ export const TEXTES_STRUCTURE = {
   garderPour: (geste: string, nom: string): string => `${geste} : ${nom}`,
   // Les paires de dossiers à comparer de la Configuration (P46, 5.7-D) : un dossier ou un nom que l'autre n'a pas.
   paireDeGroupes: {
+    deuxNoms: (groupe: string, autre: string): string => `Un même dossier a deux noms dans ${groupe} et ${autre}`, // TODO(texte)
+    nomsDesGroupes: (groupe: string, nom: string, autre: string, autreNom: string): string => `${groupe} dit ${nom}, ${autre} dit ${autreNom}. Les liens ne changent pas. Le nom du token change dans le code.`, // TODO(texte)
     dossierManquant: (noms: readonly string[], autre: string): string => (noms.length === 1 ? `Le dossier ${noms[0]} manque dans ${autre}` : `${noms.length} dossiers manquent dans ${autre}`),
     debut: (dossiers: number): string => (dossiers === 1 ? 'Le dossier ' : 'Les dossiers '),
     fin: (dossiers: number, groupe: string, autre: string, nombre: number): string =>

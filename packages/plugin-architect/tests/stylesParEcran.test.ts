@@ -27,6 +27,14 @@ import { accesDeStructure } from './outils/accesDeStructure';
 import { modeTokensDuFichier } from './outils/ecranDesAlias';
 
 poserLeDom();
+test('12.4.11 le titre compte chaque style Figma, même quand les noms sont réunis', () => {
+  const constats = Array.from({ length: 108 }, (_, i) => ({ id: `c${i}`, faits: { genre: 'style-du-mode', jeu: `Titre/${i % 36}`, style: `Ecran${Math.floor(i / 36)}/Titre/${i % 36}`, champ: 'fontSize' }, correction: { id: `r${i}` } })) as unknown as Constat[];
+  assert.match(lireLesStylesParEcran(constats)[0].defauts[0].titre, /108 styles/);
+});
+test('12.4.11 deux styles Figma de même nom comptent chacun une fois', () => {
+  const constats = ['premier', 'second'].map(styleId => ({ id: styleId, faits: { genre: 'style-du-mode', jeu: 'Titre', style: 'Bureau/Titre', styleId, champ: 'fontSize' }, correction: { id: styleId } })) as unknown as Constat[];
+  assert.match(lireLesStylesParEcran(constats)[0].defauts[0].titre, /2 styles/);
+});
 beforeEach(() => { reinitialiserLAnalyse(); oublierLaLectureGardee(); });
 
 const DOSSIERS = ['Mobile', 'Tablette', 'Bureau'];
@@ -64,7 +72,7 @@ test('tous les noms de style font une seule question, qui dit les écrans et la 
   assert.deepEqual(lireLesStylesLies(constats), [], 'aucune carte par style');
   const carte = carteDe(constats);
   assert.deepEqual(erreursDeCarte(carte), []);
-  assert.equal(aplatirLesMorceaux(carte.titre ?? []), 'Les tailles de 3 styles sont écrites sans variable');
+  assert.equal(aplatirLesMorceaux(carte.titre ?? []), 'Les tailles de 9 styles sont écrites sans variable');
   assert.equal(aplatirLesMorceaux(carte.quoi ?? []), 'Chaque style existe en Mobile, Tablette et Bureau. Des variables ont les mêmes valeurs dans les modes correspondants. Sans mode sur le frame, un style lié prend la valeur du mode par défaut Mobile.');
   assert.deepEqual(carte.encart?.forme === 'choix' ? carte.encart.reponses.map(({ texte }) => aplatirLesMorceaux(texte)) : [], ['Lier les styles aux variables', 'Garder les valeurs actuelles']);
   assert.deepEqual(carte.actions?.map(({ libelle, inactive }) => [libelle, inactive]), [['Valider', true]]);
@@ -83,10 +91,10 @@ test('les lignes montrent les seules valeurs qui changent dans un cadre sans mod
 });
 
 test('un seul nom de style se nomme ; une propriété autre que la taille change le titre', () => {
-  assert.equal(seule(constatsDe(GRAND)).titre, 'Les tailles du style Titre/Grand sont écrites sans variable');
+  assert.equal(seule(constatsDe(GRAND)).titre, 'Les tailles de 3 styles sont écrites sans variable');
   const avecEspacement: CatalogueDeReference = { ...catalogue, variables: [...catalogue.variables, variable('e-titre', 'Titre/espacement', [1, 2, 3], 'LETTER_SPACING')] };
   const espaces = GRAND.map((style, i): StyleDeTexteLu => ({ ...style, espacement: { unite: 'PIXELS', valeur: i + 1 } }));
-  assert.equal(seule(constatsDe(espaces, avecEspacement)).titre, 'Les propriétés du style Titre/Grand sont écrites sans variable');
+  assert.equal(seule(constatsDe(espaces, avecEspacement)).titre, 'Les propriétés de 3 styles sont écrites sans variable');
 });
 
 test('une propriété sans variable de même valeur reste comptée dans la question, et Garder la garde aussi', () => {
@@ -108,7 +116,7 @@ test('un style dont un champ a plusieurs variables garde sa carte à lui, à cô
   assert.equal(autres.length, 0);
   assert.deepEqual(carte.modesDuJeu?.styles, GRAND.map(({ nom }) => nom));
   assert.equal(carteDeStyleLie(carte, { cochees: new Set(), inactif: false }).tete.gabarit, 'question');
-  assert.equal(seule(constats).titre, 'Les tailles de 2 styles sont écrites sans variable');
+  assert.equal(seule(constats).titre, 'Les tailles de 6 styles sont écrites sans variable');
 });
 
 /** Les styles du fichier, l'écran relié au sandbox, et ce que Figma a reçu. */
@@ -162,7 +170,7 @@ test('Garder range tous les styles en une fois, sous une seule carte gardée, qu
   assert.deepEqual(b.ecritures, []);
   const gardes = comme(b.tokens.ignores);
   comme(gardes.querySelector('.bande-element')).clic();
-  assert.deepEqual(gardes.querySelectorAll('.carte-constat-quoi').map(({ textContent }) => textContent), ['Les tailles de 2 styles sont écrites sans variable']);
+  assert.deepEqual(gardes.querySelectorAll('.carte-constat-quoi').map(({ textContent }) => textContent), ['Les tailles de 6 styles sont écrites sans variable']);
   b.bouton(gardes, 'Ne plus garder').clic();
   await b.repartir();
   assert.equal(b.cartes('textes').length, 1);
