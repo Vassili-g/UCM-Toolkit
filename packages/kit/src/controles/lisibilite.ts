@@ -3,13 +3,13 @@
  * (`cartesDAlias.ts`) : ce fichier lui donne les valeurs de chaque mode, avant et après, et les contrastes qu'elle fait gagner ou perdre.
  *
  * Les contrastes comparent les couleurs opaques d'un même dossier, dans chaque combinaison de modes, avec les corrections du défaut
- * appliquées ensemble. Le kit ne sait pas quelles couleurs vos maquettes posent l'une sur l'autre : il garde une paire quand elle atteint
- * 4,5 dans la majorité des modes, avant ou après. Les scopes de Figma l'écartent quand ils disent qu'aucune des deux n'est un texte sur un fond.
+ * appliquées ensemble. Une paire retenue atteint 4,5 dans la majorité des combinaisons et possède des scopes texte et fond, ou appartient
+ * à un dossier de deux couleurs. Les autres pertes restent à vérifier, sans réponse partielle.
  *
  * Quand une paire devient illisible, le kit cherche les corrections à retirer pour qu'aucune ne le devienne : c'est la réponse partielle.
  *
- * Quatre faits portent ces résultats, en JSON pour les deux premiers : `rendus` (par correction), `contrastes` (sur le premier constat
- * du défaut) et `partielle` (`relier` ou `garder`, sur chaque constat d'un défaut qui a une réponse partielle) et `apercu` (la valeur d'aujourd'hui de chaque variable).
+ * Les faits JSON `rendus`, `contrastes`, `pertesAVerifier` et `valeursParMode` portent ces résultats. `partielle` dit `relier` ou `garder`.
+ * `apercu` conserve la première valeur pour les lecteurs qui ne détaillent pas encore les modes.
  */
 import { atteintLeSeuil, contraste, contrasteTronque } from '../emplois/contraste.js';
 import { SEUILS_PAR_USAGE } from '../referentiel/contraste.js';
@@ -20,6 +20,7 @@ import type { Constat } from './constat.js';
 import type { DossierDeComposants } from './dossiersDeComposants.js';
 import { modeDuDossier } from './modeDuDossier.js';
 import { porteeCompatible } from './portees.js';
+import type { ChoixDePaire } from './pairesDeGroupes.js';
 import { lireUneCouleur, type CouleurDeStyle } from './styles.js';
 
 /** Une paire sous ce contraste après la correction, alors qu'elle atteignait `CONTRASTE_LISIBLE` avant, est une perte ; l'inverse est un gain. */
@@ -48,6 +49,7 @@ export interface PaireComparee {
   readonly fond: string;
   /** Vrai quand les scopes de Figma disent laquelle est le texte et laquelle est le fond. */
   readonly sensConnu?: true;
+  readonly raison?: 'scopes' | 'deux-couleurs';
   readonly lignes: readonly LigneDeContraste[];
 }
 
@@ -140,13 +142,17 @@ function sensDeLaPaire(a: VariableDuCatalogue, b: VariableDuCatalogue): 'direct'
   const sur = (encre: VariableDuCatalogue, fond: VariableDuCatalogue): boolean => admet(encre, 'TEXT_FILL') && admet(fond, 'FRAME_FILL', 'SHAPE_FILL');
   const [direct, inverse] = [sur(a, b), sur(b, a)];
   if (!direct && !inverse) return null;
-  return direct && inverse ? 'inconnu' : direct ? 'direct' : 'inverse';
+  const explicite = (encre: VariableDuCatalogue, fond: VariableDuCatalogue): boolean =>
+    !!encre.scopes?.length && !encre.scopes.includes('ALL_SCOPES') && porteeCompatible(encre.scopes, 'TEXT_FILL')
+    && !!fond.scopes?.length && !fond.scopes.includes('ALL_SCOPES') && ['FRAME_FILL', 'SHAPE_FILL'].some(scope => porteeCompatible(fond.scopes ?? [], scope));
+  return direct && explicite(a, b) && !inverse ? 'direct' : inverse && explicite(b, a) && !direct ? 'inverse' : 'inconnu';
 }
 
 interface PaireDeDossier {
   readonly encre: VariableDuCatalogue;
   readonly fond: VariableDuCatalogue;
   readonly sensConnu: boolean;
+  readonly deuxCouleurs: boolean;
   /** Les combinaisons de modes que les corrections touchent. */
   readonly contextes: readonly ContexteNomme[];
   /** Toutes celles de la collection : elles disent si la paire est un texte sur son fond. */
@@ -213,23 +219,35 @@ function chercherLaReponsePartielle(paires: readonly PaireDeDossier[], reliees: 
   return retenues.size === 0 ? null : retenues;
 }
 
-const EFFETS = ['rendus', 'contrastes', 'partielle', 'apercu'] as const;
+const EFFETS = ['rendus', 'contrastes', 'pertesAVerifier', 'partielle', 'apercu', 'valeursParMode'] as const;
 
 /** Pose `apercu` : la valeur que la variable a aujourd'hui dans le premier mode jugé, que les cartes montrent à côté de son nom. */
 function poserLApercu(catalogue: CatalogueDeReference, constat: Constat): void {
   const variable = variableParCle(catalogue, String(constat.faits.cle));
   const collection = variable && collectionParCle(catalogue, variable.collection);
   if (!variable || !collection) return;
-  const juge = constat.corrections?.[0]?.cible.mode ?? String(constat.faits.idsDesModes ?? '').split('\n')[0];
-  const mode = collection.modes.find(({ id }) => id === juge) ?? collection.modes[0];
-  if (!mode) return;
-  const [{ contexte }] = contextesDuMode(collection, mode, collectionsAtteintes(catalogue, [variable], new Map()));
-  const valeur = valeurEcrite(catalogue, variable, contexte, new Map());
-  if (valeur !== undefined) constat.faits.apercu = valeur;
+  const juges = new Set([...(constat.corrections ?? []).flatMap(({ cible }) => cible.mode ?? []), ...String(constat.faits.idsDesModes ?? constat.faits.idDuMode ?? '').split('\n')]);
+  const groupes = new Map<string, { modes: string[]; valeur: string }>();
+  const autres = collectionsAtteintes(catalogue, [variable], new Map());
+  for (const mode of collection.modes.filter(({ id }) => juges.has(id))) {
+    const [{ contexte }] = contextesDuMode(collection, mode, autres);
+    const valeur = valeurEcrite(catalogue, variable, contexte, new Map());
+    if (valeur === undefined) continue;
+    const cible = constat.corrections?.find(correction => correction.cible.mode === mode.id)?.apres.cle;
+    const cle = JSON.stringify([valeur, cible]);
+    const groupe = groupes.get(cle) ?? { modes: [], valeur };
+    groupe.modes.push(mode.nom);
+    groupes.set(cle, groupe);
+  }
+  const valeurs = [...groupes.values()];
+  if (valeurs.length > 0) {
+    constat.faits.apercu = valeurs[0].valeur;
+    constat.faits.valeursParMode = JSON.stringify(valeurs);
+  }
 }
 
 /** Pose les effets d'un défaut sur ses constats. */
-function poserLesEffetsDuDefaut(catalogue: CatalogueDeReference, constats: readonly Constat[], voisinesDe: (variable: VariableDuCatalogue) => readonly VariableDuCatalogue[]): void {
+function poserLesEffetsDuDefaut(catalogue: CatalogueDeReference, constats: readonly Constat[], voisinesDe: (variable: VariableDuCatalogue) => readonly VariableDuCatalogue[], pairesDeclarees: readonly ChoixDePaire[]): void {
   const liens = constats.flatMap((constat) => (constat.corrections ?? []).flatMap((correction) => {
     const variable = variableParCle(catalogue, String(correction.cible.variable));
     const { mode } = correction.cible;
@@ -267,24 +285,39 @@ function poserLesEffetsDuDefaut(catalogue: CatalogueDeReference, constats: reado
       for (const b of variables.slice(rang + 1)) {
         if (!corrigees.has(a.cle) && !corrigees.has(b.cle)) continue;
         const sens = sensDeLaPaire(a, b);
-        if (sens !== null) paires.push({ encre: sens === 'inverse' ? b : a, fond: sens === 'inverse' ? a : b, sensConnu: sens !== 'inconnu', contextes: touches, tous });
+        if (sens !== null) paires.push({ encre: sens === 'inverse' ? b : a, fond: sens === 'inverse' ? a : b, sensConnu: sens !== 'inconnu', deuxCouleurs: variables.length === 2, contextes: touches, tous });
       }
     });
   }
   const avant = lecteurDeCouleurs(catalogue, new Map());
   const apres = lecteurDeCouleurs(catalogue, ecrites);
-  // Deux textes, ou deux fonds, n'atteignent 4,5 que par hasard, dans peu de modes.
-  const lisibles = paires.filter((paire) => [avant, apres].some((lire) => {
+  const majoritaire = (paire: PaireDeDossier, lire: Lecteur): boolean => {
     const lus = paire.tous.flatMap(({ contexte }) => contrasteDe(lire, paire, contexte) ?? []);
     return lus.filter(({ exact }) => estLisible(exact)).length * 2 > lus.length;
-  }));
+  };
+  const lisibles = paires.filter(paire => (paire.sensConnu || paire.deuxCouleurs) && [avant, apres].some(lire => majoritaire(paire, lire)));
+  const pertesAVerifier = paires.filter(paire => !paire.sensConnu && !paire.deuxCouleurs && dansLeGroupeOppose(paire));
+  function dansLeGroupeOppose(paire: PaireDeDossier): boolean {
+    const collection = collectionParCle(catalogue, paire.encre.collection)!;
+    return pairesDeclarees.filter(p => p.choix === 'comparer' && p.collection === collection.nom).every(p => {
+      const cote = [p.a, p.b].find(groupe => paire.encre.nom.startsWith(`${groupe}/`) && paire.fond.nom.startsWith(`${groupe}/`));
+      if (!cote) return true;
+      const oppose = cote === p.a ? p.b : p.a;
+      const jumelle = (variable: VariableDuCatalogue) => catalogue.variables.find(v => v.collection === variable.collection && v.etat === 'presente' && v.type === 'COLOR' && v.nom === `${oppose}${variable.nom.slice(cote.length)}`);
+      const encre = jumelle(paire.encre);
+      const fond = jumelle(paire.fond);
+      if (!encre || !fond) return true;
+      const tous = collection.modes.flatMap(mode => contextesDuMode(collection, mode, collectionsAtteintes(catalogue, [encre, fond], new Map())));
+      return majoritaire({ ...paire, encre, fond, tous }, avant);
+    });
+  }
   const lecteurAvec = (cles: ReadonlySet<string>): Lecteur => lecteurDeCouleurs(catalogue, ecritesPour(cles));
   const partielle = chercherLaReponsePartielle(lisibles, [...corrigees], avant, lecteurAvec);
   const enPartie = partielle && lecteurAvec(partielle);
   // Sans scope, le fond d'une paire est la variable que le plus de couleurs du dossier rendent lisible.
   const partenaires = new Map<string, number>();
   for (const { encre, fond } of lisibles) for (const { cle } of [encre, fond]) partenaires.set(cle, (partenaires.get(cle) ?? 0) + 1);
-  const comparees = lisibles.flatMap((lue): PaireComparee[] => {
+  const comparer = (liste: readonly PaireDeDossier[], seulementLesPertes = false): PaireComparee[] => liste.flatMap((lue): PaireComparee[] => {
     const inverser = !lue.sensConnu && partenaires.get(lue.encre.cle)! > partenaires.get(lue.fond.cle)!;
     const paire = inverser ? { ...lue, encre: lue.fond, fond: lue.encre } : lue;
     const lignes = paire.contextes.flatMap(({ contexte, etiquette }): LigneDeContraste[] => {
@@ -292,12 +325,15 @@ function poserLesEffetsDuDefaut(catalogue: CatalogueDeReference, constats: reado
       if (!a || !b) return [];
       const etat = estIllisible(a.exact) && estLisible(b.exact) ? 'gain' : estLisible(a.exact) && estIllisible(b.exact) ? 'perte' : estIllisible(a.exact) && estIllisible(b.exact) ? 'illisible' : null;
       const milieu = enPartie && contrasteDe(enPartie, paire, contexte);
-      return etat === null ? [] : [{ mode: etiquette, etat, avant: a.vue, apres: b.vue, ...(milieu ? { partielle: milieu.vue } : {}) }];
+      return etat === null || (seulementLesPertes && etat !== 'perte') ? [] : [{ mode: etiquette, etat, avant: a.vue, apres: b.vue, ...(!seulementLesPertes && milieu ? { partielle: milieu.vue } : {}) }];
     });
     const change = lignes.some(({ etat }) => etat !== 'illisible');
-    return lignes.length === 0 || (!change && !paire.sensConnu) ? [] : [{ encre: paire.encre.cle, fond: paire.fond.cle, ...(paire.sensConnu ? { sensConnu: true as const } : {}), lignes }];
+    return lignes.length === 0 || (!change && !paire.sensConnu) ? [] : [{ encre: paire.encre.cle, fond: paire.fond.cle, ...(paire.sensConnu ? { sensConnu: true as const, raison: 'scopes' as const } : paire.deuxCouleurs ? { raison: 'deux-couleurs' as const } : {}), lignes }];
   });
+  const comparees = comparer(lisibles);
   if (comparees.length > 0) constats[0].faits.contrastes = JSON.stringify(comparees);
+  const pertes = comparer(pertesAVerifier, true);
+  if (pertes.length > 0) constats[0].faits.pertesAVerifier = JSON.stringify(pertes);
   if (partielle) for (const constat of constats) constat.faits.partielle = (constat.corrections ?? []).some(({ cible }) => partielle.has(String(cible.variable))) ? 'relier' : 'garder';
 }
 
@@ -305,7 +341,7 @@ function poserLesEffetsDuDefaut(catalogue: CatalogueDeReference, constats: reado
  * Pose les effets des questions d'alias que leurs corrections portent. `dossiers` donne les composants du fichier, dont le rangement dépend.
  * `seulement` limite le calcul au défaut d'un constat, après une réponse du designer.
  */
-export function poserLesEffetsDAlias(catalogue: CatalogueDeReference, constats: readonly Constat[], dossiers: readonly DossierDeComposants[] = [], seulement?: string): void {
+export function poserLesEffetsDAlias(catalogue: CatalogueDeReference, constats: readonly Constat[], dossiers: readonly DossierDeComposants[] = [], seulement?: string, paires: readonly ChoixDePaire[] = []): void {
   if (catalogue.architecture !== 'libre') return;
   const parDossier = new Map<string, VariableDuCatalogue[]>();
   const cleDuDossier = (variable: VariableDuCatalogue): string => JSON.stringify([variable.collection, dossierDe(variable)]);
@@ -323,6 +359,6 @@ export function poserLesEffetsDAlias(catalogue: CatalogueDeReference, constats: 
     }
     // Une question qui propose des variables attend sa réponse : ses corrections ne s'écrivent pas encore.
     if (etat !== 'question' || membres.some(({ question }) => question !== undefined)) continue;
-    poserLesEffetsDuDefaut(catalogue, membres, (variable) => parDossier.get(cleDuDossier(variable)) ?? [variable]);
+    poserLesEffetsDuDefaut(catalogue, membres, (variable) => parDossier.get(cleDuDossier(variable)) ?? [variable], paires);
   }
 }

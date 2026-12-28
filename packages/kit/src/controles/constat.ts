@@ -82,8 +82,9 @@ export interface Question {
    * `valeur` : la valeur en pixels d'un candidat dont la valeur n'est pas celle lue (C29 proche). `collection` : le nom de la collection d'un
    * candidat que plusieurs variables de même chemin partagent (P31, 3.32) ; avec `cle`, il le distingue des autres. `recommande` : le kit
    * recommande ce candidat (C32 : la valeur `true` d'une propriété que le mot nomme) ; la carte le coche d'avance.
+   * Pour un alias attendu, `raison` distingue la valeur exacte de l'indice des autres modes, et `valeur` donne sa valeur dans le mode jugé.
    */
-  candidats: { cle?: string; collection?: string; nom: string; recommande?: true; valeur?: number }[];
+  candidats: { cle?: string; collection?: string; nom: string; recommande?: true; valeur?: string | number | boolean; raison?: 'meme-valeur' | 'autres-modes' }[];
   indice?: string;
   /**
    * Une question à champ libre : le designer écrit un nom pour chaque cible, que `validerUnNomDeCalque` contrôle ; `candidats` reste vide.

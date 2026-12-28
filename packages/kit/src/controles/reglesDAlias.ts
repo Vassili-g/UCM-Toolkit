@@ -113,7 +113,7 @@ export function releverLesDossiers(variables: readonly VariableJugee[], reponses
   const retenus = exterieur.length > 0 && exterieur.filter(suit).length / exterieur.length >= 0.75 ? sansReponse : [];
   return [...new Set([...retenus, ...choix.keys()])].sort().map(dossier => {
     const membres = parDossier.get(dossier) ?? [];
-    const dehors = variables.filter(v => !exclus.has(v.variable.cle) && !v.variable.nom.startsWith(`${dossier}/`));
+    const dehors = variables.filter(v => !v.variable.nom.startsWith(`${dossier}/`));
     return { dossier, nombre: membres.length, ailleurs: dehors.filter(v => v.avecAlias).length, ailleursSur: dehors.length,
       cles: membres.map(v => v.variable.cle), ...(choix.has(dossier) ? { choix: choix.get(dossier)! } : {}), ...(membres.some(v => v.avecAlias) ? { avecAlias: true as const } : {}) };
   });

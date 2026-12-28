@@ -47,7 +47,7 @@ async function lire(ecrire?: Parameters<typeof accesDeStructure>[0]['ecrire']) {
 test('P58 3.8 : la carte cite les candidates et la cible avec le nom de la collection du designer, pas le rôle UCM que ce nom évoque', async () => {
   const { premiere, relancer } = await lire();
   const [constat] = premiere.constats.filter(({ faits }) => faits.genre === 'alias-attendu');
-  assert.deepEqual(constat.question?.candidats, [{ cle: 'cle-azur', nom: 'Layouts/azur/500' }, { cle: 'cle-bleu', nom: 'Layouts/bleu/500' }]);
+  assert.deepEqual(constat.question?.candidats, [{ cle: 'cle-azur', nom: 'Layouts/azur/500', raison: 'meme-valeur', valeur: '#3366CC' }, { cle: 'cle-bleu', nom: 'Layouts/bleu/500', raison: 'meme-valeur', valeur: '#3366CC' }]);
   const rendus = await relancer({ type: 'repondre-au-lien', demande: 2, constat: constat.id, choix: 'cle-bleu' });
   const apres = rendus.find((m): m is Structure => m.type === 'structure')!;
   assert.deepEqual(apres.corrections.map(({ cible, apres: vers }) => [cible.mode, vers?.cle, vers?.nom, vers?.collection]), [

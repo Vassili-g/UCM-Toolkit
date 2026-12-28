@@ -260,7 +260,7 @@ test('5.17 : deux variables de même valeur donnent une carte alias-attendu qui 
   const { message } = await lire({ reglesDAlias: () => [reglePourInterface], catalogueLibre: async () => catalogueAvecDeuxCandidates() });
   const [constat] = attendus(message);
   assert.equal(constat.faits.genre, 'alias-attendu');
-  assert.deepEqual(constat.question?.candidats, [{ cle: 'cle-azur', nom: 'Teintes/azur/500' }, { cle: 'cle-bleu', nom: 'Teintes/bleu/500' }]);
+  assert.deepEqual(constat.question?.candidats, [{ cle: 'cle-azur', nom: 'Teintes/azur/500', raison: 'meme-valeur', valeur: '#3366CC' }, { cle: 'cle-bleu', nom: 'Teintes/bleu/500', raison: 'meme-valeur', valeur: '#3366CC' }]);
   assert.deepEqual(message.corrections, []);
 });
 

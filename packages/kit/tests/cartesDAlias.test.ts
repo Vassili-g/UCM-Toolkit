@@ -13,6 +13,16 @@ const DOSSIERS = [{ collection: 'Ambiance', dossier: 'pieces' }, { collection: '
 const forme = (constats: Constat[], dossiers = DOSSIERS) => rangerLesAlias(constats, dossiers)
   .map(({ composant, defauts }) => [composant?.nom ?? null, ...defauts.map(({ etat, constats: membres }) => `${etat} ${membres.length}`)]);
 
+test('12.1 les corrections sans effet de plusieurs règles et dossiers se rangent par collection et sorte', () => {
+  const constats = [attendu('pieces/banniere/fond', { renduIdentique: 'oui' }, CORRECTION), attendu('gris/a', { renduIdentique: 'oui', cibles: 'Autres' }, CORRECTION), entre('nuit/autre/b', { collection: 'Ambiance', renduIdentique: 'oui' }), attendu('hors/c', { collection: 'Autre', renduIdentique: 'oui' }, CORRECTION), attendu('choix', {}, { question: { id: 'q', candidats: [] } })];
+  assert.deepEqual(forme(constats), [[null, 'question 1'], [null, 'correction 3'], [null, 'correction 1']]);
+});
+
+test('12.1 les absences se rangent par collection, sorte et raison du lien manquant', () => {
+  const constats = [attendu('a', { sansCandidate: 'aucune' }), attendu('b', { cibles: 'Autre', sansCandidate: 'lecture-partielle' }), attendu('c', { modes: '', modesAilleurs: 'Jour', collectionsCitees: 'Autres' }), attendu('d', { genre: 'mode-croise' })];
+  assert.deepEqual(forme(constats), [[null, 'corriger 2'], [null, 'corriger 2']]);
+});
+
 test('un composant à deux défauts a une carte, question d’abord, puis à corriger, puis correction', () => {
   const constats = [
     attendu('pieces/banniere/fond', { renduIdentique: 'oui' }, CORRECTION), attendu('pieces/banniere/trait'), entre('nuit/pieces/banniere/texte'), entre('nuit/pieces/Banniere/signe'),

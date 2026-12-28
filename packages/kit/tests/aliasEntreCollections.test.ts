@@ -350,7 +350,7 @@ test('deux candidates de même valeur dans les deux modes saisis donnent une que
   assert.equal(constat.faits.genre, 'alias-attendu');
   assert.equal(constat.type, 'corriger');
   assert.equal(constat.corrections, undefined);
-  assert.deepEqual(constat.question, { id: constat.id, candidats: [{ cle: 'azur', nom: 'Teintes/azur/500' }, { cle: 'bleu', nom: 'Teintes/bleu/500' }] });
+  assert.deepEqual(constat.question, { id: constat.id, candidats: [{ cle: 'azur', nom: 'Teintes/azur/500', raison: 'meme-valeur', valeur: '#3366CC' }, { cle: 'bleu', nom: 'Teintes/bleu/500', raison: 'meme-valeur', valeur: '#3366CC' }] });
 });
 
 test('une candidate commune à un seul mode ne donne pas de question', () => {

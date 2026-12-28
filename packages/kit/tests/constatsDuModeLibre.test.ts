@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  CANDIDATES_LISTEES_AU_PLUS, controlerLesAliasAttendus, controlerLesModesCroises, controlerLesPairesDeGroupes, lireLesContrastes, poserLesEffetsDAlias, rangerLesAlias,
+  CANDIDATES_LISTEES_AU_PLUS, controlerLesAliasAttendus, controlerLesModesCroises, controlerLesPairesDeGroupes, dossiersHorsRegle, lireLesContrastes, poserLesEffetsDAlias, rangerLesAlias,
   type CatalogueDeReference, type ChoixDePaire, type Constat, type RegleDAlias, type ValeurDeMode, type VariableDuCatalogue,
 } from '../src/controles/index.js';
 
@@ -18,6 +18,83 @@ const catalogue = (collections: ReturnType<typeof collection>[], variables: Vari
   ({ version: 1, architecture: 'libre', library: null, collections, variables });
 const valeur = (v: unknown): ValeurDeMode => ({ valeur: v as never });
 const alias = (cle: string): ValeurDeMode => ({ alias: cle });
+
+test('12.1 les deux valeurs exactes précèdent la cible différente des autres modes, sans correction', () => {
+  const constat = juger([variable('Source', 'zone/fort', { jour: valeur(8), nuit: alias('Cible/indice'), soir: alias('Cible/indice') }), visee('exacte/a'), visee('exacte/b'), visee('indice', 6)], ['jour', 'nuit', 'soir']);
+  assert.equal(constat.corrections, undefined);
+  assert.deepEqual(constat.question?.candidats.map(c => [c.cle, (c as { raison?: string }).raison, c.valeur]), [['Cible/exacte/a', 'meme-valeur', 8], ['Cible/exacte/b', 'meme-valeur', 8], ['Cible/indice', 'autres-modes', 6]]);
+});
+
+test('12.1 la seule valeur exacte reste une correction devant le chemin différent des autres modes', () => {
+  const constat = juger([variable('Source', 'zone/fort', { jour: valeur(8), nuit: alias('Cible/nuit/accent'), soir: alias('Cible/soir/accent') }),
+    visee('jour/accent', 6), visee('nuit/accent', 5), visee('soir/accent', 4), visee('exacte')], ['jour', 'nuit', 'soir']);
+  assert.equal(constat.question, undefined);
+  assert.deepEqual([vises(constat), constat.faits.renduIdentique], [[['Source:jour', 'Cible/exacte']], 'oui']);
+});
+
+test('12.1 une valeur exacte qui fermerait une boucle ne fait pas une question à une seule réponse', () => {
+  const fichier = catalogue([collection('Source', ['jour', 'nuit', 'soir'])], [
+    variable('Source', 'fort', { jour: valeur(8), nuit: alias('Source/indice'), soir: alias('Source/indice') }),
+    variable('Source', 'suiveuse', { jour: alias('Source/fort'), nuit: alias('Source/fort'), soir: alias('Source/fort') }),
+    variable('Source', 'indice', { jour: valeur(6), nuit: valeur(5), soir: valeur(4) }),
+  ]);
+  const constat = controlerLesAliasAttendus(fichier, [{ source: 'Source', cible: 'Source', type: null }]).find(c => c.faits.cle === 'Source/fort')!;
+  assert.equal(constat.question, undefined);
+  assert.deepEqual(vises(constat), [['Source:jour', 'Source/indice']]);
+});
+
+test('12.1 neuf valeurs identiques laissées dans le même mode suivent leur indice', () => {
+  const fichier = catalogue([collection('Source', ['jour', 'nuit', 'soir']), collection('Cible')], [
+    ...Array.from({ length: 9 }, (_, i) => variable('Source', `zone/${i}`, { jour: valeur(BLANC), nuit: alias(`Cible/ton/${i}`), soir: alias(`Cible/ton/${i}`) }, 'COLOR')),
+    ...Array.from({ length: 9 }, (_, i) => variable('Cible', `ton/${i}`, { m: valeur({ r: i / 20, g: 0, b: 0, a: 1 }) }, 'COLOR')),
+    ...['a', 'b'].map(nom => variable('Cible', `blanc/${nom}`, { m: valeur(BLANC) }, 'COLOR')),
+  ]);
+  const constats = controlerLesAliasAttendus(fichier, [{ source: 'Source', cible: 'Cible', type: 'COLOR' }]);
+  assert.equal(constats.length, 9);
+  assert.ok(constats.every(c => !c.question && c.corrections?.length === 1));
+});
+
+test('12.1 chaque dossier hors règle compte tous les autres dossiers', () => {
+  const fichier = catalogue([collection('Source'), collection('Cible')], [visee('base'),
+    ...Array.from({ length: 223 }, (_, i) => variable('Source', i < 8 ? `petit/${i}` : i < 36 ? `grand/${i}` : `autres/${i}`, { m: i < 44 ? valeur(i) : alias('Cible/base') })),
+  ]);
+  const dossiers = dossiersHorsRegle(fichier, regle);
+  assert.deepEqual(dossiers.map(d => [d.dossier, d.ailleurs, d.ailleursSur]), [['grand', 179, 195], ['petit', 179, 215]]);
+});
+
+test('12.1 une absence indique aucune candidate, lecture partielle ou candidate écartée', () => {
+  const aucune = juger([variable('Source', 'zone/fort', { jour: valeur(4) }), visee('autre')], ['jour']);
+  const partielle = juger([variable('Source', 'zone/fort', { jour: valeur(8) }), visee('autre')], ['jour'], { lectureEnPartie: true });
+  const boucle = catalogue([collection('Source')], [variable('Source', 'a', { m: valeur(8) }), variable('Source', 'b', { m: valeur(8) })]);
+  const ecartees = controlerLesAliasAttendus(boucle, [{ source: 'Source', cible: 'Source', type: null }]);
+  assert.equal(aucune.faits.sansCandidate, 'aucune');
+  assert.equal(partielle.faits.sansCandidate, 'lecture-partielle');
+  assert.ok(ecartees.length === 2 && ecartees.every(c => !c.corrections && c.faits.sansCandidate === 'ecartee'));
+});
+
+test('12.1 une cible de même valeur dans le mode comparé ne paraît pas deux fois dans une question', () => {
+  const fichier = catalogue([collection('Source', ['jour', 'nuit', 'soir']), collection('Cible', ['m', 'autre'])], [
+    variable('Source', 'zone/fort', { jour: valeur(8), nuit: alias('Cible/indice'), soir: alias('Cible/indice') }),
+    variable('Cible', 'indice', { m: valeur(8), autre: valeur(12) }), variable('Cible', 'exacte', { m: valeur(8), autre: valeur(8) }),
+  ]);
+  const constat = controlerLesAliasAttendus(fichier, regle).find(c => c.faits.cle === 'Source/zone/fort')!;
+  assert.equal(constat.question, undefined);
+  assert.deepEqual(vises(constat), [['Source:jour', 'Cible/indice']]);
+});
+
+test('12.1 au-delà de douze valeurs exactes la correction par les autres modes reste', () => {
+  const constat = juger([variable('Source', 'zone/fort', { jour: valeur(8), nuit: alias('Cible/indice'), soir: alias('Cible/indice') }),
+    ...Array.from({ length: CANDIDATES_LISTEES_AU_PLUS + 1 }, (_, i) => visee(`exacte/${i}`)), visee('indice', 6)], ['jour', 'nuit', 'soir']);
+  assert.equal(constat.question, undefined);
+  assert.deepEqual(vises(constat), [['Source:jour', 'Cible/indice']]);
+});
+
+test('12.1 un indice illisible ne prétend pas porter une autre valeur', () => {
+  const constat = juger([variable('Source', 'zone/fort', { jour: valeur(8), nuit: alias('Cible/indice'), soir: alias('Cible/indice') }),
+    variable('Cible', 'indice', { m: alias('absente') }), visee('exacte/a'), visee('exacte/b')], ['jour', 'nuit', 'soir']);
+  assert.equal(constat.question, undefined);
+  assert.deepEqual(vises(constat), [['Source:jour', 'Cible/indice']]);
+});
 
 // ---------- 9.1a ----------
 
@@ -67,7 +144,7 @@ test('une correction qui fait tomber une paire de 4,5 ou plus sous 3 porte la pa
   const fichier = fichierDeContraste(false);
   const [constat] = aliasEntreGroupes(fichier);
   poserLesEffetsDAlias(fichier, [constat]);
-  assert.deepEqual(lireLesContrastes(constat), [{ encre: 'Teinte/nuit/bouton/texte', fond: 'Teinte/nuit/bouton/fond', lignes: [
+  assert.deepEqual(lireLesContrastes(constat), [{ encre: 'Teinte/nuit/bouton/texte', fond: 'Teinte/nuit/bouton/fond', raison: 'deux-couleurs', lignes: [
     { mode: 'm', etat: 'perte', avant: { encre: '#FFFFFF', fond: '#000000', contraste: 21 }, apres: { encre: '#000000', fond: '#000000', contraste: 1 } },
   ] }]);
 });
@@ -134,17 +211,17 @@ test('le chemin relatif que les autres modes citent départage les candidates, d
   assert.equal(constat.faits.renduIdentique, 'oui');
 });
 
-test('deux modes qui citent le même chemin le désignent même d’une autre valeur, et le rendu se dit différent', () => {
+test('deux modes qui citent le même chemin d’une autre valeur le proposent après les valeurs exactes', () => {
   const constat = juger([variable('Source', 'zone/fort', { jour: valeur(8), nuit: alias('Cible/nuit/accent'), soir: alias('Cible/soir/accent') }),
     visee('jour/accent', 6), visee('nuit/accent'), visee('soir/accent'), visee('autre'), visee('voisin')], ['jour', 'nuit', 'soir']);
-  assert.deepEqual(vises(constat), [['Source:jour', 'Cible/jour/accent']]);
-  assert.equal(constat.faits.renduIdentique, 'non');
+  assert.equal(vises(constat), undefined);
+  assert.deepEqual(constat.question?.candidats.map(c => c.cle), ['Cible/nuit/accent', 'Cible/soir/accent', 'Cible/autre', 'Cible/voisin', 'Cible/jour/accent']);
 });
 
-test('le même chemin que la variable dans le dossier du mode répond à la question, même d’une autre valeur', () => {
+test('le même chemin d’une autre valeur reste un choix après les valeurs exactes', () => {
   const constat = juger([variable('Source', 'zone/fort', { jour: valeur(8) }), visee('jour/zone/fort', 6), visee('brut/a'), visee('brut/b')], ['jour']);
-  assert.equal(constat.question, undefined);
-  assert.deepEqual([vises(constat), constat.faits.renduIdentique], [[['Source:jour', 'Cible/jour/zone/fort']], 'non']);
+  assert.equal(vises(constat), undefined);
+  assert.deepEqual(constat.question?.candidats.map(c => c.cle), ['Cible/brut/a', 'Cible/brut/b', 'Cible/jour/zone/fort']);
 });
 
 test('le dossier que les voisines citent désigne la variable de même segment et de même valeur, même dans une collection lue en partie', () => {
@@ -205,10 +282,10 @@ const constatDeCarte = (id: string, faits: Constat['faits'], plus: Partial<Const
   ({ id, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [], faits, ...plus });
 const reunis = (constats: Constat[]) => rangerLesAlias(constats).map(({ defauts: [{ constats: membres }] }) => membres.map(({ id }) => id));
 
-test('les alias entre groupes se réunissent par composant', () => {
+test('les alias entre groupes sans correction se réunissent par collection', () => {
   const entre = (chemin: string) => constatDeCarte(chemin, { genre: 'alias-entre-groupes', collection: 'Teinte', groupeA: 'jour', groupeB: 'nuit', variable: `Teinte/nuit/${chemin}`, exception: `alias:${chemin}` });
   assert.deepEqual(reunis(['carte/titre/fort', 'carte/titre/doux', 'carte/fond/fort', 'menu/fond'].map(entre)),
-    [['carte/titre/fort', 'carte/titre/doux'], ['carte/fond/fort'], ['menu/fond']]);
+    [['carte/titre/fort', 'carte/titre/doux', 'carte/fond/fort', 'menu/fond']]);
 });
 
 test('les alias d’un dossier que seuls les modes ou la case séparent font une carte ; une question garde la sienne', () => {
@@ -216,12 +293,12 @@ test('les alias d’un dossier que seuls les modes ou la case séparent font une
     constatDeCarte(id, { genre: 'alias-attendu', collection: 'Ambiance', sorte: 'couleur', cibles: 'Teintes', variable: nom, modes, renduIdentique: 'oui' }, plus);
   const question = { question: { id: 'q', candidats: [] } };
   assert.deepEqual(reunis([attendu('a', 'gris/1', 'Jour'), attendu('b', 'gris/2', 'Jour, Nuit'), attendu('c', 'gris/3', 'Jour', question), attendu('d', 'bleu/1', 'Soir')]),
-    [['c'], ['a', 'b'], ['d']]);
+    [['c'], ['a', 'b', 'd']]);
 });
 
-test('les modes croisés se réunissent par dossier', () => {
+test('les modes croisés sans correction se réunissent par collection', () => {
   const croise = (nom: string) => constatDeCarte(nom, { genre: 'mode-croise', collection: 'Ambiance', cibles: 'Teintes', variable: nom });
-  assert.deepEqual(reunis(['bloc/a', 'bloc/b', 'menu/a'].map(croise)), [['bloc/a', 'bloc/b'], ['menu/a']]);
+  assert.deepEqual(reunis(['bloc/a', 'bloc/b', 'menu/a'].map(croise)), [['bloc/a', 'bloc/b', 'menu/a']]);
 });
 
 test('une opacité aliasée vers 100 % se compare comme une opacité écrite à 1', () => {

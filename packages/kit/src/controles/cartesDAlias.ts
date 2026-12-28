@@ -6,8 +6,7 @@
  * designer choisit une variable, `corriger` sans correction, `correction` quand rien ne change à l'écran.
  *
  * Une carte porte un défaut, ou tous ceux d'un composant quand il en a plusieurs. Le composant vient des dossiers que le designer a cochés
- * (`dossiersDeComposants.ts`). Un composant dont le seul défaut n'a pas de correction rejoint les cartes par règle : dix composants auxquels
- * manque la même variable font une carte.
+ * (`dossiersDeComposants.ts`). Un composant dont le seul défaut est sans correction ou sans effet rejoint les cartes de sa collection.
  */
 import type { Constat } from './constat.js';
 import { composantDuChemin, type DossierDeComposants } from './dossiersDeComposants.js';
@@ -71,11 +70,13 @@ const composantDuConstat = (constat: Constat, dossiers: readonly DossierDeCompos
 /** Vrai quand la variable garde sa carte : le designer y choisit une réponse qui ne vaut que pour elle. */
 const seulDansSonDefaut = (constat: Constat): boolean => constat.question !== undefined || constat.faits.sansListe !== undefined || constat.faits.genre === 'dossier-hors-regle';
 
-/** La clé d'un défaut hors composant : la même règle, la même issue, et les mêmes modes, le même composant de la paire ou le même dossier. */
+/** Hors composant, seuls les défauts à confirmer gardent leur règle et leurs modes. */
 function cleOrdinaire(constat: Constat): string {
   const { faits } = constat;
-  if (seulDansSonDefaut(constat)) return constat.id;
   const etat = etatDuDefaut(constat);
+  if (etat !== 'question') return JSON.stringify([etat, faits.collection, faits.sorte ?? 'variable',
+    ...(etat === 'corriger' ? [faits.genre === 'alias-attendu' && texte(constat, 'modes') !== '' ? 'valeur-saisie' : 'lien-autre-collection'] : [])]);
+  if (seulDansSonDefaut(constat)) return constat.id;
   if (faits.genre === 'alias-entre-groupes') {
     const { cote, composant } = composantDeLAlias(constat);
     return JSON.stringify(['groupes', etat, faits.collection, faits.groupeA, faits.groupeB, cote, composant]);
@@ -87,7 +88,7 @@ function cleOrdinaire(constat: Constat): string {
 /** La clé qui réunit les groupes d'un même dossier qu'un `alias-attendu` ne sépare que par ses modes ; `null` hors de ce cas. */
 function cleDeDossier(groupe: readonly Constat[]): string | null {
   const [premier] = groupe;
-  if (premier.faits.genre !== 'alias-attendu' || seulDansSonDefaut(premier)) return null;
+  if (etatDuDefaut(premier) !== 'question' || premier.faits.genre !== 'alias-attendu' || seulDansSonDefaut(premier)) return null;
   const dossier = dossierDeLaCarte(premier);
   if (groupe.some((constat) => dossierDeLaCarte(constat) !== dossier)) return null;
   const { faits } = premier;
@@ -156,7 +157,7 @@ export function rangerLesAlias(constats: readonly Constat[], dossiers: readonly 
   const composantDe = (membres: readonly Constat[]): Pick<CarteDAlias, 'composant'> => ({ composant: { nom: noms.get(membres[0])!, collections: [...new Set(membres.map((constat) => texte(constat, 'collection')))] } });
   for (const membres of grouper([...noms.keys()], (constat) => noms.get(constat)!.toLowerCase())) {
     const defauts = defautsDuComposant(membres).map(enDefaut);
-    if (defauts.length === 1 && defauts[0].etat === 'corriger') { libres.push(...membres); continue; }
+    if (defauts.length === 1 && defauts[0].etat !== 'question') { libres.push(...membres); continue; }
     defauts.sort((a, b) => RANG_DE_L_ETAT[a.etat] - RANG_DE_L_ETAT[b.etat] || b.constats.length - a.constats.length);
     cartes.push({ id: membres[0].id, ...composantDe(membres), defauts });
   }

@@ -72,7 +72,7 @@ test('un alias dans un seul mode interdit le candidat, même transitif', () => {
   catalogue.variables.find(v => v.cle === 'texte0')!.valeurs!.b = { alias: 'autre0' };
   assert.equal(verifier(catalogue).questions.length, 0);
 });
-test('le dossier racine absorbe ses enfants et deux voisins se mesurent ensemble', () => {
+test('le dossier racine absorbe ses enfants et chaque voisin compte dans l’extérieur de l’autre', () => {
   const catalogue = fichier();
   catalogue.variables.filter(v => v.nom.startsWith('texte/')).forEach((v, i) => { v.nom = `texte/${i < 12 ? 'titre' : 'corps'}/${i}`; });
   assert.deepEqual(alias.dossiersHorsRegle(catalogue, [regle]).map(d => d.dossier), ['texte']);
@@ -80,7 +80,7 @@ test('le dossier racine absorbe ses enfants et deux voisins se mesurent ensemble
   voisins.variables.push(...Array.from({ length: 24 }, (_, i) => variable(`image${i}`, `image/${i}`)));
   const { questions } = verifier(voisins);
   assert.equal(questions.length, 2);
-  assert.ok(questions.every(c => c.faits.ailleurs === 3 && c.faits.ailleursSur === 4));
+  assert.ok(questions.every(c => c.faits.ailleurs === 3 && c.faits.ailleursSur === 28));
 });
 test('une collection entière sans alias ne donne aucune question', () => {
   assert.equal(verifier(fichier(24, 0, 0)).questions.length, 0);

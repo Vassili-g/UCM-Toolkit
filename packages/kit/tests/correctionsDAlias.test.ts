@@ -17,11 +17,12 @@ const catalogue = (...variables: VariableDuCatalogue[]): CatalogueDeReference =>
 const constater = (c: CatalogueDeReference, paires: readonly ChoixDePaire[] = []) => controlerLesAliasAttendus(c, regles, paires).find(c => c.faits.cle === 'x')!;
 const cible = (c: ReturnType<typeof constater> | undefined, mode = 'u') => c?.corrections?.find(k => k.cible.mode === mode)?.apres.cle;
 
-for (const n of [8, 12]) test(`A préfère la cible des deux autres modes, valeur ${n}`, () => {
+for (const n of [8, 12]) test(`A reprend la cible des autres modes ou la propose après la valeur exacte, valeur ${n}`, () => {
   const c = constater(catalogue(variable('x', 'S', { u: valeur(), v: alias('a'), w: alias('a') }), variable('a', 'T', { m: valeur(n) }), variable('b', 'T', { m: valeur() })));
-  assert.equal(cible(c), 'a');
+  assert.equal(cible(c), n === 8 ? 'a' : undefined);
   assert.equal(c.faits.memeQueLesAutresModes, 'oui');
-  assert.equal(c.faits.renduIdentique, n === 8 ? 'oui' : 'non');
+  assert.equal(c.faits.renduIdentique, 'oui');
+  if (n !== 8) assert.deepEqual(c.question?.candidats.map(c => [c.cle, c.raison, c.valeur]), [['b', 'meme-valeur', 8], ['a', 'autres-modes', 12]]);
   if (n !== 8) assert.ok(c.faits.valeurAvant !== undefined && c.faits.valeurApres !== undefined);
 });
 

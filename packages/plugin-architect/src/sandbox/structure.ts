@@ -685,7 +685,7 @@ function avecLaReponse(libre: LectureLibre, id: string, choix: string, acces: Ac
   const reponse = preparerLaReponse(libre.catalogue, constat, choix, paires);
   if (reponse === constat) return libre;
   const tous = libre.tous.map((autre) => (autre === constat ? reponse : autre));
-  poserLesEffetsDAlias(libre.catalogue, tous, dossiersChoisis(acces, contexte) ?? [], id);
+  poserLesEffetsDAlias(libre.catalogue, tous, dossiersChoisis(acces, contexte) ?? [], id, paires);
   return { ...libre, tous, reponses: new Map([...libre.reponses, [id, choix]]) };
 }
 

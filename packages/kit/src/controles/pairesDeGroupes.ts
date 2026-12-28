@@ -562,6 +562,7 @@ function constatsDuCote(
           id: `C63:${variable.cle}:alias-entre-groupes:${identite}`, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
           faits: { genre: 'alias-entre-groupes', sorte: variable.type === 'COLOR' ? 'couleur' : 'variable', variable: cheminDe(catalogue, variable), cle: variable.cle, cible: cheminDe(catalogue, cible), exception, ...enTete, ...(gardee ? FAIT_GARDE : {}) },
         } satisfies Constat;
+        constat.faits.idsDesModes = [constat.faits.idsDesModes, mode].filter(Boolean).join('\n');
         const jumeau = jumeauUnique(catalogue, variable, ici.groupe, segments.slice(tete.length).join('/'));
         if (!gardee && jumeau?.collection === variable.collection && jumeau.type === variable.type && !fermeraitUneBoucle(catalogue, variable, jumeau, mode, proposes)) {
           const correction: Correction = {

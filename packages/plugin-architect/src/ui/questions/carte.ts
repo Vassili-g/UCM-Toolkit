@@ -98,7 +98,7 @@ export function carteDeQuestionCommune(groupe: GroupeDeQuestions, contexte: Cont
         id: candidat.cle ?? candidat.nom,
         texte: constat.code === 'C22' && questionDeMot ? [morceauTexte(candidat.nom)] : questionDeMot ? (candidat.cle === '' ? [morceauTexte(T.aucuneValeur)] : [morceauMention(mentionDesVariants(composantDeLaReponse(candidat.cle, contexte.composant), [], [composantDeLaReponse(candidat.cle, contexte.composant)])!), morceauTexte(` ${candidat.nom}`)])
           : nomDeValeur ? [morceauEmphase(candidat.nom)] : [morceauMention(mentionDeToken(candidat.nom, constat.code === 'C16' ? { retenu: String(constat.faits.valeur ?? '') } : {}))],
-        ...(carte.proche && candidat.valeur !== undefined && typeof valeur === 'number'
+        ...(carte.proche && typeof candidat.valeur === 'number' && typeof valeur === 'number'
           ? { meta: T.ecartDuToken(candidat.valeur, Number((candidat.valeur - valeur).toFixed(2))) }
           : constat.code === 'C29' ? { meta: T.memeValeur } : {}),
       })),

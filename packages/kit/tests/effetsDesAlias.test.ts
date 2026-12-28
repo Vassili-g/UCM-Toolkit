@@ -68,3 +68,74 @@ test('les rendus ne gardent que les modes où la couleur change', () => {
   const [texte] = effets(fichier());
   assert.deepEqual(Object.values(lireLesRendus(texte)).flat(), [{ mode: 'Bois', avant: '#AF9974', apres: '#202939' }, ...['Lune', 'Mer'].map((mode) => ({ mode, avant: '#FFFFFF', apres: '#FFFFFF' }))].sort((a, b) => MODES.indexOf(a.mode) - MODES.indexOf(b.mode)));
 });
+
+test('12.1 quatre modes de valeurs 4, 8, 12, 12 donnent trois entrées dans leur ordre', () => {
+  const lu = catalogue([]);
+  lu.collections[0].modes = ['A', 'B', 'C', 'D'].map(id => ({ id, nom: id }));
+  lu.variables.push({ cle: 'mesure', nom: 'mesure', collection: 'Teinte', type: 'FLOAT', etat: 'presente', valeurs: Object.fromEntries([4, 8, 12, 12].map((valeur, i) => [['A', 'B', 'C', 'D'][i], { valeur }])) });
+  const constat = { id: 'mesure', code: 'C63' as const, type: 'corriger' as const, famille: 'liaisons' as const, variants: [], layers: [], faits: { genre: 'alias-attendu', cle: 'mesure', collection: 'Teinte', idsDesModes: 'A\nB\nC\nD' } };
+  poserLesEffetsDAlias(lu, [constat]);
+  assert.deepEqual(JSON.parse(String((constat.faits as Record<string, unknown>).valeursParMode)), [{ modes: ['A'], valeur: '4' }, { modes: ['B'], valeur: '8' }, { modes: ['C', 'D'], valeur: '12' }]);
+});
+
+test('12.1 un alias entre groupes sans correction garde les valeurs de tous ses modes jugés', () => {
+  const texte = effets(fichier().filter(v => v.nom !== 'nuit/ton/encre')).find(c => c.faits.cle === 'nuit/bloc/texte')!;
+  assert.equal(texte.corrections, undefined);
+  assert.deepEqual(JSON.parse(String(texte.faits.valeursParMode)), [{ modes: ['Lune', 'Mer'], valeur: '#FFFFFF' }, { modes: ['Bois'], valeur: '#AF9974' }]);
+});
+
+test('12.1 une même valeur reliée à deux cibles garde deux entrées', () => {
+  const lu = catalogue(fichier());
+  const constats = controlerLesPairesDeGroupes(lu, [paire]).filter(({ faits }) => faits.genre === 'alias-entre-groupes');
+  const texte = constats[0];
+  texte.corrections![1].apres.cle = 'nuit/ton/fond';
+  poserLesEffetsDAlias(lu, constats);
+  assert.deepEqual(JSON.parse(String(texte.faits.valeursParMode)), [{ modes: ['Lune'], valeur: '#FFFFFF' }, { modes: ['Mer'], valeur: '#FFFFFF' }, { modes: ['Bois'], valeur: '#AF9974' }]);
+});
+
+test('12.1 quatre couleurs sans scope ne prouvent aucune paire ni réponse partielle', () => {
+  const autres = ['anneau', 'trait'].map(nom => variable(`nuit/bloc/${nom}`, ['#AF9974', '#AF9974', '#AF9974']));
+  const constats = effets([...fichier(), ...autres]);
+  assert.ok(constats.every(constat => lireLesContrastes(constat).length === 0 && constat.faits.partielle === undefined));
+  const scopes = effets([...fichier([['TEXT_FILL'], ['FRAME_FILL']]), ...autres.map(v => ({ ...v, scopes: ['STROKE_COLOR'] }))]);
+  assert.equal(lireLesContrastes(scopes[0])[0].sensConnu, true);
+  assert.equal(scopes[0].faits.partielle, 'garder');
+});
+
+test('12.1 cinq couleurs sans scope ne gardent que les pertes à vérifier', () => {
+  const autres = ['anneau', 'trait', 'accent'].map(nom => variable(`nuit/bloc/${nom}`, ['#888888', '#888888', '#888888']));
+  const constats = effets([...fichier(), ...autres]);
+  const pertes = JSON.parse(String(constats[0].faits.pertesAVerifier));
+  assert.ok(pertes.length > 0);
+  assert.ok(pertes.every((p: { lignes: { etat: string }[] }) => p.lignes.every(ligne => ligne.etat === 'perte')));
+  assert.deepEqual(lireLesContrastes(constats[0]), []);
+  assert.ok(constats.every(c => c.faits.partielle === undefined));
+});
+
+test('12.1 une perte sans scope de 11,9 à 2,3 disparaît si son homologue déclaré est illisible', () => {
+  const uniforme = (nom: string, couleur: string) => variable(nom, MODES.map(() => couleur));
+  const variables = [uniforme('jour/ton/encre', '#FFFFFF'), uniforme('nuit/ton/encre', '#6D6D6D'),
+    variable('nuit/bloc/encre', 'jour/ton/encre'), uniforme('nuit/bloc/fond', '#373737'),
+    ...['a', 'b', 'c'].map(nom => uniforme(`nuit/bloc/${nom}`, '#999999'))];
+  const juger = (opposes: VariableDuCatalogue[]) => {
+    const lu = catalogue([...variables, ...opposes]);
+    const constats = controlerLesPairesDeGroupes(lu, [paire]).filter(c => c.faits.genre === 'alias-entre-groupes');
+    poserLesEffetsDAlias(lu, constats, [], undefined, [paire]);
+    return JSON.parse(String(constats[0].faits.pertesAVerifier ?? '[]')) as { encre: string; fond: string; lignes: { etat: string; avant: { contraste: number }; apres: { contraste: number } }[] }[];
+  };
+  const perte = (paires: ReturnType<typeof juger>) => paires.find(p => [p.encre, p.fond].includes('nuit/bloc/encre') && [p.encre, p.fond].includes('nuit/bloc/fond'));
+  assert.deepEqual(perte(juger([]))?.lignes.map(l => [l.etat, l.avant.contraste, l.apres.contraste]), MODES.map(() => ['perte', 11.9, 2.3]));
+  assert.equal(perte(juger([uniforme('jour/bloc/encre', '#888888'), uniforme('jour/bloc/fond', '#888888')])), undefined);
+  assert.ok(perte(juger([uniforme('jour/bloc/encre', '#FFFFFF'), uniforme('jour/bloc/fond', '#373737')])));
+});
+
+test('12.1 seuls les modes jugés donnent une valeur et une cible différente sépare deux valeurs identiques', () => {
+  const lu = catalogue(fichier());
+  const constats = controlerLesPairesDeGroupes(lu, [paire]).filter(c => c.faits.genre === 'alias-entre-groupes');
+  const texte = constats[0];
+  texte.corrections = texte.corrections!.filter(c => c.cible.mode !== 'Mer');
+  texte.corrections.find(c => c.cible.mode === 'Bois')!.apres.cle = 'nuit/ton/fond';
+  texte.faits.idsDesModes = 'Lune\nBois';
+  poserLesEffetsDAlias(lu, constats);
+  assert.deepEqual(JSON.parse(String(texte.faits.valeursParMode)), [{ modes: ['Lune'], valeur: '#FFFFFF' }, { modes: ['Bois'], valeur: '#AF9974' }]);
+});

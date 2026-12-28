@@ -243,7 +243,7 @@ function questionDeLiaison(constat: Constat, id: string, candidats: readonly { r
   };
 }
 
-type CandidatDeQuestion = { readonly cle?: string; readonly nom: string; readonly valeur?: number };
+type CandidatDeQuestion = { readonly cle?: string; readonly nom: string; readonly valeur?: unknown };
 
 /**
  * C29 sans token exact : le titre ne cite aucun candidat. La carte commune propose le premier et dit l'écart de chacun.
@@ -254,7 +254,7 @@ function questionProche(constat: Constat, id: string, candidats: readonly Candid
   const citer = (mention: Mention): string => { mentions.push(mention); return citationDeMention(mentions.length - 1); };
   const champ = texte(constat.faits.champ);
   const valeur = nombre(constat.faits.valeur);
-  const cibles = candidats.map((candidat) => nombre(candidat.valeur));
+  const cibles = candidats.map((candidat) => nombre(typeof candidat.valeur === 'number' ? candidat.valeur : undefined));
   if (candidats.length === 0 || champ === null || valeur === null || cibles.some((cible) => cible === null)) return null;
   const layer = (constat.layers.length === 1 ? texte(constat.faits.calque) : null) ?? contexte.layers.get(constat.layers[0] ?? '') ?? texte(constat.faits.calque) ?? 'layer';
   const propriete = TEXTES.aFaireDuComposant.proprieteDeFigma(champ);

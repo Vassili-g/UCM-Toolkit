@@ -24,7 +24,7 @@ import { accesDeStructure } from './accesDeStructure';
 /** Les constats d'alias du catalogue, avec ce que chaque correction change à l'écran, comme `controlerHorsUcm` les rend. */
 export function constatsDAlias(catalogue: CatalogueDeReference, regles: readonly RegleDAlias[], paires: readonly ChoixDePaire[] = [], dossiers: readonly DossierDeComposants[] = []): Constat[] {
   const constats = [...controlerLesModesCroises(catalogue), ...controlerLesAliasAttendus(catalogue, regles), ...controlerLesPairesDeGroupes(catalogue, paires)];
-  poserLesEffetsDAlias(catalogue, constats, dossiers);
+  poserLesEffetsDAlias(catalogue, constats, dossiers, undefined, paires);
   return constats;
 }
 

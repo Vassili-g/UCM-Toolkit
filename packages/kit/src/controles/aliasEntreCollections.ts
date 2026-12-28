@@ -15,7 +15,7 @@
  * n'est plus lue ne juge rien.
  */
 import { memeCouleur } from './gardeDuDessin.js';
-import { versRgb8, versOctet } from '../emplois/couleur.js';
+import { hexaDeFigma, versRgb8, versOctet } from '../emplois/couleur.js';
 import { PROFONDEUR_D_ALIAS } from '../emplois/couleur.js';
 import { candidatDeLongueur } from './candidatsDeLongueur.js';
 import { cheminComplet, collectionParCle, variableParCle, type CatalogueDeReference, type CollectionDuCatalogue, type VariableDuCatalogue } from './catalogue.js';
@@ -350,9 +350,13 @@ function constatDeLaRegle(catalogue: CatalogueDeReference, regle: RegleRegroupee
   }))).map(d => [JSON.stringify(d), d])).values()];
   if (dossiers.length) constat.faits.dossiersDesCandidats = JSON.stringify(dossiers);
   if (listes.some((trouves) => trouves.length > 1)) constat.faits.candidats = Math.max(...listes.map((trouves) => trouves.length));
+  const conflits: { mode: string; groupe: string }[] = [];
   return {
-    constat, dossiers,
-    terminer(associations: NonNullable<RegleRegroupee['associations']>): void {
+    constat, dossiers, conflits, sansCandidate: partielle ? 'lecture-partielle' : listes.some(liste => liste.length > 0) ? 'ecartee' : 'aucune',
+    terminer(associations: NonNullable<RegleRegroupee['associations']>, accepterIndiceDans: ReadonlySet<string> = new Set()): void {
+      conflits.length = 0;
+      delete constat.question;
+      delete constat.faits.modesDeLaQuestion;
       const duDossier = (candidats: readonly VariableDuCatalogue[], mode: string) => candidats.filter(c => associations.some(a =>
         a.mode === mode && c.nom.startsWith(`${a.dossier}/`) && collectionParCle(catalogue, c.collection)?.nom === a.cible));
       const associationsCompletes = trouvees.every((candidats, rang) => candidats !== null &&
@@ -402,11 +406,21 @@ function constatDeLaRegle(catalogue: CatalogueDeReference, regle: RegleRegroupee
       });
       const retenusParIndice = resolus.every(lu => lu.candidats.length === 1);
       if (partielle && !retenusParIndice) return;
+      // Un indice d'une autre couleur ne s'impose pas devant une variable de la couleur actuelle : le designer choisit.
+      const choixParMode = (retenusParIndice ? resolus : lus).map(lu => {
+        const cible = lu.candidats.length === 1 ? lu.candidats[0] : undefined;
+        const valeurDeLaCible = cible && valeursResolues(catalogue, cible)[modeDeComparaison(catalogue, variable, cible, lu.mode)!];
+        const egales = !partielle && 'valeur' in lu.entree ? candidatsDuBas(catalogue, variable, lu.mode, cibles, chercher(variable, lu.mode))?.filter(candidate => !fermeraitUneBoucle(catalogue, variable, candidate, lu.mode)) ?? [] : [];
+        const conflit = cible !== undefined && valeurDeLaCible !== undefined && (lu.raison === 'commune' || 'parIndice' in lu) && egales.length > 0 && egales.length <= CANDIDATES_LISTEES_AU_PLUS
+          && !egales.some(candidate => candidate.cle === cible.cle) && !contexte.memeValeur(cible, lu.mode);
+        if (conflit) conflits.push({ mode: lu.mode, groupe: JSON.stringify([variable.collection, variable.nom.split('/').slice(0, -1), lu.mode, lu.entree]) });
+        return conflit && !accepterIndiceDans.has(lu.mode) ? { ...lu, candidats: [...egales, cible], conflit: true } : { ...lu, conflit: false };
+      });
       const retenues = new Map<string, VariableDuCatalogue>();
       const questions: { mode: string; candidats: VariableDuCatalogue[] }[] = [];
       const parMode: VariableDuCatalogue[][] = [];
       const parIndice = new Set<string>();
-      for (const lu of retenusParIndice ? resolus : lus) {
+      for (const lu of choixParMode) {
         const { mode, entree, raison } = lu;
         if ('parIndice' in lu) parIndice.add(mode);
         let candidats = lu.candidats;
@@ -418,7 +432,7 @@ function constatDeLaRegle(catalogue: CatalogueDeReference, regle: RegleRegroupee
           constat.faits.valeurAvant = JSON.stringify(entree.valeur);
           constat.faits.valeurApres = JSON.stringify(valeursResolues(catalogue, candidats[0])[modeDeComparaison(catalogue, variable, candidats[0], mode)!] ?? null);
         }
-        if (candidats.length > 1) {
+        if (candidats.length > 1 && !lu.conflit) {
           const citees = candidatesDejaCitees(catalogue, variable, candidats);
           if (citees.length === 1) { candidats = citees; constat.faits.dejaCitee = 'oui'; }
         }
@@ -427,17 +441,23 @@ function constatDeLaRegle(catalogue: CatalogueDeReference, regle: RegleRegroupee
         parMode.push(candidats);
       }
       const partiellePermise = constat.faits.collectionSautee === 'oui' || constat.faits.paireDeGroupes === 'oui';
-      if (!partiellePermise && retenues.size !== modes.length) retenues.clear();
+      if (choixParMode.some(lu => lu.conflit) || !partiellePermise && retenues.size !== modes.length) retenues.clear();
       constat.corrections = correctionsVers(catalogue, constat, variable, modes, retenues, parIndice);
       if (constat.corrections.length === 0) delete constat.corrections;
       const communes = candidatesCommunes(partiellePermise ? questions.map(q => q.candidats) : parMode);
-      if (communes.length > CANDIDATES_LISTEES_AU_PLUS) {
+      if (communes.length > CANDIDATES_LISTEES_AU_PLUS && !choixParMode.some(lu => lu.conflit)) {
         constat.faits.sansListe = communes.length;
         const valeurs = new Set(modes.map(mode => JSON.stringify(valeursResolues(catalogue, variable)[mode.id] ?? null)));
         if (valeurs.size === 1) constat.faits.valeurPartagee = [...valeurs][0];
       } else if (communes.length > 1) {
         constat.faits.modesDeLaQuestion = questions.map(q => q.mode).join('\n');
-        constat.question = { id, candidats: communes.map(cible => ({ cle: cible.cle, nom: cheminComplet(cible.nom, collectionParCle(catalogue, cible.collection)!) })) };
+        const mode = questions[0].mode;
+        constat.question = { id, candidats: communes.map(cible => {
+          const valeur = valeursResolues(catalogue, cible)[modeDeComparaison(catalogue, variable, cible, mode)!];
+          return { cle: cible.cle, nom: cheminComplet(cible.nom, collectionParCle(catalogue, cible.collection)!),
+            raison: chercher(variable, mode)?.some(candidate => candidate.cle === cible.cle) ? 'meme-valeur' as const : 'autres-modes' as const,
+            ...(valeur === undefined ? {} : { valeur: typeof valeur === 'object' ? hexaDeFigma(valeur, { alpha: true }) : valeur }) };
+        }) };
       }
     },
   };
@@ -462,6 +482,7 @@ export function controlerLesAliasAttendus(catalogue: CatalogueDeReference, regle
   // Les valeurs du catalogue ont pu changer depuis le dernier contrôle : les preuves d'usage se relisent.
   preuvesMemorisees.delete(catalogue);
   const constats: Constat[] = [];
+  const absences = new Map<Constat, string>();
   for (const regle of regrouperLesReglesDAlias(regles)) {
     const { cibles, variablesDeLaCible, variables, partielle, dossiers } = preparerLaRegle(catalogue, regle);
     const chercher = indexerLesCandidats(catalogue, variablesDeLaCible);
@@ -480,9 +501,25 @@ export function controlerLesAliasAttendus(catalogue: CatalogueDeReference, regle
       return analyse ? [analyse] : [];
     });
     const associations = associationsDeLaRegle(catalogue, regle, analyses.flatMap(a => a.dossiers));
-    for (const analyse of analyses) { analyse.terminer(associations); constats.push(analyse.constat); }
+    for (const analyse of analyses) analyse.terminer(associations);
+    const uniformes = new Map<string, Set<string>>();
+    for (const analyse of analyses) for (const { groupe } of analyse.conflits) {
+      const cles = uniformes.get(groupe) ?? new Set<string>();
+      cles.add(String(analyse.constat.faits.cle));
+      uniformes.set(groupe, cles);
+    }
+    for (const analyse of analyses) {
+      const modes = new Set(analyse.conflits.filter(({ groupe }) => uniformes.get(groupe)!.size >= 3).map(({ mode }) => mode));
+      if (modes.size > 0) analyse.terminer(associations, modes);
+      absences.set(analyse.constat, analyse.sansCandidate);
+      constats.push(analyse.constat);
+    }
   }
   retirerLesBoucles(catalogue, constats);
+  for (const constat of constats) {
+    if (constat.faits.genre !== 'alias-attendu' || constat.corrections?.length) continue;
+    constat.faits.sansCandidate = constat.question && absences.get(constat) === 'ecartee' ? 'aucune' : absences.get(constat)!;
+  }
   return constats;
 }
 
