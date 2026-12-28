@@ -31,11 +31,11 @@ export const TEXTES_ALIAS = {
   /** Le titre « 2 couleurs de dark liées à light » en phrase, sous un titre qui parle des textes. */
   enPhrase: (titre: string, nombre: number): string => `${titre.replace(/ (liées?|sans lien) /, ` ${nombre > 1 ? 'sont' : 'est'} $1 `)}.`,
   sur: ' sur ',
-  et: ' et ', // TODO(texte)
-  aujourdhui: 'Aujourd’hui', // TODO(texte)
-  premiereReponse: 'Avec la première réponse', // TODO(texte)
-  cetteReponse: 'Avec cette réponse', // TODO(texte)
-  pertesAVerifier: 'À vérifier si ces couleurs se superposent dans vos maquettes.', // TODO(texte)
+  et: ' et ',
+  aujourdhui: 'Aujourd’hui',
+  premiereReponse: 'Avec la première réponse',
+  cetteReponse: 'Avec cette réponse',
+  pertesAVerifier: 'À vérifier si ces couleurs se superposent dans vos maquettes.',
   contraste: (valeur: number): string => valeur.toFixed(1).replace('.', ','),
   voirLesAutres: (nombre: number): string => pl(nombre, 'Voir l’autre', `Voir les ${nombre} autres`),
   valider: 'Valider',
@@ -50,7 +50,7 @@ export const TEXTES_ALIAS = {
     vers: (destination: string): string => `à ${destination}`,
     versSonMode: 'au dossier de son mode',
     identique: (nombre: number, couleur: boolean): string => (couleur ? pl(nombre, 'La couleur reste identique à l’écran.', 'Les couleurs restent identiques à l’écran.') : pl(nombre, 'La valeur reste identique.', 'Les valeurs restent identiques.')),
-    raisonDecochee: 'Plusieurs variables ont cette couleur.', // TODO(texte)
+    raisonDecochee: 'Plusieurs variables ont cette couleur.',
     decocheesParDossier: (nombre: number, dossier: string | null): string =>
       `${pl(nombre, '1 ligne arrive décochée', `${nombre} lignes arrivent décochées`)} : plusieurs variables ont cette couleur.${dossier === null ? '' : ` Architect propose celle du dossier ${dossier}.`}`,
     decocheesSansVoisine: (nombre: number, destination: string): string => `${pl(nombre, 'Une correction est décochée', `${nombre} corrections sont décochées`)} : aucune autre variable du même dossier n’est liée à ${destination}.`,
@@ -64,13 +64,13 @@ export const TEXTES_ALIAS = {
     sansLien: (nombre: number, couleur: boolean, cibles: readonly string[]): string => `${objets(nombre, couleur)} sans lien vers ${ou(cibles)}`,
     creerPourLesModes: (nombre: number, cibles: readonly string[], modes: number): string =>
       `Aucune variable de ${ou(cibles)} n’a ${pl(nombre, 'sa valeur', 'leurs valeurs')}${modes > 1 ? ` dans les ${modes} modes` : ''}. Créez ${pl(nombre, 'la variable', 'les variables')} dans Figma ou gardez ${pl(nombre, 'cette valeur', 'ces valeurs')}.`,
-    absentes: (nombre: number, cibles: readonly string[]): string => `${nombre} ${pl(nombre, 'couleur sans variable correspondante', 'couleurs sans variable correspondante')} dans ${ou(cibles)}`, // TODO(texte)
-    lecturePartielle: (cibles: readonly string[]): string => `Architect lit seulement les variables de ${ou(cibles)} déjà utilisées dans ce fichier. Vérifiez la library avant d’en créer.`, // TODO(texte)
-    creerOuGarder: 'Créez les variables dans Figma ou gardez ces valeurs.', // TODO(texte)
-    saisieAussi: (nom: string): string => `Même couleur que ${nom}, écrite sans lien elle aussi.`, // TODO(texte)
-    boucle: (nom: string): string => `${nom} a cette couleur, mais elle dépend déjà de cette variable.`, // TODO(texte)
-    ecartee: 'Une variable a cette couleur, mais la relier formerait une boucle ou sort de la règle.', // TODO(texte)
-    ecartees: (noms: readonly string[]): string => `Relier ${enListe(noms)} formerait une boucle ou sortirait de la règle.`, // TODO(texte)
+    absentes: (nombre: number, cibles: readonly string[]): string => `${nombre} ${pl(nombre, 'couleur sans variable correspondante', 'couleurs sans variable correspondante')} dans ${ou(cibles)}`,
+    lecturePartielle: (cibles: readonly string[]): string => `Architect lit seulement les variables de ${ou(cibles)} déjà utilisées dans ce fichier. Vérifiez la library avant d’en créer.`,
+    creerOuGarder: 'Créez les variables dans Figma ou gardez ces valeurs.',
+    saisieAussi: (nom: string): string => `Même couleur que ${nom}, écrite sans lien elle aussi.`,
+    boucle: (nom: string): string => `${nom} a cette couleur, mais elle dépend déjà de cette variable.`,
+    ecartee: 'Une variable a cette couleur, mais Architect ne peut pas la relier ici.',
+    ecartees: (noms: readonly string[]): string => `${enListe(noms)} ${pl(noms.length, 'a', 'ont')} cette couleur, mais Architect ne peut pas ${pl(noms.length, 'la', 'les')} relier ici.`,
     creerLesCouleurs: (nombre: number): string => pl(nombre, 'Cette couleur est écrite en hexadécimal. Créez la variable dans Figma ou gardez cette valeur.', 'Ces couleurs sont écrites en hexadécimal. Créez les variables dans Figma ou gardez ces valeurs.'),
     sansJumelle: (nombre: number, groupe: string, autre: string): string =>
       `Aucune variable du même nom n’existe dans ${groupe}. ${pl(nombre, 'Créez-la', 'Créez-les')} dans Figma ou gardez ${pl(nombre, 'le lien', 'les liens')} vers ${autre}.`,
@@ -79,7 +79,7 @@ export const TEXTES_ALIAS = {
   /** La recherche d'une variable dans la carte, quand Architect n'en propose aucune. */
   choix: {
     choisir: 'Choisir une variable',
-    pourLaLigne: 'Choisir la variable', // TODO(texte)
+    pourLaLigne: 'Choisir la variable',
     description: (cibles: readonly string[], restantes: number): string => `Choisissez la variable de ${ou(cibles)} à relier.${restantes > 1 ? ` ${restantes} variables restent à relier.` : ''}`,
     titre: (cibles: readonly string[]): string => `Variables de ${ou(cibles)}`,
     rechercher: (cibles: readonly string[]): string => `Rechercher une variable dans ${ou(cibles)}`,
@@ -98,16 +98,16 @@ export const TEXTES_ALIAS = {
   },
 
   garderLaValeur: (nombre: number): string => pl(nombre, 'Garder la valeur', 'Garder les valeurs'),
-  garderLesLignes: (nombre: number): string => `Garder ${pl(nombre, 'cette variable', `ces ${nombre} variables`)}`, // TODO(texte)
+  garderLesLignes: (nombre: number): string => `Garder ${pl(nombre, 'cette variable', `ces ${nombre} variables`)}`,
   garderLeLien: (nombre: number): string => pl(nombre, 'Garder le lien actuel', 'Garder les liens actuels'),
   garderLeLienVers: (nombre: number, autre: string): string => pl(nombre, `Garder le lien vers ${autre}`, `Garder les liens vers ${autre}`),
   garderPour: (geste: string, noms: string): string => `${geste} : ${noms}`,
 
   candidates: {
-    titre: (candidates: number, nom: string, couleur: boolean): string => `${candidates === 1 ? 'Une autre variable a' : `${candidates} variables ont`} la ${couleur ? 'couleur' : 'valeur'} de ${nom}`, // TODO(texte)
+    titre: (candidates: number, nom: string, couleur: boolean): string => `${candidates === 1 ? 'Une autre variable a' : `${candidates} variables ont`} la ${couleur ? 'couleur' : 'valeur'} de ${nom}`,
     description: (couleur: boolean): string => `Choisissez la variable à relier. ${couleur ? 'La couleur' : 'La valeur'} reste identique.`,
-    changement: (couleur: boolean): string => `Choisissez la variable à relier. Celle des autres modes change ${couleur ? 'la couleur' : 'la valeur'}.`, // TODO(texte)
-    autresModes: ' comme les autres modes', // TODO(texte)
+    changement: (couleur: boolean): string => `Choisissez la variable à relier. Celle des autres modes change ${couleur ? 'la couleur' : 'la valeur'}.`,
+    autresModes: ' comme les autres modes',
   },
 
   groupes: {
@@ -125,8 +125,8 @@ export const TEXTES_ALIAS = {
   contrastes: {
     pertes: (geste: string): string => `${geste} rendrait des textes illisibles`,
     gains: (blancSurBlanc: boolean, modes: readonly string[]): string => `${blancSurBlanc ? 'Texte blanc sur blanc' : 'Texte illisible'} ${dansModes(modes)}`,
-    pertesSansScopes: (modes: readonly string[]): string => `Tout relier ferait passer le contraste sous 3 ${dansModes(modes)}`, // TODO(texte)
-    gainsSansScopes: (modes: readonly string[]): string => `Le contraste est sous 3 ${dansModes(modes)}`, // TODO(texte)
+    pertesSansScopes: (modes: readonly string[]): string => `Tout relier ferait passer le contraste sous 3 ${dansModes(modes)}`,
+    gainsSansScopes: (modes: readonly string[]): string => `Le contraste est sous 3 ${dansModes(modes)}`,
     sensInconnu: (encre: string, fond: string): string => `Architect compare ${encre} et ${fond}. Il ne sait pas si vos maquettes les posent ensemble.`,
     sensInconnuPluriel: 'Architect compare ces couleurs deux à deux. Il ne sait pas si vos maquettes les posent ensemble.',
   },
@@ -148,11 +148,11 @@ export const TEXTES_ALIAS = {
     repriseDesModes: 'La correction reprend le lien des autres modes.',
     differente: (nombre: number, couleur: boolean): string => differente(nombre, couleur),
     lier: (nombre: number, couleur: boolean): string => (couleur ? pl(nombre, 'Lier la couleur', 'Lier les couleurs') : pl(nombre, 'Lier la variable', 'Lier les variables')),
-    blanches: (nombre: number, mode: string): string => `${nombre} ${pl(nombre, 'couleur est blanche', 'couleurs sont blanches')} dans ${mode} seulement`, // TODO(texte)
+    blanches: (nombre: number, mode: string): string => `${nombre} ${pl(nombre, 'couleur est blanche', 'couleurs sont blanches')} dans ${mode} seulement`,
     blanchesDetail: (nombre: number, autres: number, cibles: readonly string[]): string =>
-      `${pl(nombre, 'Cette couleur est écrite', `Les ${nombre} couleurs sont écrites`)} en hexadécimal. ${autres === 1 ? 'L’autre mode utilise' : `Les ${autres} autres modes utilisent`} des liens vers ${ou(cibles)}.`, // TODO(texte)
+      `${pl(nombre, 'Cette couleur est écrite', `Les ${nombre} couleurs sont écrites`)} en hexadécimal. ${autres === 1 ? 'L’autre mode utilise' : `Les ${autres} autres modes utilisent`} des liens vers ${ou(cibles)}.`,
     reprendre: (autres: number): string => (autres === 1 ? 'Reprendre les liens de l’autre mode' : `Reprendre les liens des ${autres} autres modes`),
-    garderBlanches: (nombre: number): string => pl(nombre, 'Garder la couleur blanche', 'Garder les couleurs blanches'), // TODO(texte)
+    garderBlanches: (nombre: number): string => pl(nombre, 'Garder la couleur blanche', 'Garder les couleurs blanches'),
   },
 
   dossier: {
@@ -164,11 +164,11 @@ export const TEXTES_ALIAS = {
   },
 
   dossiersDeComposants: {
-    titre: 'Réunir les constats par composant ?', // TODO(texte)
-    description: (avant: number, apres: number): string => `Le panneau passe de ${avant} à ${apres} ${pl(apres, 'carte', 'cartes')}. Aucune variable ne change.`, // TODO(texte)
-    reunir: 'Réunir', // TODO(texte)
+    titre: 'Réunir les constats par composant ?',
+    description: (avant: number, apres: number): string => `Le panneau passe de ${avant} à ${apres} ${pl(apres, 'carte', 'cartes')}. Aucune variable ne change.`,
+    reunir: 'Réunir',
     nombre: (nombre: number): string => pl(nombre, '1 dossier', `${nombre} dossiers`),
-    nePasReunir: 'Ne pas réunir', // TODO(texte)
+    nePasReunir: 'Ne pas réunir',
   },
 };
 

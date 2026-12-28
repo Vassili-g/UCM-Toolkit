@@ -35,7 +35,7 @@ export const TEXTES_STYLES_LIES = {
   aucunMode: 'Aucun mode',
   /** La question unique des styles rangés par écran dont une seule variable a les valeurs (P58, 11.6). */
   parEcran: {
-    titre: (noms: readonly string[], deTaille: boolean): string => `${deTaille ? 'Les tailles' : 'Les propriétés'} ${noms.length === 1 ? `du style ${noms[0]}` : `de ${noms.length} styles`} sont écrites sans variable`, // TODO(texte)
+    titre: (noms: readonly string[], deTaille: boolean): string => `${deTaille ? 'Les tailles' : 'Les propriétés'} ${noms.length === 1 ? `du style ${noms[0]}` : `de ${noms.length} styles`} sont écrites sans variable`,
     description: (dossiers: readonly string[]): string => `Chaque style existe en ${enListe(dossiers)}. Des variables ont les mêmes valeurs dans les modes correspondants.`,
     sansMode: (modes: readonly string[]): string => `Sans mode sur le frame, un style lié prend la valeur du mode par défaut ${modes.length === 1 ? modes[0] : 'de sa collection'}.`,
     lier: 'Lier les styles aux variables',
