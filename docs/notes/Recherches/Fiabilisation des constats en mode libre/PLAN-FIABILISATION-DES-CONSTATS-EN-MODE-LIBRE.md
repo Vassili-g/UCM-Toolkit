@@ -174,7 +174,7 @@ Mesures L1 à L8 et décisions L-D1 à L-D9 : section « Constats lisibles par u
 - [x] 11.11 (2cac7bd5b) Rejeu du rapport, suites, versions, publication, `npm run build:plugin -- architect`. Dépend de : 11.2, 11.6, 11.8, 11.9, 11.10.
 - [x] 11.12 (mainteneur) Recette dans Figma sur la library de référence. Faite le 27 décembre ; ses retours sont l'étape 12. Dépend de : 11.11.
 - [x] 11.13 (2cac7bd5b) Audit continu : l'unité `constats-d-alias-lisibles`, de niveau 1, avec la lentille `parcours` (`scripts/audit-continu/carte-definition.mjs`).
-- [ ] 11.14 Premier passage de l'audit continu sur cette unité, et correction des constats confirmés. L'audit lit `main`. Dépend de : 11.11.
+- [x] 11.14 (b019fd142, 0a979cb39, b76f47c14, 703240a31) Premier passage de l'audit continu sur cette unité, et correction des constats confirmés. L'audit lit `main`. Dépend de : 11.11.
 
 ## Étape 12. Constats justes et vérifiés
 
