@@ -185,8 +185,15 @@ Retour de la recette 11.12, le 27 décembre : le panneau garde trop de cartes. T
 
 - [ ] 12.1 Kit, justesse. Valeur de chaque mode au lieu de la première ; contraste selon la règle ci-dessus ; variables de même couleur proposées avant celle que les autres modes désignent ; compte d'un dossier hors règle sur toutes les variables des autres dossiers ; raison d'une absence (library lue en partie, variable écartée) ; une carte par collection pour les corrections sans effet et pour les valeurs sans variable, hors carte de composant. Dépend de : rien. Agent : Codex, effort `high`.
 - [x] 12.2 (e7fc95b26) Architect, copies d'une variable de library. Deux variables de même clé publiée et d'identifiants différents gardent chacune leurs valeurs, et un lien se résout par son identifiant. Dépend de : rien. Agent : Codex.
-- [ ] 12.3 Kit, nouveau constat : les paires d'un dossier de deux couleurs dont le contraste est sous 3 dans un mode et atteint 4,5 dans la majorité des modes. Une carte par mode, dans Valeurs, sans correction, comptée dans la seule collection qui porte la cause. Dépend de : 12.1. Agent : Codex.
-- [ ] 12.4 Panneau d'Architect : une ligne par valeur, aperçu de la réponse choisie, chemin de la variable visée pour un lien entre dossiers, question des composants cochée d'avance avec son effet, nom du mode masqué quand la collection n'en a qu'un, nombre de styles compté comme dans Figma, titre du dossier à deux noms, carte des paires peu contrastées. Galerie et test jusqu'à l'écriture. Dépend de : 12.1, 12.3. Agent : Codex, relu par la conversation principale.
+- 12.3 Retirée le 28 décembre, avec l'accord du mainteneur : la carte des paires peu contrastées en mode Tokens. Une variable ne prouve pas la superposition de deux couleurs. C49 la prouve par les calques d'un composant : étape 13.
+- [ ] 12.4 Panneau d'Architect : une ligne par valeur, aperçu de la réponse choisie, chemin de la variable visée pour un lien entre dossiers, question des composants cochée d'avance avec son effet, nom du mode masqué quand la collection n'en a qu'un, nombre de styles compté comme dans Figma, titre du dossier à deux noms. Galerie et test jusqu'à l'écriture. Dépend de : 12.1. Agent : Codex, relu par la conversation principale.
 - [ ] 12.5 (mainteneur) Valider les textes nouveaux. Dépend de : 12.4.
 - [ ] 12.6 Rejeu du rapport, suites, versions, publication, `npm run build:plugin -- architect`. Dépend de : 12.2, 12.4, 12.5.
 - [ ] 12.7 (mainteneur) Recette dans Figma sur la library de référence. Dépend de : 12.6.
+
+## Étape 13. Contraste du texte dans tous les modes
+
+En structure libre, C49 mesure un texte sur le fond peint dans le composant, dans le mode que le calque force ou hérite, sinon dans le mode par défaut de la collection. Un texte illisible dans un autre mode ne donne aucune carte.
+
+- [ ] 13.1 Compter, sans rien publier, les cartes et le temps d'analyse que la mesure de tous les modes ajoute sur un composant réel de la library de référence. Trop de cartes : C49 reste tel quel. Dépend de : 12.6.
+- [ ] 13.2 C49 mesure la même paire dans tous les modes que ses couleurs atteignent. La carte reste à vérifier et cite les modes sous le seuil. Le fichier ne dit pas dans quels modes le composant sert. Dépend de : 13.1.
