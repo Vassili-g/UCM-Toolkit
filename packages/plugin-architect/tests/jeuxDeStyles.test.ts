@@ -270,7 +270,7 @@ test('sans proposition retenue, la carte du style garde sa phrase et son bouton 
   const constat = { ...ecarts(message)[0], correction: undefined };
   const { lue, carte, texte } = await carteDe(constat, [constat]);
   assert.equal(lue.groupe, 'textes');
-  for (const phrase of ['La graisse de ce style est ', 'Regular', '. Les autres styles nommés Titre/Grand ont la graisse ', 'Bold', 'La graisse de Tablette/Titre/Grand diffère', 'Changez la graisse du style dans Figma ou gardez la valeur actuelle.']) {
+  for (const phrase of ['Le style de police de ce style est ', 'Regular', '. Les autres styles nommés Titre/Grand ont le style de police ', 'Bold', 'Le style de police de Tablette/Titre/Grand diffère', 'Changez le style de police du style dans Figma ou gardez la valeur actuelle.']) {
     assert.ok(texte.includes(phrase), phrase);
   }
   assert.ok(texte.includes('Tablette / Titre / Grand'));
@@ -288,7 +288,7 @@ test('une graisse liée se dit par sa variable, trois valeurs différentes ne d�
   const { message } = await lire({ choixDesJeux: () => ({ ...choisi, espaces: false }), styles: async () => styles });
   assert.equal(ecarts(message).length, 3);
   const premiere = await carteDe(ecarts(message)[0], message.constats);
-  for (const phrase of ['La graisse de ce style est ', 'liée à ', 'Texte/graisse/bold', '. Les styles nommés Titre/Grand n’ont pas la même graisse.']) assert.ok(premiere.texte.includes(phrase), phrase);
+  for (const phrase of ['Le style de police de ce style est ', 'lié à ', 'Texte/graisse/bold', '. Les styles nommés Titre/Grand n’ont pas le même style de police.']) assert.ok(premiere.texte.includes(phrase), phrase);
   assert.equal(premiere.texte.includes('Les autres styles'), false);
 });
 
@@ -330,7 +330,7 @@ test('les champs arrivent décochés avec leur compte ; cocher envoie la demande
   const b = await bancDeLaConfiguration(); b.configurer(); b.onglet('Library').clic();
   b.recevoir({ jeux, champsDesJeux, choixDesJeux: SANS_CHOIX_DE_JEUX, espaces: 4 });
   const champs = b.panneau().querySelectorAll('.config-champ');
-  assert.deepEqual(champs.map((ligne) => ligne.querySelector('.config-phrase')!.textContent), ['Police', 'Graisse']);
+  assert.deepEqual(champs.map((ligne) => ligne.querySelector('.config-phrase')!.textContent), ['Police', 'Style de police']);
   assert.deepEqual(champs.map((ligne) => ligne.querySelector('input')!.checked), [false, false]);
   champs[1].querySelector('input')!.clic();
   assert.deepEqual(envoyes.at(-1), { type: 'ranger-champ-de-jeu', champ: 'graisse', coche: true });

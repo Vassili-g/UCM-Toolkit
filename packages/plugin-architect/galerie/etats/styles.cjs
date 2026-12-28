@@ -301,7 +301,7 @@ const ETATS = [
     existe: true, atteinte: ouvrirDesPaires([COMPARER]),
   },
   {
-    id: 't-jeux-de-styles-hors-ucm', titre: 'Jeu de styles et texte avec une espace, à vérifier', quand: 'Graisse est cochée pour les jeux de styles, la règle des espaces est cochée ; Tablette/Titre/Grand est en Regular, Bureau et Mobile en Bold ; Contenu/bouton/envoyer finit par une espace en mode Clair.',
+    id: 't-jeux-de-styles-hors-ucm', titre: 'Jeu de styles et texte avec une espace, à vérifier', quand: 'Style de police est coché pour les jeux de styles, la règle des espaces est cochée ; Tablette/Titre/Grand est en Regular, Bureau et Mobile en Bold ; Contenu/bouton/envoyer finit par une espace en mode Clair.',
     regarder: 'Textes compte deux cartes à vérifier. La première nomme Tablette / Titre / Grand : « La graisse de ce style est Regular. Les autres styles nommés Titre/Grand ont la graisse Bold. », le geste « Changez la graisse du style dans Figma. Pour conserver cette différence, cliquez sur « Garder cette différence ». » et le seul bouton Garder cette différence. La seconde nomme la variable Contenu / bouton / envoyer : « Le texte de cette variable finit par une espace dans le mode Clair. », le geste « Retirez l’espace dans la fenêtre Variables ou cliquez sur « Garder cette espace » si elle est voulue » et le bouton Garder cette espace, sous « Voir la variable » en tête. Aucune pastille de collection ni de rôle, aucun bouton Ignorer, aucune case.',
     existe: true, atteinte: ouvrirDesJeux(),
   },

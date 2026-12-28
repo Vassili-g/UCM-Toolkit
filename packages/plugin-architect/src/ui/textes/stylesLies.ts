@@ -5,21 +5,11 @@
  */
 import { enListe, type ChampDeJeu } from '@ucm-kit/core/controles';
 
+import { TEXTES_STRUCTURE } from './structure';
 import { TEXTES_STYLES } from './stylesEnDur';
 
 /** Le libellé d'un champ du kit (« taille ») en tête de ligne, avec l'ombre quand le style en lie plusieurs. */
 const nomDuChamp = (libelle: string, effet?: number): string => TEXTES_STYLES.avecLOmbre(`${libelle.charAt(0).toLocaleUpperCase('fr')}${libelle.slice(1)}`, effet);
-
-/** La propriété qui diffère des autres styles de même nom, avec le pronom qui la reprend. */
-const PROPRIETES: Readonly<Record<ChampDeJeu, readonly [string, 'celle' | 'celui']>> = {
-  famille: ['La police', 'celle'],
-  graisse: ['Le style de police', 'celui'],
-  taille: ['La taille', 'celle'],
-  interligne: ['L’interligne', 'celui'],
-  espacement: ['L’espacement des lettres', 'celui'],
-  'espacement-des-paragraphes': ['L’espacement des paragraphes', 'celui'],
-  'retrait-des-paragraphes': ['Le retrait des paragraphes', 'celui'],
-};
 
 export const TEXTES_STYLES_LIES = {
   // La ligne des modes de la page Library (P58 8.9), et la ligne d'un dossier, que les nuances d'une règle d'alias reprennent.
@@ -50,7 +40,10 @@ export const TEXTES_STYLES_LIES = {
   choisirLaVariable: 'Choisissez la variable dans le panneau du style de Figma.',
   valeurEtStyles: (valeur: string, styles: readonly string[]): string => `${valeur} (${styles.join(', ')})`,
   valeurs: (valeurs: readonly string[]): string => valeurs.join(' ; '),
-  differeDesAutres: (cle: ChampDeJeu, nom: string): string => `${PROPRIETES[cle][0]} de ce style diffère de ${PROPRIETES[cle][1]} des autres styles nommés ${nom}.`,
+  differeDesAutres: (cle: ChampDeJeu, nom: string): string => {
+    const { sujet, lie } = TEXTES_STRUCTURE.jeuDeStyles.champs[cle];
+    return `${sujet} de ce style diffère de ${lie.startsWith('liée') ? 'celle' : 'celui'} des autres styles nommés ${nom}.`;
+  },
   automatique: 'Automatique',
   nomDuChamp,
   titre: (style: string): string => `UCM Exporter ne peut pas publier ${style}`,

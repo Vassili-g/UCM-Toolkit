@@ -67,8 +67,9 @@ export interface CarteDeQuestion {
   readonly groupe: string | null;
   /** Présent pour une cible de question à champ libre : la carte montre un champ au lieu des boutons de candidats. */
   readonly saisie?: { readonly type: string };
-  /** Les layers que Sélectionner vise, quand ce ne sont pas ceux du constat : ceux de la cible. */
+  /** Les layers que Sélectionner vise et les variantes que la ligne Où cite, quand ce ne sont pas ceux du constat : ceux de la cible. */
   readonly layers?: readonly string[];
+  readonly variants?: readonly string[];
   /** Aucune réponse n'est cochée d'avance (C32 sans candidat recommandé, C104, C105) : `principal.reponse` ne vaut rien et cocher un radio répond. */
   readonly aChoisir?: true;
 }
@@ -294,7 +295,7 @@ function carteDeSaisie(constat: Constat, rang: number, cible: CibleDeSaisie, con
       TEXTES.aFaireDuComposant.noteDeRenommage,
     ].filter((phrase) => phrase !== '').join(' '),
     principal: { libelle: T.boutonRenommer, reponse: '' }, autres: [],
-    proche: false, groupe: null, saisie: { type: cible.type }, layers: cible.layers,
+    proche: false, groupe: null, saisie: { type: cible.type }, layers: cible.layers, variants: cible.variants,
   };
 }
 

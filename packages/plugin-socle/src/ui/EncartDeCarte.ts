@@ -196,6 +196,7 @@ function creerContenuDObjet(donnee: LigneDObjet, textes: TextesDeCarte, gestes: 
     bouton.type = 'button';
     bouton.className = 'btn-texte';
     bouton.disabled = action.inactive === true;
+    if (action.nomAccessible !== undefined) bouton.setAttribute('aria-label', action.nomAccessible);
     bouton.addEventListener('click', evenement => {
       evenement.preventDefault();
       evenement.stopPropagation();

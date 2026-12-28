@@ -37,10 +37,11 @@ export function layersDuGroupe(groupe: GroupeDeQuestions): readonly string[] {
 export function carteDeQuestionCommune(groupe: GroupeDeQuestions, contexte: ContexteDeQuestions, options: OptionsDeQuestion): CarteDeConstat {
   const { carte } = groupe;
   const { constat } = carte;
-  const noms = [...new Set(groupe.cartes.flatMap((membre) => membre.constat.variants))].map((id) => contexte.variants.find((variant) => variant.id === id)?.nom ?? id);
+  const noms = [...new Set(groupe.cartes.flatMap((membre) => membre.variants ?? membre.constat.variants))].map((id) => contexte.variants.find((variant) => variant.id === id)?.nom ?? id);
   const variantes = mentionDesVariants(contexte.composant, contexte.variants, noms);
-  const nom = contexte.layers.get(constat.layers[0]) ?? String(constat.faits.calque ?? 'layer');
-  const layer = lireLaMentionDuLayer(constat.faits) ?? carte.titre.flatMap((morceau) => typeof morceau !== 'string' && 'mention' in morceau && morceau.mention.sorte === 'layer' ? [morceau.mention] : [])[0] ?? mentionDuLayerNomme(nom);
+  const nom = contexte.layers.get((carte.layers ?? constat.layers)[0]) ?? String(constat.faits.calque ?? 'layer');
+  // Une cible de saisie nomme son layer dans son titre ; les faits ne portent que celui du constat.
+  const layer = (carte.saisie === undefined ? lireLaMentionDuLayer(constat.faits) : null) ?? carte.titre.flatMap((morceau) => typeof morceau !== 'string' && 'mention' in morceau && morceau.mention.sorte === 'layer' ? [morceau.mention] : [])[0] ?? mentionDuLayerNomme(nom);
   // C32 (P55) : la question porte sur le composant entier, citée seule dans la ligne Où.
   const questionDeMot = estUneQuestionDeMot(constat);
   const composantSeul = mentionDesVariants(contexte.composant, [], [contexte.composant]);

@@ -161,7 +161,7 @@ export const TEXTES = {
       : `Le style ${nom} a ${enLettres(versions)} versions, dont ${styles}.`,
   champsAComparer: (nom: string, premier: string, dernier: string): string => `Cochez les propriétés à comparer d’un écran à l’autre. Si Police est cochée, Architect signale un ${nom} en Inter dans ${premier} et en Arial dans ${dernier}.`,
   nomDuChamp: {
-    famille: 'Police', graisse: 'Graisse', taille: 'Taille', interligne: 'Interligne', espacement: 'Espacement des lettres',
+    famille: 'Police', graisse: 'Style de police', taille: 'Taille', interligne: 'Interligne', espacement: 'Espacement des lettres',
     'espacement-des-paragraphes': 'Espacement des paragraphes', 'retrait-des-paragraphes': 'Retrait des paragraphes',
   } as Readonly<Record<string, string>>,
   detailDuChamp: (differents: number, sur: number): string => (differents === 0 ? 'aucun style' : `${differents} ${differents === 1 ? 'style' : 'styles'} sur ${sur}`),

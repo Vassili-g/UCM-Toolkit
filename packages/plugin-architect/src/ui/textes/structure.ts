@@ -145,7 +145,7 @@ export const TEXTES_STRUCTURE = {
     /** Pour chaque champ : sujet de la phrase, complément, « le même » et participe de « lié à ». */
     champs: {
       famille: { sujet: 'La police', complement: 'la police', meme: 'la même police', lie: 'liée à ' },
-      graisse: { sujet: 'La graisse', complement: 'la graisse', meme: 'la même graisse', lie: 'liée à ' },
+      graisse: { sujet: 'Le style de police', complement: 'le style de police', meme: 'le même style de police', lie: 'lié à ' },
       taille: { sujet: 'La taille', complement: 'la taille', meme: 'la même taille', lie: 'liée à ' },
       interligne: { sujet: 'L’interligne', complement: 'l’interligne', meme: 'le même interligne', lie: 'lié à ' },
       espacement: { sujet: 'L’espacement des lettres', complement: 'l’espacement des lettres', meme: 'le même espacement des lettres', lie: 'lié à ' },

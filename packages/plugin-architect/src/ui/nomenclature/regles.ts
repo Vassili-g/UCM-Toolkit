@@ -8,11 +8,12 @@ import { creerRangee } from 'ucm-plugin-socle/src/ui/CarteCochable';
  * terme (lot U4b) se branchent sur les deux rappels que `monterRegles` rend. En bas de page, un lien discret
  * télécharge le détail du vocabulaire (demande `diagnostic`).
  */
-import { CONVENTIONS, REGISTRE_CASSES, REGISTRE_SEPARATEURS, collectionUcmReconnue, libelleDuTerme, termeRetenu, type Convention } from '@ucm-kit/core/referentiel';
+import { collectionUcmReconnue } from '@ucm-kit/core/referentiel';
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
 import { creerChevron } from 'ucm-plugin-socle/src/ui/Chevron';
 import { ORIGINES_DE_FILTRE, PLACES_DE_TERMES, TRIS_DE_TERMES, TYPES_DE_TERMES } from '../../messages/nomenclature';
 import type { Bilan, LigneVue, OrigineDeFiltre, PlaceDuTerme, SectionDeTermes, TermeDeListe, TriDeTermes, TypeDeTerme } from '../../messages/nomenclature';
+import { textesDeConvention } from './aAppliquer';
 import type { Coquille } from './coquille';
 import { creerIconeDeType } from './icones';
 import { fusionnerLesTextes } from './lignes';
@@ -59,16 +60,6 @@ export interface ReglesMontees {
   surChoisirUnTerme(rappel: (terme: TermeDeListe) => void): void;
   /** Désigne le terme dont la feuille est ouverte, ou aucun : sa ligne prend l'apparence choisie. */
   designerLeTerme(mot: string | null): void;
-}
-
-/** Le spécimen et le libellé français d'une convention ; hors registre, la casse et le séparateur disent les deux. */
-function textesDeConvention(convention: Convention): { readonly specimen: string; readonly libelle: string } {
-  const connue = CONVENTIONS.find(({ convention: autre }) => autre.casse === convention.casse && autre.separateur === convention.separateur);
-  if (connue) return { specimen: connue.specimen.fr, libelle: connue.libelle.fr };
-  const casse = termeRetenu(REGISTRE_CASSES, convention.casse);
-  const separateur = termeRetenu(REGISTRE_SEPARATEURS, convention.separateur);
-  const texte = `${casse ? libelleDuTerme(casse, 'fr') : convention.casse} · ${(separateur ? libelleDuTerme(separateur, 'fr') : convention.separateur).toLowerCase()}`;
-  return { specimen: texte, libelle: texte };
 }
 
 /** Une section titrée : le titre et sa phrase, une action à droite du titre si elle existe. */

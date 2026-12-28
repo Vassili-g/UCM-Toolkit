@@ -48,6 +48,17 @@ test('répondue, la carte garde ses radios et reçoit l’encart de sa correctio
   assert.deepEqual(annulations, ['a5']);
 });
 
+test('chaque carte d’un renommage cite la variante et le layer de sa cible (audit architect-ui-analyse-panneaux-005)', () => {
+  poserLeDom();
+  const deux: ContexteDeQuestions = { ...contexte, variants: [{ id: 'v1', nom: 'State=default' }, { id: 'v2', nom: 'State=hover' }], layers: new Map([['L1', 'Frame 12'], ['L2', 'Group 2']]) };
+  const cible = (rang: number, nom: string) => ({ type: 'FRAME', layers: [`L${rang}`], variants: [`v${rang}`], noms: [nom], presents: [] });
+  const constat: Constat = { ...A5, id: 'nom:deux', code: 'C89', faits: {}, variants: ['v1', 'v2'], layers: ['L1', 'L2'], question: { id: 'nom:deux', candidats: [], saisie: { cibles: [cible(1, 'Frame 12'), cible(2, 'Group 2')] } } };
+  const cartes = cartesDeQuestion(constat, deux).map((carte) => JSON.stringify(questions.carteDeQuestionCommune(regrouperLesCartes([carte], {})[0], deux, { selectionnes: [], inactif: false, plusTard: false })));
+  assert.equal(cartes.length, 2);
+  assert.match(cartes[0], /default/); assert.match(cartes[0], /Frame 12/); assert.doesNotMatch(cartes[0], /hover|Group 2/);
+  assert.match(cartes[1], /hover/); assert.match(cartes[1], /Group 2/); assert.doesNotMatch(cartes[1], /default|Frame 12/);
+});
+
 for (const code of ['C89', 'C90', 'C91'] as const) test(`${code} conserve sa saisie sur la carte commune après redessin et refus`, () => {
   poserLeDom();
   const constat: Constat = { ...A5, id: `nom:${code}`, code, faits: {}, question: { id: `nom:${code}`, candidats: [], saisie: { cibles: [{ type: 'FRAME', layers: ['L1'], variants: ['v1'], noms: ['Frame 3'], presents: [], propose: 'contour' }] } } };

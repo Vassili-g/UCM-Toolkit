@@ -69,19 +69,18 @@ export function poserLeTexte(element: HTMLElement, texte: string): void {
   );
 }
 
-function libelleDeConvention(convention: Convention): string {
+/** Le spécimen et le libellé français d'une convention ; hors registre, la casse et le séparateur disent les deux. */
+export function textesDeConvention(convention: Convention): { readonly specimen: string; readonly libelle: string } {
   const connue = CONVENTIONS.find(({ convention: autre }) => autre.casse === convention.casse && autre.separateur === convention.separateur);
-  if (connue) return connue.libelle.fr;
+  if (connue) return { specimen: connue.specimen.fr, libelle: connue.libelle.fr };
   const casse = termeRetenu(REGISTRE_CASSES, convention.casse);
   const separateur = termeRetenu(REGISTRE_SEPARATEURS, convention.separateur);
-  return `${casse ? libelleDuTerme(casse, 'fr') : convention.casse} · ${(separateur ? libelleDuTerme(separateur, 'fr') : convention.separateur).toLowerCase()}`;
+  const texte = `${casse ? libelleDuTerme(casse, 'fr') : convention.casse} · ${(separateur ? libelleDuTerme(separateur, 'fr') : convention.separateur).toLowerCase()}`;
+  return { specimen: texte, libelle: texte };
 }
 
 /** L'écriture d'une convention dans la tête d'une carte : son spécimen du kit, ou son libellé quand la convention n'y figure pas. */
-export function specimenDeConvention(convention: Convention): string {
-  const connue = CONVENTIONS.find(({ convention: autre }) => autre.casse === convention.casse && autre.separateur === convention.separateur);
-  return connue ? connue.specimen.fr : libelleDeConvention(convention);
-}
+export const specimenDeConvention = (convention: Convention): string => textesDeConvention(convention).specimen;
 
 /** Le détail d'une carte sous sa tête, d'après la règle du groupe. */
 function detailDuGroupe(groupe: GroupeVue): string {

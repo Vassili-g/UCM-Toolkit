@@ -282,8 +282,8 @@ export const ARCHETYPES: readonly CarteDeGalerie[] = [
       encart: {
         forme: 'choix', titre: 'Réponses',
         reponses: [
-          reponse('noir', [t('Garder le texte noir')], { meta: '5,7:1', apercu: { forme: 'exemple', fond: '#3b82f6', encre: '#000000' } }),
-          reponse('blanc', [t('Passer au texte blanc')], { meta: '3,7:1', apercu: { forme: 'exemple', fond: '#3b82f6', encre: '#ffffff' } }),
+          reponse('noir', [t('Garder le texte noir')], { meta: '5,70:1', apercu: { forme: 'exemple', fond: '#3b82f6', encre: '#000000' } }),
+          reponse('blanc', [t('Passer au texte blanc')], { meta: '3,67:1', apercu: { forme: 'exemple', fond: '#3b82f6', encre: '#ffffff' } }),
         ],
         propose: 'noir',
       },
@@ -393,7 +393,7 @@ export const ETATS: readonly CarteDeGalerie[] = [
 
 const E_MOT_DE_PASSE = variante('Champ de saisie', { Size: 'Extra Large', State: 'focus visible', Type: 'password', Icon: 'leading and trailing' });
 const E_DOUZE = variantes('Puce', 12);
-const E_JAUGE = variantes('Jauge', 3);
+const E_JAUGE = variantes('Jauge', 2);
 
 const voir = (enfoncee: boolean): CarteDeConstat['actions'] => [
   { id: 'voir', libelle: 'Voir la variable', signe: 'voir-dans-le-tableau', enfoncee, nomAccessible: 'Voir la variable pastille/color/info/background dans le tableau' },
@@ -429,7 +429,7 @@ export const EPREUVES: readonly CarteDeGalerie[] = [
   {
     id: 'e-modele', titre: 'Correction par modèle, valeurs longues', source: 'épreuve',
     carte: {
-      id: 'e-modele', tete: { gabarit: 'modele' }, meta: '3 liaisons',
+      id: 'e-modele', tete: { gabarit: 'modele' }, meta: '2 liaisons',
       ou: [E_JAUGE, layer('Cadre')],
       encart: {
         forme: 'valeurs', titreAvant: AUJOURDHUI, titreApres: 'Après', titreQui: 'Variante', cases: true,
@@ -451,7 +451,7 @@ export const EPREUVES: readonly CarteDeGalerie[] = [
         lignes: [
           { gauche: mode('Light'), fond: '#ffffff', encre: '#1a1a1a', ratio: '17,40:1', tenu: true },
           { gauche: mode('Dark'), fond: '#000000', encre: '#1a1a1a', ratio: '1,20:1', tenu: false, courante: true },
-          { gauche: mode('Apicil', 'Brands'), fond: '#0b3d91', encre: '#ffffff', ratio: '10,12:1', tenu: true },
+          { gauche: mode('Apicil', 'Brands'), fond: '#0b3d91', encre: '#ffffff', ratio: '10,04:1', tenu: true },
         ],
       },
       actions: actions('Sélectionner', 'Ignorer ce layer'),
@@ -483,8 +483,8 @@ const exemple = (encre: string, fond: string, contraste: string) => ({ exemple: 
 const TEXTES_SUR_FOND: EncartDObjets = {
   forme: 'objets',
   lignes: [
-    { id: 'info', nom: [m(token('banniere/info/texte'))], nomAccessible: 'banniere info texte', detail: 'Light et Dark', avant: exemple('#8ab4f8', '#e8f0fe', '1,9:1') },
-    { id: 'alerte', nom: [m(token('banniere/alerte/texte'))], nomAccessible: 'banniere alerte texte', detail: 'Light', avant: exemple('#f4b400', '#fef7e0', '1,7:1') },
+    { id: 'info', nom: [m(token('banniere/info/texte'))], nomAccessible: 'banniere info texte', detail: 'Light et Dark', avant: exemple('#8ab4f8', '#e8f0fe', '1,83:1') },
+    { id: 'alerte', nom: [m(token('banniere/alerte/texte'))], nomAccessible: 'banniere alerte texte', detail: 'Light', avant: exemple('#f4b400', '#fef7e0', '1,72:1') },
   ],
 };
 
@@ -492,7 +492,7 @@ const REPONSES_DE_TEXTE: EncartDeCarte = {
   forme: 'choix',
   titre: 'Quel texte écrire ?',
   reponses: [
-    reponse('fonce', [t('Le texte foncé')], { meta: '7,2:1' }),
+    reponse('fonce', [t('Le texte foncé')], { meta: '7,20:1' }),
     reponse('garder', [t('Garder les textes')]),
   ],
   propose: 'fonce',

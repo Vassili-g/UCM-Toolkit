@@ -805,6 +805,10 @@ test('les réponses permanentes restent visibles après les trois premières', (
   const lignes=a.querySelectorAll('.carte-constat-reponse');
   assert.deepEqual(lignes.map(l=>l.hidden),[false,false,false,true,false,false]);
 });
+test('le bouton d’une ligne d’objet porte le nom accessible de son action (audit socle-interface-et-travailleurs-003)', () => {
+  const a = creer({ id: 'lignes', tete: { gabarit: 'question' }, ou: [], objets: { forme: 'objets', lignes: ['a', 'b'].map((id) => ({ id, nom: [morceauTexte(id)], nomAccessible: id, action: { id, libelle: 'Choisir', nomAccessible: `Choisir : ${id}` } })) } });
+  assert.deepEqual(a.querySelectorAll('button').filter((b) => b.textContent === 'Choisir').map((b) => b.getAttribute('aria-label')), ['Choisir : a', 'Choisir : b']);
+});
 test('une paire de pastilles ne dessine aucun échantillon de texte',()=>{
   const a=creer({id:'couleurs',tete:{gabarit:'question'},ou:[],objets:{forme:'objets',lignes:[{id:'p',nom:[morceauTexte('a et b')],nomAccessible:'a et b',avant:{paire:{couleurs:['#000000','#FFFFFF'],contraste:'21,0'}}}]}});
   assert.equal(a.querySelectorAll('.carte-constat-exemple').length,0);

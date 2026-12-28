@@ -57,6 +57,7 @@ test('choisir la variable de la ligne sombre, valider : la carte se redessine av
   const b = await modeTokensDuFichier(catalogueDe(brute('ton/a', '#112233'), brute('ton/b', '#445566'), brute('ton/c', '#778899'), deuxModes('carte/a', '#112233', '#445566')), { regles: [regle] });
   const boutons = b.cartes()[0].querySelectorAll('button').filter((candidat) => candidat.textContent === 'Choisir la variable');
   assert.equal(boutons.length, 2, 'une action par ligne');
+  assert.deepEqual(boutons.map((bouton) => bouton.getAttribute('aria-label')), ['Choisir la variable : a, clair → Teintes/ton/a', 'Choisir la variable : a, sombre → Teintes/ton/b'], 'chaque bouton nomme sa ligne');
   boutons[1].clic();
   b.repondre(b.cartes()[0], 'ton/c');
   b.bouton(b.cartes()[0], 'Valider').clic();
