@@ -131,7 +131,7 @@ export const GABARITS: Readonly<Record<NomDeFamille, Gabarit>> = {
     ...sous(`${SOUS_LES_INSTANCES}.liaisons.*`, 'champ', 'indice', 'illisible', 'variable.cle', 'variable.nom'),
     ...sous(`${SOUS_LES_INSTANCES}.texte.plages.*`, ...CHAMPS_DE_PLAGE_MESUREE),
     ...sous(`${SOUS_LES_INSTANCES}.texte.plages.*.liaisons.*`, 'champ', 'indice', 'illisible', 'variable.cle', 'variable.nom'),
-    // En structure libre (`catalogue.architecture`), le contraste d'un texte lit le mode par défaut de chaque collection et ne remplace aucun fond (P46, 5.5).
+    // En structure libre (`catalogue.architecture`), le contraste d'un texte lit tous les modes, celui par défaut d'abord, et ne remplace aucun fond (P46, 5.5 ; P58, 13.2).
     ...sous('catalogue.collections.*', 'cle', 'nom', 'role', 'etat', 'modes', 'modeParDefaut'), ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'type', 'etat', 'valeurs'),
     'catalogue.architecture', 'catalogue.fondsDElevation', 'catalogue.fondDeLaPageFigma',
     // La fonction du composant déclarée en structure libre : clic de C52, focus et anneau de C50, valeur désactivée de C53 (P46, 5.15).

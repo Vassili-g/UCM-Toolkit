@@ -67,7 +67,7 @@ test('grand texte de 24 px : 3,5:1 passe, 2,5:1 échoue au seuil de 3:1', () => 
   assert.equal(echec.faits.usage, 'grand-texte');
 });
 
-test('texte lié : la valeur se lit dans le mode par défaut de la collection, ou dans le mode que le calque force ; une valeur non lue est une limite', () => {
+test('texte lié : la valeur se lit dans chaque mode de la collection, ou dans le seul mode que le calque force ; une valeur non lue est une limite', () => {
   const liaison = { champ: 'fills', indice: 0, porteur: 't', variable: { id: 'v', cle: 'vk', nom: 'texte', collection: 'ck', distante: false } };
   const collection = (modeParDefaut: string): CatalogueDeReference['collections'][number] => ({
     cle: 'ck', nom: 'couleurs', role: null, etat: 'lue', modeParDefaut, modes: [{ id: 'clair', nom: 'Clair' }, { id: 'sombre', nom: 'Sombre' }],
@@ -76,7 +76,14 @@ test('texte lié : la valeur se lit dans le mode par défaut de la collection, o
     ({ cle: 'vk', nom: 'texte', collection: 'ck', type: 'COLOR', etat: 'presente', valeurs });
   const lie = (over: Partial<LayerLu> = {}) => releve([variant('a', [cadre('r', null), cadre('p', 'r', [peinture('fills', gris(1))]), texte([peinture('fills', gris(0.5))], 14, over, 400, [liaison])])]);
   const valeurs = { clair: { valeur: gris(0) }, sombre: { valeur: gris(0.9) } };
-  assert.deepEqual(controlerLAccessibilite(lie(), catalogue(true, { collections: [collection('clair')], variables: [variable(valeurs)] }), { niveau: 'AA' }), []);
+  // Lisible dans le mode par défaut, illisible dans l'autre (P58, 13.2) : la carte cite le mode sous le seuil.
+  const [autreMode, ...autres] = mesures(controlerLAccessibilite(lie(), catalogue(true, { collections: [collection('clair')], variables: [variable(valeurs)] }), { niveau: 'AA' }));
+  assert.deepEqual(autres, []);
+  assert.deepEqual([autreMode.type, autreMode.faits.premierPlan, autreMode.faits.autresModes], ['verifier', '#E6E6E6', 0]);
+  assert.match(String(autreMode.faits.mode), /Sombre/);
+  assert.match(JSON.stringify(phraseDeConstat(autreMode, contexteDePhrase)!.quoi), /1,24:1 en .*Sombre.* sur son fond/);
+  // Le calque force le mode lisible : l'autre mode ne l'atteint jamais.
+  assert.deepEqual(controlerLAccessibilite(lie({ modesExplicites: { couleurs: 'Clair' } }), catalogue(true, { collections: [collection('sombre')], variables: [variable(valeurs)] }), { niveau: 'AA' }), []);
   const [sombre] = mesures(controlerLAccessibilite(lie(), catalogue(true, { collections: [collection('sombre')], variables: [variable(valeurs)] }), { niveau: 'AA' }));
   assert.equal(sombre.faits.premierPlan, '#E6E6E6');
   const [force] = mesures(controlerLAccessibilite(lie({ modesExplicites: { couleurs: 'Sombre' } }), catalogue(true, { collections: [collection('clair')], variables: [variable(valeurs)] }), { niveau: 'AA' }));

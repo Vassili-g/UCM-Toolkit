@@ -153,8 +153,10 @@ C49 mesure seulement les calques `TEXT`, sur le fond que `fondsPeintsSous` prouv
 dans le composant : frères plus bas et ancêtres peints. Ni la page du thème ni la
 page Figma ne remplacent un fond ; un fond qui ne couvre pas, un dégradé, une
 image, un mode de fusion ou un calque non lu donne la limite d'aujourd'hui. Une
-peinture liée se lit dans le mode que le calque force ou hérite, sinon dans le
-mode par défaut de la collection. Les seuils sont ceux du WCAG sans rôle (4,5:1,
+peinture liée se lit dans le mode que le calque force ou hérite. Sinon, elle se
+lit dans chaque mode des collections que ses couleurs atteignent, le mode par
+défaut d'abord, car le fichier ne dit pas dans quel mode le composant sert. La
+carte cite le pire mode et compte les autres modes sous le seuil. Les seuils sont ceux du WCAG sans rôle (4,5:1,
 3:1 pour le grand texte) : `SEUILS_PAR_ROLE` et les garanties de paires ne
 s'appliquent pas. Le constat est `verifier`, car aucun mot ne désigne une
 variante inactive : toutes se mesurent, et la carte dit « Une variante inactive

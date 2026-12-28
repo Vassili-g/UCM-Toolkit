@@ -188,12 +188,12 @@ Retour de la recette 11.12, le 27 décembre : le panneau garde trop de cartes. T
 - 12.3 Retirée le 28 décembre, avec l'accord du mainteneur : la carte des paires peu contrastées en mode Tokens. Une variable ne prouve pas la superposition de deux couleurs. C49 la prouve par les calques d'un composant : étape 13.
 - [x] 12.4 (12ad2a40e) Panneau d'Architect : une ligne par valeur, aperçu de la réponse choisie, chemin de la variable visée pour un lien entre dossiers, question des composants cochée d'avance avec son effet, nom du mode masqué quand la collection n'en a qu'un, nombre de styles compté comme dans Figma, titre du dossier à deux noms. Galerie et test jusqu'à l'écriture. Dépend de : 12.1. Agent : Codex, relu par la conversation principale.
 - [x] 12.5 (85071531e) (mainteneur) Valider les textes nouveaux. Validés le 28 décembre. Dépend de : 12.4.
-- [ ] 12.6 Rejeu du rapport, suites, versions, publication, `npm run build:plugin -- architect`. Dépend de : 12.2, 12.4, 12.5.
+- [x] 12.6 (cb9882ad1) Rejeu du rapport, suites, versions, publication, `npm run build:plugin -- architect`. Dépend de : 12.2, 12.4, 12.5.
 - [ ] 12.7 (mainteneur) Recette dans Figma sur la library de référence. Dépend de : 12.6.
 
 ## Étape 13. Contraste du texte dans tous les modes
 
 En structure libre, C49 mesure un texte sur le fond peint dans le composant, dans le mode que le calque force ou hérite, sinon dans le mode par défaut de la collection. Un texte illisible dans un autre mode ne donne aucune carte.
 
-- [ ] 13.1 Compter, sans rien publier, les cartes et le temps d'analyse que la mesure de tous les modes ajoute sur un composant réel de la library de référence. Trop de cartes : C49 reste tel quel. Dépend de : 12.6.
+- [x] 13.1 (mesuré le 28 décembre sur une capture du Button des tests UCM, 2 273 calques, en structure libre : 6 cartes avant et après, dont une passe de 2,29:1 à 1,99:1 en Dark ; l'étape du contraste reste vers 22 ms) Compter, sans rien publier, les cartes et le temps d'analyse que la mesure de tous les modes ajoute sur un composant réel de la library de référence. Trop de cartes : C49 reste tel quel. Dépend de : 12.6.
 - [ ] 13.2 C49 mesure la même paire dans tous les modes que ses couleurs atteignent. La carte reste à vérifier et cite les modes sous le seuil. Le fichier ne dit pas dans quels modes le composant sert. Dépend de : 13.1.

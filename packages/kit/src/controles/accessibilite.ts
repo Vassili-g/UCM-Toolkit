@@ -486,7 +486,8 @@ function modeEffectif(variant: VariantLu, collection: CollectionDuCatalogue): st
 
 /**
  * Les modes qu'un calque affiche en structure libre tant qu'il n'en force aucun : le mode par défaut de chaque collection, sinon son
- * premier mode. `combinaisonDuLayer` y superpose les modes que le calque ou ses ancêtres posent. C25 et C49 lisent la même combinaison.
+ * premier mode. `combinaisonDuLayer` y superpose les modes que le calque ou ses ancêtres posent. C25 lit cette combinaison ; C49 part
+ * d'elle et y fait varier les modes des collections que ses couleurs atteignent.
  */
 export function combinaisonDesModesParDefaut(catalogue: CatalogueDeReference): Combinaison {
   const modes = new Map<string, string>();
@@ -498,8 +499,8 @@ export function combinaisonDesModesParDefaut(catalogue: CatalogueDeReference): C
 }
 
 /**
- * Le mode effectif du variant d'abord, puis les autres modes de chaque collection atteinte. En structure libre, la seule combinaison que
- * le calque affiche (`combinaisonDesModesParDefaut`) : le fichier ne dit pas dans quel mode un composant se pose.
+ * Le mode effectif du variant d'abord, puis les autres modes de chaque collection atteinte. En structure libre, le mode par défaut de la
+ * collection d'abord : le fichier ne dit pas dans quel mode un composant se pose, donc tous se mesurent (P58, 13.2).
  * Rend les `limite` premières combinaisons dans l'ordre du produit (la première collection varie le plus lentement) et le
  * nombre total, calculé sans produire le produit : l'espace suit `limite`, pas le produit.
  * Le total est un `Compte` exact : un produit peut dépasser les entiers qu'un flottant représente.
@@ -507,7 +508,7 @@ export function combinaisonDesModesParDefaut(catalogue: CatalogueDeReference): C
 function* combinaisonsDeModes(
   variant: VariantLu, catalogue: CatalogueDeReference, limite: number, cibles: readonly Cible[], sansRepli = false, fondsInconnus?: ReadonlyMap<string, Cause>,
 ): Generator<void, { prises: Combinaison[]; total: Compte }> {
-  if (estEnStructureLibre(catalogue)) return { prises: limite > 0 ? [combinaisonDesModesParDefaut(catalogue)] : [], total: compte(1) };
+  const parDefaut = estEnStructureLibre(catalogue) ? combinaisonDesModesParDefaut(catalogue).modes : null;
   const atteintes = new Map<string, CollectionDuCatalogue>();
   const variables = new Map<string, VariableDuCatalogue[]>();
   const vues = new Set<string>();
@@ -535,7 +536,7 @@ function* combinaisonsDeModes(
   const colonnes: { collection: CollectionDuCatalogue; modes: CollectionDuCatalogue['modes'] }[] = [];
   let total = compte(1);
   for (const collection of atteintes.values()) {
-    const effectif = modeEffectif(variant, collection);
+    const effectif = parDefaut ? parDefaut.get(collection.cle) : modeEffectif(variant, collection);
     const modes = [...collection.modes].sort((a, b) => Number(b.id === effectif) - Number(a.id === effectif));
     if (modes.length === 0) continue;
     colonnes.push({ collection, modes });
@@ -559,7 +560,7 @@ function* combinaisonsDeModes(
   const prises: Combinaison[] = [];
   for (const rang of choisies) {
     yield;
-    const modes = new Map<string, string>();
+    const modes = new Map<string, string>(parDefaut ?? []);
     const etiquettes: string[] = [];
     const sansTheme: string[] = [];
     const sansThemeModes: string[] = [];
