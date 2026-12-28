@@ -8,7 +8,8 @@
  *
  * Chaque message suit un événement du calcul, jamais une minuterie. Deux fils portent des textes distincts, pour qu'une même phrase ne paraisse
  * pas deux fois : la structure (en tête des constats) va de « Lecture des variables… » à « Vérification des variables et des alias… », et les noms
- * (dans la section Noms) vont du compte des variables acquises à « Recherche des termes à harmoniser… ». Une fois la structure affichée, Noms dit
+ * (dans la section Noms) vont de « Vérification des noms… » à « Recherche des termes à harmoniser… » : l'inventaire des noms reprend les
+ * variables du relevé, donc il n'annonce aucune lecture. Une fois la structure affichée, Noms dit
  * « La vérification des noms continue. » tant qu'il n'a pas d'étape plus précise.
  *
  * Il ne parle pas au sandbox : `relancerLesNoms` est injecté, et rend faux quand le fichier n'a pas de bilan.
@@ -29,7 +30,7 @@ export type PartDeLActualisation = 'releve' | 'structure' | 'noms';
 
 /**
  * Le texte de la lecture du relevé en tête des constats : le compte des cibles d'alias à la phase des références, sinon « Lecture des
- * variables… », sans total : le fil des noms compte ces mêmes variables dans la section Noms.
+ * variables… », sans total : l'écran de chargement porte ce compte.
  */
 export function texteDeLaLecture(lecture: Lecture): string {
   return lecture.statut === 'en-cours' && lecture.phase === 'references' ? etapeDeLaLecture(lecture).texte : TEXTES.lectureEnCours;
@@ -77,8 +78,8 @@ export interface Actualisation {
   attendreLesNoms(): void;
   /** Le calcul des noms entre dans une étape (sandbox ou Worker) ; sans effet si les noms ne sont pas attendus. */
   etapeDesNoms(etape: EtapeDesNoms): void;
-  /** L'inventaire des noms compte `lues` variables acquises sur `total` ; le compte s'efface à N sur N. */
-  lectureDesNoms(lues: number, total: number): void;
+  /** L'inventaire des noms avance ; sans effet si les noms ne sont pas attendus. */
+  inventaireDesNoms(): void;
   /** La lecture a échoué ou été annulée. */
   abandonner(): void;
   /** Redessine le message : le texte de progression a pu changer. */
@@ -97,8 +98,8 @@ export function creerActualisation({ panneau, lecture, relancerLesNoms, horloge 
   let numero = 0;
   /** Le relevé est reçu : la structure se vérifie, sans autre événement à suivre avant ses constats. */
   let structureEnVerification = false;
-  /** Les variables acquises par l'analyse des noms ; `null` avant le premier compte. */
-  let acquises: { readonly lues: number; readonly total: number } | null = null;
+  /** L'inventaire des noms a commencé. */
+  let inventaireCommence = false;
   let etapeDesNoms: EtapeDesNoms | null = null;
   const reperes: Repere[] = [];
   function noter(repere: NomDeRepere): void {
@@ -108,12 +109,11 @@ export function creerActualisation({ panneau, lecture, relancerLesNoms, horloge 
 
   const structureAttendue = (): boolean => attendues.has('releve') || attendues.has('structure');
 
-  /** Le texte du fil des noms : l'étape la plus avancée, sinon le compte des variables, sinon la phrase de la structure affichée. */
+  /** Le texte du fil des noms : l'étape la plus avancée, sinon la phrase de la structure affichée. */
   function texteDesNoms(): string | null {
     if (!attendues.has('noms')) return null;
     if (etapeDesNoms === 'questions') return TEXTES.rechercheDesTermes;
-    if (etapeDesNoms === 'lexique') return TEXTES.verificationDesNoms;
-    if (acquises !== null && acquises.total > 0 && acquises.lues < acquises.total) return TEXTES.lectureAvecCompte(acquises.lues, acquises.total);
+    if (etapeDesNoms === 'lexique' || inventaireCommence) return TEXTES.verificationDesNoms;
     return structureAttendue() ? null : TEXTES.verificationDesNomsContinue;
   }
 
@@ -136,7 +136,7 @@ export function creerActualisation({ panneau, lecture, relancerLesNoms, horloge 
       noter('depart');
       attendues = new Set<PartDeLActualisation>(['releve', 'structure']);
       structureEnVerification = false;
-      acquises = null;
+      inventaireCommence = false;
       etapeDesNoms = null;
       debut = horloge();
       suivie = true;
@@ -147,7 +147,7 @@ export function creerActualisation({ panneau, lecture, relancerLesNoms, horloge 
     attendreLesNoms() {
       if (!suivie) return;
       attendues.add('noms');
-      acquises = null;
+      inventaireCommence = false;
       etapeDesNoms = null;
       poser();
     },
@@ -156,9 +156,9 @@ export function creerActualisation({ panneau, lecture, relancerLesNoms, horloge 
       etapeDesNoms = etape;
       poser();
     },
-    lectureDesNoms(lues, total) {
-      if (!suivie || !attendues.has('noms')) return;
-      acquises = { lues, total };
+    inventaireDesNoms() {
+      if (!suivie || !attendues.has('noms') || inventaireCommence) return;
+      inventaireCommence = true;
       poser();
     },
     recevoir(part) {

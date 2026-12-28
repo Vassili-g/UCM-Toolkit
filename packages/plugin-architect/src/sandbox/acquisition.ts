@@ -9,7 +9,7 @@
  * - `lire-structure` la prouve par l'ordre : l'interface l'envoie en réponse au message `releve` de la révision `revision`. Il
  *   reprend le catalogue si aucune écriture n'est passée, si aucune autre demande de structure (Ignorer, Appliquer) ne l'a précédé,
  *   si aucun autre Actualiser n'a commencé et si moins de `DELAI_DE_REPRISE` s'est écoulé depuis la fin du relevé. Il la prend
- *   une seule fois. La demande ne porte pas la révision : cet ordre en tient lieu.
+ *   une seule fois, dans un fichier UCM comme en structure libre. La demande ne porte pas la révision : cet ordre en tient lieu.
  * Toute autre demande (Analyser de Nomenclature lancé plus tard, Ignorer, Appliquer, renommage, annulation) lit Figma.
  *
  * L'acquisition garde des objets convertis (`VariablesLues`), jamais les objets de Figma. Les objets locaux ne passent d'une

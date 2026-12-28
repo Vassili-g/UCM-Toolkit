@@ -520,7 +520,7 @@ ETATS.push(
   },
   {
     id: 't-actualiser-compte-des-noms', titre: 'Tokens, Actualiser, inventaire des noms', quand: 'Le designer a cliqué Actualiser ; l’analyse des noms a lu 500 variables sur 2 415.',
-    regarder: 'En tête, « Lecture des variables… » ; dans la section Noms, « Lecture des variables, 500 sur 2 415 ».',
+    regarder: 'En tête, « Lecture des variables… » ; dans la section Noms, « Vérification des noms… ».',
     existe: true,
     atteinte: [...ouvert(), actualiserEtAttendre, lectureDesNoms(500, 2415)],
   },

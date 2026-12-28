@@ -30,7 +30,7 @@ import {
 } from '../src/sandbox/acquisition';
 import { annulees, traiter as traiterLArbre } from '../src/sandbox/arbre';
 import type { Contexte } from '../src/sandbox/contexte';
-import { ACCES_DE_FIGMA, catalogueParLesLectures, traiterAvec } from '../src/sandbox/structure';
+import { ACCES_DE_FIGMA, catalogueDeLaDerniereLectureLibre, catalogueParLesLectures, traiterAvec } from '../src/sandbox/structure';
 import { atelierDEcriture, collectionFigma, variableFigma } from './figmaDeTest';
 
 // Un fichier UCM : les mêmes variables que la structure du thème, en objets de Figma, avec un compteur d'appels
@@ -391,6 +391,28 @@ test('un lire-structure qui suit la consommation de la reprise lit Figma et voit
   await lireLaStructure(f, 3);
   assert.equal(appelsDe('lire-structure')?.getVariableByIdAsync, f.nombreDeLocales + 2, 'la reprise est consommée : Figma est lu (les locales, la cible de library et la cible supprimée)');
   assert.notDeepEqual(structureSansDemande(f), initial);
+});
+
+test('en structure libre, lire-structure reprend le relevé : aucune variable lue deux fois, et le même message que par une relecture', async () => {
+  const avec = fichierUcm();
+  avec.donnees.set(CLE_DECLARATION, texteDeLArchitectureDuFichier(false));
+  await lireLeReleve(avec);
+  await lireLaStructure(avec);
+  assert.equal(avec.appels.getLocalVariablesAsync, 1);
+  assert.deepEqual(appelsDe('structure-catalogue'), {}, 'le catalogue vient du relevé');
+  const gardeAvec = catalogueDeLaDerniereLectureLibre();
+  const sans = fichierUcm();
+  sans.donnees.set(CLE_DECLARATION, texteDeLArchitectureDuFichier(false));
+  await lireLeReleve(sans);
+  perimerLAcquisition();
+  await lireLaStructure(sans);
+  assert.equal(sans.appels.getLocalVariablesAsync, 2);
+  assert.equal(appelsDe('structure-catalogue')?.getVariableByIdAsync, sans.nombreDeLocales + 1, 'le journal porte les appels de la relecture');
+  const gardeSans = catalogueDeLaDerniereLectureLibre();
+  assert.deepEqual(structureSansDemande(avec), structureSansDemande(sans));
+  assert.ok(gardeAvec && gardeSans);
+  assert.equal(gardeAvec.architecture, 'libre');
+  assert.deepEqual({ ...gardeAvec, collections: parCle(gardeAvec.collections) }, { ...gardeSans, collections: parCle(gardeSans.collections) });
 });
 
 test('une déclaration changée entre le relevé et lire-structure est lue à neuf, et consomme la reprise', async () => {

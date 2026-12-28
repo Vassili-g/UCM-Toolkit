@@ -80,7 +80,7 @@ export interface AttenteDeLAnalyse {
   /** Le texte de la structure, en tête des constats : la lecture des variables, puis la vérification des variables et des alias. */
   readonly texte: string;
   /**
-   * Le texte de Noms en cours : l'étape du calcul ou le compte des variables lues ; `null` quand Noms n'a pas d'étape à dire (la structure
+   * Le texte de Noms en cours : l'étape du calcul ; `null` quand Noms n'a pas d'étape à dire (la structure
    * manque encore, ou aucune analyse des noms ne court). Sans lui, Noms garde le texte de lecture d'une analyse que l'écran a demandée seul.
    */
   readonly texteDesNoms?: string | null;

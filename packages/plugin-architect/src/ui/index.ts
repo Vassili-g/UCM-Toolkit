@@ -375,7 +375,7 @@ function recevoir(message: PluginMessage): void {
   if (estMessageDeNomenclature(message)) {
     if (message.type === 'bilan' || message.type === 'erreur') actualisation.noter('noms-recus');
     if (message.type === 'etape-des-noms') actualisation.etapeDesNoms(message.etape);
-    if (message.type === 'lecture') actualisation.lectureDesNoms(message.lues, message.total);
+    if (message.type === 'lecture') actualisation.inventaireDesNoms();
     nomenclature.recevoir(message);
     return;
   }

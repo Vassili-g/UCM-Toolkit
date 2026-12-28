@@ -176,7 +176,7 @@ test('Actualiser lance le moteur avec le catalogue même quand une entrée est u
   const catalogue = porte();
   const seconde = monter({ fermeture: catalogue.ouverte });
   const analyse = traiterAvec(seconde.lectures)({ type: 'analyser', demande: 2, intention: 'actualiser' }, seconde.contexte);
-  await attendre(30);
+  for (let essai = 0; essai < 100 && !seconde.ordre.includes('moteur:fin'); essai += 1) await attendre(10);
   assert.ok(seconde.ordre.includes('moteur:fin'));
   catalogue.ouvrir();
   await analyse;

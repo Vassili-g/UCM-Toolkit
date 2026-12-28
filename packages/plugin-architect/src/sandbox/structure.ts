@@ -20,7 +20,7 @@
  * éventuelle est périmée.
  *
  * Après Appliquer (D4b), la relecture est complète : à la réponse `structure-appliquee`, l'interface envoie `lire-releve`, qui lit
- * tout Figma pour le tableau, puis `lire-structure`, qui la reprend dans un fichier UCM. `appliquer-structure` ferme la reprise de l'acquisition du relevé et oublie la lecture gardée avant d'écrire ; l'écriture
+ * tout Figma pour le tableau, puis `lire-structure`, qui la reprend. `appliquer-structure` ferme la reprise de l'acquisition du relevé et oublie la lecture gardée avant d'écrire ; l'écriture
  * périme l'acquisition même refusée ou levée (`pendantUneEcriture`), comme l'annulation de l'Historique. Avant d'écrire, l'écriture relit
  * les variables visées (existence, scopes, alias du mode, cible, collection de `theme`, `brands` ou `utility`) et saute ce qui a changé depuis la lecture.
  * Aucune relecture ciblée des variables écrites n'existe, parce que les contrôles du kit lisent plus que ces variables :
@@ -135,8 +135,8 @@ export interface Acces {
   nePlusGarderUnEcart?(contexte: Contexte, ecart: { readonly collection: string; readonly a: string; readonly b: string; readonly exception: string }): boolean;
   /** Retire l'exception rangée d'un style ou d'un texte (5.17) ; rend `false` quand elle n'est plus rangée ou que l'écriture lève. Absent, la demande ne retire rien. */
   nePlusGarderUnEcartDeJeu?(contexte: Contexte, exception: ExceptionDeJeu): boolean;
-  /** Le catalogue d'un fichier hors UCM, que lisent les genres physiques de C63 et C95 (variables de même valeur) ; `null` quand la lecture n'aboutit pas. Absent, aucun genre de C63 ne se juge et les champs en dur n'ont aucun candidat. */
-  catalogueLibre?(contexte: Contexte, appels?: AppelsDePhase): Promise<CatalogueDeReference | null>;
+  /** Le catalogue d'un fichier hors UCM, que lisent les genres physiques de C63 et C95 (variables de même valeur) ; `null` quand la lecture n'aboutit pas. Absent, aucun genre de C63 ne se juge et les champs en dur n'ont aucun candidat. `depuisLeReleve` : comme pour `catalogue`. */
+  catalogueLibre?(contexte: Contexte, appels?: AppelsDePhase, depuisLeReleve?: boolean): Promise<CatalogueDeReference | null>;
 }
 
 /** Le refus de Figma de lire les variables locales : `lecture-levee` ne le couvre pas, l'écran dit que Figma a refusé. */
@@ -165,9 +165,9 @@ const cataloguesAvecUnRefus = new WeakSet<CatalogueDeReference>();
 
 export const ACCES_DE_FIGMA: Acces = {
   async catalogue({ figma }, appels = {}, depuisLeReleve = false) {
-    // La reprise se prend d'abord : une demande hors UCM la consomme aussi, elle ne reste pas pour la suivante.
-    const acquisition = depuisLeReleve ? prendreLAcquisitionPourLaStructure() : null;
+    // Hors UCM, la reprise reste à `catalogueLibre`, que la même demande appelle ensuite.
     if (!jugeeCommeUcm(architectureDuDocument(figma.root))) return null;
+    const acquisition = depuisLeReleve ? prendreLAcquisitionPourLaStructure() : null;
     if (acquisition) return catalogueDuFichier(variablesDuCatalogue(acquisition), 'ucm');
     return catalogueParLesLectures(figma, appels);
   },
@@ -183,7 +183,11 @@ export const ACCES_DE_FIGMA: Acces = {
   horsUcm: ({ figma }) => !jugeeCommeUcm(architectureDuDocument(figma.root)),
   fondDeLaRecette: ({ figma }) => fondClairDeLaRecetteDeFigma(figma),
   styles: ({ figma }) => lireLesStylesLocaux(figma as unknown as PortDesStyles),
-  catalogueLibre: ({ figma }, appels = {}) => catalogueParLesLectures(figma, appels, 'libre'),
+  async catalogueLibre({ figma }, appels = {}, depuisLeReleve = false) {
+    const acquisition = depuisLeReleve ? prendreLAcquisitionPourLaStructure() : null;
+    if (acquisition) return catalogueDuFichier(variablesDuCatalogue(acquisition), 'libre');
+    return catalogueParLesLectures(figma, appels, 'libre');
+  },
   reglesDAlias: ({ figma }) => lireLesReglesRangees(figma),
   choixDePaires: ({ figma }) => lireLesChoixDePairesRanges(figma),
   dossiersDeComposants: ({ figma }) => lireLesDossiersDeComposantsRanges(figma),
@@ -322,11 +326,12 @@ async function constatsDesStyles(acces: Acces, contexte: Contexte, catalogue: Ca
  * l'interface les juge (`controlesDistants.ts`, `controlesHorsUcm.ts` : les genres physiques de C63, les alias attendus, les couleurs transparentes,
  * les paires, C95 et C96, les jeux et les espaces). Sans Worker, ou quand il se replie, le sandbox mène les mêmes contrôles lui-même. Un catalogue
  * illisible ou refusé ne rend aucun genre de C63 et laisse les styles se juger sans catalogue. `dejaLu` est le catalogue de la dernière
- * lecture : le jugement reprend sur lui après un choix qui ne change aucune variable.
+ * lecture : le jugement reprend sur lui après un choix qui ne change aucune variable. `depuisLeReleve` : la demande suit le relevé, dont le
+ * catalogue peut venir.
  */
-async function constatsHorsUcm(numero: number, acces: Acces, contexte: Contexte, dejaLu: CatalogueDeReference | null = null): Promise<{ readonly constats: readonly Constat[]; readonly catalogue: CatalogueDeReference | null; readonly dossiersProposes: readonly DossierDeComposantsPropose[] }> {
+async function constatsHorsUcm(numero: number, acces: Acces, contexte: Contexte, { dejaLu = null, depuisLeReleve = false }: { readonly dejaLu?: CatalogueDeReference | null; readonly depuisLeReleve?: boolean } = {}): Promise<{ readonly constats: readonly Constat[]; readonly catalogue: CatalogueDeReference | null; readonly dossiersProposes: readonly DossierDeComposantsPropose[] }> {
   let catalogue: CatalogueDeReference | null = dejaLu;
-  if (catalogue === null) { try { catalogue = (await mesurerUnePhaseDeTokens('structure-catalogue', () => acces.catalogueLibre?.(contexte))) ?? null; } catch { catalogue = null; } }
+  if (catalogue === null) { try { catalogue = (await mesurerUnePhaseDeTokens('structure-catalogue', (appels) => acces.catalogueLibre?.(contexte, appels, depuisLeReleve))) ?? null; } catch { catalogue = null; } }
   let regles: readonly RegleDAlias[] = [];
   try { regles = acces.reglesDAlias?.(contexte) ?? []; } catch { /* des règles illisibles ne jugent rien */ }
   let paires: readonly ChoixDePaire[] = [];
@@ -399,7 +404,7 @@ async function lireLaStructure(numero: number, acces: Acces, contexte: Contexte,
     let horsUcm = false;
     try { horsUcm = acces.horsUcm?.(contexte) ?? false; } catch { /* une déclaration illisible ne rend pas le fichier hors UCM */ }
     // Hors UCM, le fichier se juge quand même : les styles cherchent leurs variables de même valeur dans les variables du fichier.
-    const libre = horsUcm && echec === undefined ? await constatsHorsUcm(numero, acces, contexte) : { constats: [] as readonly Constat[], catalogue: null, dossiersProposes: [] };
+    const libre = horsUcm && echec === undefined ? await constatsHorsUcm(numero, acces, contexte, { depuisLeReleve }) : { constats: [] as readonly Constat[], catalogue: null, dossiersProposes: [] };
     if (lecture !== numeroDeLecture) return;
     if (libre.catalogue && reper === reperDesLectures()) lectureLibre = { catalogue: libre.catalogue, tous: libre.constats, dossiersProposes: libre.dossiersProposes, reponses: new Map(), reper };
     // Hors UCM, seules les clés d'Ignorer se lisent : Garder tel quel y range un alias attendu ; aucun rôle ne s'ignore.
@@ -465,7 +470,7 @@ async function rejugerLaLectureLibre(numero: number, acces: Acces, contexte: Con
   const avant = lectureLibre;
   if (!avant || avant.reper !== reperDesLectures()) { await lire(numero, acces, contexte); return; }
   const lecture = ++numeroDeLecture;
-  const { constats, dossiersProposes } = await mesurerUnePhaseDeTokens('lire-structure', () => constatsHorsUcm(numero, acces, contexte, avant.catalogue));
+  const { constats, dossiersProposes } = await mesurerUnePhaseDeTokens('lire-structure', () => constatsHorsUcm(numero, acces, contexte, { dejaLu: avant.catalogue }));
   if (lecture !== numeroDeLecture) return;
   if (avant.reper !== reperDesLectures()) { await lire(numero, acces, contexte); return; }
   let libre: LectureLibre = { ...avant, tous: constats, dossiersProposes };

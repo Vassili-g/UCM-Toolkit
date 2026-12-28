@@ -55,7 +55,7 @@ async function jouer(voie: Voie, structureAvantLesNoms: boolean) {
     envoyer: (message) => {
       messages.push(message);
       if (message.type === 'etape-des-noms') signaler(message.etape);
-      if (message.type === 'lecture') actualisation.lectureDesNoms(message.lues, message.total);
+      if (message.type === 'lecture') actualisation.inventaireDesNoms();
     },
     tranches: { pause: async () => {} },
     heure: () => '2026-01-01T00:00:00.000Z',
@@ -97,8 +97,7 @@ test('G3 : les textes se suivent dans l’ordre des événements, pareils avec l
   }
   const { vus } = await jouer('sandbox', false);
   const cibles = TEXTES.lectureDesCiblesAvecCompte(3, 9);
-  const sansCompte = vus.filter((ligne) => !ligne.includes('Lecture des variables, ')).filter((ligne, i, liste) => ligne !== liste[i - 1]);
-  assert.deepEqual(sansCompte, [
+  assert.deepEqual(vus.filter((ligne, i) => ligne !== vus[i - 1]), [
     `${TEXTES.lectureEnCours} | -`,
     `${cibles} | -`,
     `${cibles} | ${TEXTES.verificationDesNoms}`,
@@ -108,20 +107,19 @@ test('G3 : les textes se suivent dans l’ordre des événements, pareils avec l
   ]);
 });
 
-test('G3 : Noms montre le compte des variables, le perd à N sur N, puis dit l’étape ou « La vérification des noms continue. »', () => {
+test('G3 : Noms ne dit jamais « Lecture des variables », que le relevé vient de faire, puis dit l’étape ou « La vérification des noms continue. »', () => {
   const panneaux: (AttenteDeLAnalyse | null)[] = [];
   const actualisation = creerActualisation({
     panneau: { poserLAttente: (attente) => { panneaux.push(attente); }, poserLeResume() {} },
     lecture: () => ({ statut: 'attente' }), relancerLesNoms: () => true, horloge: () => 0, maintenant: () => 0,
   });
   actualisation.commencer();
-  actualisation.lectureDesNoms(500, 2415);
-  assert.equal(panneaux.at(-1)?.texteDesNoms, 'Lecture des variables, 500 sur 2 415');
-  actualisation.lectureDesNoms(2415, 2415);
-  assert.equal(panneaux.at(-1)?.texteDesNoms, null, 'N sur N : le compte disparaît, la structure manque encore');
   actualisation.recevoir('releve');
   actualisation.recevoir('structure');
   assert.equal(panneaux.at(-1)?.texteDesNoms, TEXTES.verificationDesNomsContinue);
+  actualisation.inventaireDesNoms();
+  assert.equal(panneaux.at(-1)?.texteDesNoms, TEXTES.verificationDesNoms);
+  for (const attente of panneaux) assert.doesNotMatch(attente?.texteDesNoms ?? '', /Lecture/);
   actualisation.etapeDesNoms('lexique');
   assert.equal(panneaux.at(-1)?.texteDesNoms, TEXTES.verificationDesNoms);
   actualisation.etapeDesNoms('questions');
@@ -152,6 +150,6 @@ test('G3 : une étape ou un compte reçu sans analyse des noms attendue ne chang
   actualisation.commencer();
   const avant = panneaux.length;
   actualisation.etapeDesNoms('questions');
-  actualisation.lectureDesNoms(1, 2);
+  actualisation.inventaireDesNoms();
   assert.equal(panneaux.length, avant);
 });
