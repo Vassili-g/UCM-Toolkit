@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { CatalogueDeReference, ChoixDePaire, VariableDuCatalogue } from '@ucm-kit/core/controles';
+import type { CatalogueDeReference, ChoixDePaire, RegleDAlias, VariableDuCatalogue } from '@ucm-kit/core/controles';
 import { lireLesGardes } from 'ucm-plugin-socle/src/sceau/ignores';
 
 import { poserLeDom, type ElementDeTest } from '../../plugin-socle/tests/aides/domDeTest';
@@ -86,4 +86,13 @@ test('une couleur blanche dans le seul mode « Dark, HC » : le titre nomme ce m
   const surTroisModes: VariableDuCatalogue = { ...couleur, valeurs: { ...couleur.valeurs, bois: { alias: 'ton/a' } } };
   const b = await modeTokensDuFichier({ ...catalogueDe(brute('ton/a', '#112233'), surTroisModes), collections: [collection('Teintes'), collection('Ambiance', trois)] }, { regles: [regle] });
   assert.match(b.cartes()[0].textContent, /1 couleur est blanche dans Dark, HC seulement/);
+});
+
+test('la liste des variables à relier écarte celle qui cite déjà la variable, que le sandbox refuserait', async () => {
+  const surElleMeme: RegleDAlias = { source: 'Ambiance', cible: 'Ambiance', type: 'COLOR' };
+  const b = await modeTokensDuFichier(catalogueDe(deuxModes('puce/fond', '#1976D2'), deuxModes('puce/survol', 'puce/fond'), deuxModes('puce/texte', '#FFFFFF')), { regles: [surElleMeme] });
+  b.bouton(b.cartes().find((c) => c.textContent.includes('dépend déjà de cette variable'))!, 'Choisir la variable').clic();
+  const reponses = b.cartes().flatMap((c) => c.querySelectorAll('.carte-constat-reponse')).map((r) => r.textContent).join(' | ');
+  assert.match(reponses, /puce\/texte/);
+  assert.doesNotMatch(reponses, /puce\/survol/);
 });

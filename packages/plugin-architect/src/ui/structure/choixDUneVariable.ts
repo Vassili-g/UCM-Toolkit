@@ -9,7 +9,7 @@ import { morceauMention, morceauTexte, type CarteDeConstat } from '@ucm-kit/core
 import type { Index } from '../../indexation';
 import type { Constat } from '../../messages/commun';
 import { espaceDuReleve, texteDeValeur } from '../../modele';
-import { resoudre } from '../../resolution';
+import { contexteDeColonne, resoudre } from '../../resolution';
 import { TEXTES_ALIAS as T } from '../textes/alias';
 import { variableDuNom } from './carte';
 import type { DefautLu } from './alias';
@@ -29,15 +29,17 @@ const memeValeur = (a: string | undefined, b: unknown): boolean => a !== undefin
 export const constatsAChoisir = ({ etat, constats }: Pick<DefautLu, 'etat' | 'constats'>): readonly Constat[] =>
   (etat === 'corriger' || etat === 'correction' ? constats.filter(({ faits }) => faits.genre === 'alias-attendu') : []);
 
-/** Les variables du même type que la règle admet : celles qui ont la valeur actuelle d'abord, puis dans l'ordre des chemins. */
+/** Les variables du même type que la règle admet, sans celles qui citent déjà la source dans un mode en écart (le lien ferait une boucle) : celles qui ont la valeur actuelle d'abord, puis dans l'ordre des chemins. */
 export function variablesAChoisir(constat: Constat, index: Index): VariableAChoisir[] {
   const source = index.variables.get(index.parCle.get(String(constat.faits.cle)) ?? '');
   const cibles = lireLesCiblesDAlias(constat);
   if (!source) return [];
   const espace = espaceDuReleve(index.releve);
+  const contextes = String(constat.faits.idsDesModes ?? '').split('\n').map((mode) => contexteDeColonne(index, {}, mode));
+  const citeLaSource = (id: string): boolean => contextes.some((contexte) => resoudre(index, id, contexte).etapes.some(({ variable }) => variable === source.id));
   const lues = [...index.variables.values()].flatMap((variable): VariableAChoisir[] => {
     const collection = index.collections.get(variable.collection)?.nom;
-    if (variable.cle === null || variable.id === source.id || variable.type !== source.type || collection === undefined || !cibles.includes(collection)) return [];
+    if (variable.cle === null || variable.id === source.id || variable.type !== source.type || collection === undefined || !cibles.includes(collection) || citeLaSource(variable.id)) return [];
     const resultat = resoudre(index, variable.id, {});
     return [{ cle: variable.cle, nom: cibles.length === 1 ? variable.nom : `${collection}/${variable.nom}`, ...(resultat.statut === 'resolu' ? { valeur: texteDeValeur(resultat.valeur, espace) } : {}) }];
   });

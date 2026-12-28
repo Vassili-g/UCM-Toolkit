@@ -149,13 +149,14 @@ function cleDansLeComposant(constat: Constat): string {
 
 /**
  * Les défauts d'un composant. Quand une question reprend dans un mode les liens des autres modes, les variables du même mode dont la couleur
- * ne change pas la rejoignent : le designer répond une fois pour tout le composant.
+ * ne change pas la rejoignent : le designer répond une fois pour tout le composant. Deux questions ne se réunissent pas ainsi, et celle des
+ * couleurs blanches n'attire rien.
  */
 function defautsDuComposant(constats: readonly Constat[]): Constat[][] {
   const reprise = (constat: Constat): string | null => (constat.faits.genre === 'alias-attendu' && constat.faits.memeQueLesAutresModes === 'oui' && !seulDansSonDefaut(constat)
     ? JSON.stringify([constat.faits.collection, constat.faits.sorte, constat.faits.cibles, constat.faits.modes, constat.faits.modesAilleurs]) : null);
-  const questions = new Map(constats.flatMap((constat) => { const cle = reprise(constat); return cle !== null && etatDuDefaut(constat) === 'question' ? [[cle, cleDansLeComposant(constat)] as const] : []; }));
-  return grouper(constats, (constat) => questions.get(reprise(constat) ?? '') ?? cleDansLeComposant(constat));
+  const questions = new Map(constats.flatMap((constat) => { const cle = reprise(constat); return cle !== null && etatDuDefaut(constat) === 'question' && !blancheDansUnMode(constat) ? [[cle, cleDansLeComposant(constat)] as const] : []; }));
+  return grouper(constats, (constat) => (etatDuDefaut(constat) === 'question' ? undefined : questions.get(reprise(constat) ?? '')) ?? cleDansLeComposant(constat));
 }
 
 /** L'état du défaut : une question absorbe les corrections sans effet qui la rejoignent. */

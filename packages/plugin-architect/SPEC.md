@@ -554,7 +554,7 @@ Dans une carte réunie, les lignes décochées précèdent les autres et donnent
 
 #### Choisir une variable dans la carte
 
-« Choisir une variable » paraît sur un `alias-attendu` sans correction ou sur une correction sans effet quand le relevé porte au moins une variable du même type dans les collections de la règle. La carte montre une variable à relier à la fois, un champ de recherche et ces variables, celles de même valeur d'abord. Aucune n'est proposée. « Passer cette variable » montre la suivante. Le choix ouvert depuis une ligne ne dépend pas des autres cartes et se ferme à Valider. Le sandbox juge la réponse de nouveau (`corrigerVersUneVariable`) : une variable d'une autre collection, d'un autre type, ou qui fermerait une boucle ne s'écrit pas.
+« Choisir une variable » paraît sur un `alias-attendu` sans correction ou sur une correction sans effet quand le relevé porte au moins une variable du même type dans les collections de la règle. La carte montre une variable à relier à la fois, un champ de recherche et ces variables, celles de même valeur d'abord. Une variable qui cite déjà celle à relier n'y est pas : le lien fermerait une boucle. Aucune n'est proposée. « Passer cette variable » montre la suivante. Le choix ouvert depuis une ligne ne dépend pas des autres cartes et se ferme à Valider. Le sandbox juge la réponse de nouveau (`corrigerVersUneVariable`) : une variable d'une autre collection, d'un autre type, ou qui fermerait une boucle ne s'écrit pas.
 
 #### La même réponse
 

@@ -97,3 +97,9 @@ test('un mode dont le nom porte « , » compte pour un seul mode : la couleur bl
   });
   assert.equal(rangerLesAlias([reprise('pieces/a', 1), reprise('pieces/c', 0)], []).flatMap(({ defauts }) => defauts).length, 2);
 });
+
+test('dans un composant, les couleurs blanches d’un mode gardent leur défaut, et une correction sans effet rejoint la question des autres', () => {
+  const reprise = (nom: string, r: number, renduIdentique = 'non') => attendu(`pieces/puce/${nom}`, { nombreDeModes: 1, memeQueLesAutresModes: 'oui', valeurAvant: JSON.stringify({ r, g: 1, b: 1, a: 1 }), renduIdentique }, CORRECTION);
+  assert.deepEqual(forme([reprise('a', 1), reprise('b', 1), reprise('c', 0)]), [['puce', 'question 2', 'question 1']]);
+  assert.deepEqual(forme([reprise('a', 1), reprise('b', 1), reprise('c', 0), reprise('d', 0, 'oui')]), [['puce', 'question 2', 'question 2']]);
+});
