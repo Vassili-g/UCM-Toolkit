@@ -3,7 +3,7 @@
  * document pour toute l'équipe du fichier : données partagées du nœud racine, sous `ESPACE_ARCHITECT`. Ce sont les seules écritures de
  * la configuration dans le document ; le niveau d'accessibilité, lui, est une préférence personnelle et reste dans `clientStorage`.
  */
-import { lireLaFonction, lireLeChoixDesJeux, lireLesChoixDePaires, lireLesDossiersDeComposants, lireLesReglesDAlias, texteDesChoixDePaires, texteDesDossiersDeComposants, texteDesReglesDAlias, texteDuChoixDesJeux, type ChoixDePaire, type ChoixDesJeux, type DossierDeComposants, type RegleDAlias } from '@ucm-kit/core/controles';
+import { CHAMPS_DE_JEU, lireLaFonction, lireLeChoixDesJeux, lireLesChoixDePaires, lireLesDossiersDeComposants, lireLesReglesDAlias, texteDesChoixDePaires, texteDesDossiersDeComposants, texteDesReglesDAlias, texteDuChoixDesJeux, type ChoixDePaire, type ChoixDesJeux, type DossierDeComposants, type RegleDAlias } from '@ucm-kit/core/controles';
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
 import type { ChoixDeComposant } from '../messages/configuration';
 export type { ChoixDeComposant } from '../messages/configuration';
@@ -72,6 +72,62 @@ export function rangerLesCollections(api: PortDeLibraryChoisie, noms: readonly s
   }
 }
 
+const estUnObjet = (valeur: unknown): valeur is Record<string, unknown> => valeur !== null && typeof valeur === 'object' && !Array.isArray(valeur);
+
+/** Les champs d'une entrée que cette version n'écrit pas. */
+const champsInconnus = (entree: unknown, connus: readonly string[]): Record<string, unknown> =>
+  (estUnObjet(entree) ? Object.fromEntries(Object.entries(entree).filter(([champ]) => !connus.includes(champ))) : {});
+
+/** Ce qu'il faut savoir d'une liste rangée pour y garder ce qu'une version plus récente a écrit. */
+interface FormeDeListe {
+  readonly cle: string;
+  /** Les champs que cette version écrit dans une entrée. */
+  readonly champs: readonly string[];
+  /** Vrai quand cette version lit l'entrée. */
+  readonly lisible: (entree: unknown) => boolean;
+  /** Ce qui désigne l'entrée : deux entrées de même identité parlent de la même chose. */
+  readonly identite: (entree: Record<string, unknown>) => unknown;
+}
+
+/**
+ * Range `texte` (une liste JSON, ou vide) sans perdre ce que cette version ne connaît pas : une entrée illisible reste à la fin, un champ inconnu
+ * suit son entrée. Rend `false` sans écrire quand la liste rangée, ou l'entrée à remplacer, ne se lit pas : une version plus récente a pu l'écrire.
+ */
+function rangerUneListe(api: PortDeLibraryChoisie, { cle, champs, lisible, identite }: FormeDeListe, texte: string): boolean {
+  try {
+    const range = api.root.getSharedPluginData(ESPACE_ARCHITECT, cle);
+    if (range === texte) return true;
+    const brut: unknown = range === '' ? [] : JSON.parse(range);
+    if (!Array.isArray(brut)) return false;
+    const cleDe = (entree: unknown): string | null => (estUnObjet(entree) ? JSON.stringify(identite(entree)) : null);
+    const illisibles = brut.filter((entree) => !lisible(entree));
+    const nouvelles = texte === '' ? [] : JSON.parse(texte) as Record<string, unknown>[];
+    if (nouvelles.some((nouvelle) => illisibles.some((entree) => cleDe(entree) === cleDe(nouvelle)))) return false;
+    const liste = [
+      ...nouvelles.map((nouvelle) => ({ ...nouvelle, ...champsInconnus(brut.find((entree) => lisible(entree) && cleDe(entree) === cleDe(nouvelle)), champs) })),
+      ...illisibles,
+    ];
+    const complet = liste.length === 0 ? texte : JSON.stringify(liste);
+    if (range !== complet) api.root.setSharedPluginData(ESPACE_ARCHITECT, cle, complet);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const REGLES: FormeDeListe = {
+  cle: CLES_D_ARCHITECT.reglesDAlias, champs: ['source', 'cible', 'type', 'modesDesDossiers', 'dossiers'],
+  lisible: (entree) => lireLesReglesDAlias([entree]).length === 1, identite: ({ source, cible, type }) => [source, cible, type],
+};
+const PAIRES: FormeDeListe = {
+  cle: CLES_D_ARCHITECT.pairesDeGroupes, champs: ['collection', 'a', 'b', 'choix', 'exceptions'],
+  lisible: (entree) => lireLesChoixDePaires([entree]).length === 1, identite: ({ collection, a, b }) => [collection, ...[String(a), String(b)].sort()],
+};
+const DOSSIERS: FormeDeListe = {
+  cle: CLES_D_ARCHITECT.dossiersDeComposants, champs: ['collection', 'dossier'],
+  lisible: (entree) => lireLesDossiersDeComposants(JSON.stringify([entree]))?.length === 1, identite: ({ collection, dossier }) => [collection, dossier],
+};
+
 /** Les règles d'alias cochées ; vide quand aucune n'est rangée, que la valeur est illisible ou que la lecture lève. */
 export function lireLesReglesRangees(api: PortDeLibraryChoisie): RegleDAlias[] {
   try {
@@ -82,17 +138,9 @@ export function lireLesReglesRangees(api: PortDeLibraryChoisie): RegleDAlias[] {
   }
 }
 
-/** Range les règles cochées et rend `true` ; rend `false` quand l'écriture lève. Une liste vide efface le choix, une liste déjà rangée n'est pas réécrite. */
+/** Range les règles cochées et rend `true` ; rend `false` quand l'écriture lève ou que la liste rangée ne se lit pas. Une liste vide efface le choix, une liste déjà rangée n'est pas réécrite. */
 export function rangerLesRegles(api: PortDeLibraryChoisie, regles: readonly RegleDAlias[]): boolean {
-  try {
-    const texte = texteDesReglesDAlias(regles);
-    if (api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.reglesDAlias) !== texte) {
-      api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.reglesDAlias, texte);
-    }
-    return true;
-  } catch {
-    return false;
-  }
+  return rangerUneListe(api, REGLES, texteDesReglesDAlias(regles));
 }
 
 /** Les choix du designer sur les paires de groupes (5.7-D) ; vide quand aucun n'est rangé, que la valeur est illisible ou que la lecture lève. */
@@ -105,17 +153,9 @@ export function lireLesChoixDePairesRanges(api: PortDeLibraryChoisie): ChoixDePa
   }
 }
 
-/** Range les choix de paires et rend `true` ; rend `false` quand l'écriture lève. Une liste vide efface le choix, une liste déjà rangée n'est pas réécrite. */
+/** Range les choix de paires et rend `true` ; rend `false` quand l'écriture lève ou que la liste rangée ne se lit pas. Une liste vide efface le choix, une liste déjà rangée n'est pas réécrite. */
 export function rangerLesChoixDePaires(api: PortDeLibraryChoisie, choix: readonly ChoixDePaire[]): boolean {
-  try {
-    const texte = texteDesChoixDePaires(choix);
-    if (api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.pairesDeGroupes) !== texte) {
-      api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.pairesDeGroupes, texte);
-    }
-    return true;
-  } catch {
-    return false;
-  }
+  return rangerUneListe(api, PAIRES, texteDesChoixDePaires(choix));
 }
 
 /** Le choix du designer sur les jeux de styles et les textes des variables (5.14) ; vide quand rien n'est rangé, que la valeur est illisible ou que la lecture lève. */
@@ -128,13 +168,19 @@ export function lireLeChoixDesJeuxRange(api: PortDeLibraryChoisie): ChoixDesJeux
   }
 }
 
-/** Range le choix des jeux et rend `true` ; rend `false` quand l'écriture lève. Un choix vide efface la clé, un choix déjà rangé n'est pas réécrit. */
+/** Range le choix des jeux et rend `true` ; rend `false` quand l'écriture lève ou que le choix rangé ne se lit pas. Un choix vide efface la clé, un choix déjà rangé n'est pas réécrit. Les champs, les propriétés cochées et les exceptions que cette version ne connaît pas restent rangés. */
 export function rangerLeChoixDesJeux(api: PortDeLibraryChoisie, choix: ChoixDesJeux): boolean {
   try {
-    const texte = texteDuChoixDesJeux(choix);
-    if (api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.jeuxDeStyles) !== texte) {
-      api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.jeuxDeStyles, texte);
-    }
+    const range = api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.jeuxDeStyles);
+    const brut: unknown = range === '' ? {} : JSON.parse(range);
+    if (!estUnObjet(brut)) return false;
+    const inconnus = champsInconnus(brut, ['champs', 'espaces', 'exceptions', 'modesDesDossiers']);
+    const champs = Array.isArray(brut.champs) ? brut.champs.filter((champ) => !CHAMPS_DE_JEU.some(({ cle }) => cle === champ)) : [];
+    const exceptions = Array.isArray(brut.exceptions) ? brut.exceptions.filter((exception) => lireLeChoixDesJeux({ exceptions: [exception] }).exceptions.length === 0) : [];
+    const lu = lireLeChoixDesJeux(choix);
+    const texte = Object.keys(inconnus).length + champs.length + exceptions.length === 0 ? texteDuChoixDesJeux(choix)
+      : JSON.stringify({ ...lu, champs: [...lu.champs, ...champs], exceptions: [...lu.exceptions, ...exceptions], ...inconnus });
+    if (range !== texte) api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.jeuxDeStyles, texte);
     return true;
   } catch {
     return false;
@@ -146,17 +192,9 @@ export function lireLesDossiersDeComposantsRanges(api: PortDeLibraryChoisie): Do
   try { return lireLesDossiersDeComposants(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.dossiersDeComposants)); } catch { return null; }
 }
 
-/** Range la réponse et rend `true` ; rend `false` quand l'écriture lève. Une réponse déjà rangée n'est pas réécrite. */
+/** Range la réponse et rend `true` ; rend `false` quand l'écriture lève ou que la réponse rangée ne se lit pas. Une réponse déjà rangée n'est pas réécrite. */
 export function rangerLesDossiersDeComposants(api: PortDeLibraryChoisie, dossiers: readonly DossierDeComposants[]): boolean {
-  try {
-    const texte = texteDesDossiersDeComposants(dossiers);
-    if (api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.dossiersDeComposants) !== texte) {
-      api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.dossiersDeComposants, texte);
-    }
-    return true;
-  } catch {
-    return false;
-  }
+  return rangerUneListe(api, DOSSIERS, texteDesDossiersDeComposants(dossiers));
 }
 
 /** Les choix propres du document ; un contenu illisible laisse le choix de fichier applicable. */

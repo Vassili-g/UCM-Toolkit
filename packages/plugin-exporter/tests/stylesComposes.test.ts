@@ -165,6 +165,23 @@ test('taille en px, chemin normalisé et description', () => {
 test('taille liée à une variable publiée', () => {
   assert.equal(feuille(lecture(texte({ boundVariables: { fontSize: alias('taille') } }))).$value.fontSize, '{mesures.taille}');
 });
+test('une longueur liée à une variable publiée sans unité bloque le style (audit exporter-tokens-calcul-021)', () => {
+  const c = collection('mesures', 'Mesures', ['Clair']);
+  const avec = (style: ReturnType<typeof texte>, scopes?: VariableScope[]) => {
+    const taille = { ...variable(c, 'taille', 'opacity/taille', 'FLOAT', [20]), ...(scopes ? { scopes } : {}) } as Variable;
+    return lectureDuFichier({ collections: [c], variables: [taille], textStyles: [style] });
+  };
+  const styles = {
+    taille: texte({ boundVariables: { fontSize: alias('taille') } }),
+    'espacement des lettres': texte({ letterSpacing: { unit: 'PIXELS', value: 20 }, boundVariables: { letterSpacing: alias('taille') } }),
+    interligne: texte({ lineHeight: { unit: 'PIXELS', value: 20 }, boundVariables: { lineHeight: alias('taille') } }),
+  };
+  for (const [champ, style] of Object.entries(styles)) {
+    bloquant(avec(style), champ);
+    assert.match(JSON.stringify(sortie(avec(style)).points), /opacity\/taille/, 'le constat nomme la variable');
+  }
+  assert.equal(feuille(avec(styles.taille, ['FONT_SIZE'])).$value.fontSize, '{mesures.opacity.taille}', 'un scope de longueur publie la variable en dimension');
+});
 test('interligne en px, rapport et mesure Figma', () => {
   const f = feuille(lecture(texte({ lineHeight: { unit: 'PIXELS', value: 30 } })));
   assert.equal(f.$value.lineHeight, 1.5);

@@ -76,6 +76,14 @@ function rangeesPourEcrire(api: PortDIgnores): string[] | null {
   }
 }
 
+/** Les entrées et les notes rangées que cette version ne lit pas : une version plus récente a pu les écrire, chaque écriture les garde. */
+function rangeesInconnues(api: PortDIgnores): { readonly cles: readonly unknown[]; readonly notes: Readonly<Record<string, unknown>> } {
+  const cles = JSON.parse(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.ignorer) || '[]') as unknown[];
+  const notes = JSON.parse(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.justificationsDesIgnores) || '{}') as Record<string, unknown>;
+  const lues = lireLesNotesDesIgnores(api);
+  return { cles: cles.filter((cle) => typeof cle !== 'string'), notes: Object.fromEntries(Object.entries(notes).filter(([cle]) => !Object.prototype.hasOwnProperty.call(lues, cle))) };
+}
+
 /**
  * Range `constat` (portée `constat`), sa proposition (portée `proposition`) ou
  * le constat gardé tel quel (portée `garde`, sans justification). Rien n'est
@@ -141,11 +149,12 @@ export function retablirUnRole(api: PortDIgnores, role: VariableDuTheme): Result
 function ranger(api: PortDIgnores, cles: string[], justifications?: NotesDesIgnores): ResultatDIgnorer {
   let justificationAvant: string | undefined;
   try {
+    const inconnues = rangeesInconnues(api);
     if (justifications !== undefined) {
       justificationAvant = api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.justificationsDesIgnores);
-      api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.justificationsDesIgnores, JSON.stringify(justifications));
+      api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.justificationsDesIgnores, JSON.stringify({ ...inconnues.notes, ...justifications }));
     }
-    api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.ignorer, JSON.stringify(cles));
+    api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.ignorer, JSON.stringify([...cles, ...inconnues.cles]));
     return { ecrit: true, cles };
   } catch {
     // Figma ne fournit pas de transaction pour les deux clés partagées.

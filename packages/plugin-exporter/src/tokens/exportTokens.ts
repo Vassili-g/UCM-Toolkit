@@ -2797,7 +2797,7 @@ function resoudreLeChampDeStyle(alias: VariableAlias, ctx: ExportContext, types:
       if (finale === null || finale === undefined || canonique(finale) !== canonique(publiee)) conservable = false;
     }
   }
-  return { valeur: premiere.valeur, reference: premiere.reference, type: premiere.id ? types.get(ctx.pathById.get(premiere.id)!) : undefined, constante, conservable };
+  return { valeur: premiere.valeur, reference: premiere.reference, type: premiere.id ? types.get(ctx.pathById.get(premiere.id)!) : undefined, nom: premiere.id ? ctx.variableById.get(premiere.id)?.name : undefined, constante, conservable };
 }
 
 type ReferenceDesStyles = { document: Record<string, any>; lire: ReturnType<typeof lecteurDeModesPerdus> };

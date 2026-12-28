@@ -7,7 +7,8 @@ import { ecartDeLOmbre, libelleDeFusion } from 'ucm-plugin-socle/src/composant/c
 import type { LectureDesVariables, DtcgLeaf as Feuille } from './exportTokens';
 import type { StyleDeTexteCopie, EffetCopie } from './instantane';
 
-export type ChampDeStyleResolu = { reference?: string; type?: string; valeur: unknown; constante: boolean; conservable: boolean };
+/** `reference`, `type` et `nom` sont ceux de la variable publiée que le champ cite. */
+export type ChampDeStyleResolu = { reference?: string; type?: string; nom?: string; valeur: unknown; constante: boolean; conservable: boolean };
 type PortDesStyles = {
   resoudre(alias: VariableAlias, convertir?: (valeur: unknown) => unknown): ChampDeStyleResolu;
   couleur(valeur: RGB | RGBA): unknown;
@@ -84,7 +85,13 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
       'Liez ce champ à une variable lisible dans Figma, puis actualisez dans le plugin.');
     return resultat;
   };
-  const champ = (nom: string, brute: unknown, liaison: VariableAlias | undefined, convertir: (valeur: any) => unknown = (v) => v) => {
+  /** Une longueur ne cite qu'un token `dimension` : citée, une variable publiée en `number` (opacité, z-index, graisse) donnerait 0.2 au lieu de 20 px. */
+  const exigerUneLongueur = (champ: string, resultat: ChampDeStyleResolu | undefined) => {
+    // TODO(texte)
+    if (resultat?.reference && resultat.type === 'number') constater(champ, `sa variable « ${resultat.nom ?? ''} » donne un nombre sans unité dans le fichier de tokens. Ce champ attend une longueur.`,
+      'Liez ce champ à une autre variable ou donnez à cette variable le scope du champ dans la fenêtre Variables de Figma, puis actualisez dans le plugin.');
+  };
+  const champ = (nom: string, brute: unknown, liaison: VariableAlias | undefined, convertir: (valeur: any) => unknown = (v) => v, longueur = convertir === px) => {
     if (!liaison) {
       if (brute === undefined || brute === null || typeof brute === 'number' && !nombre(brute)) {
         illisible(nom);
@@ -94,6 +101,7 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
     }
     const resultat = lie(nom, liaison);
     if (resultat.valeur === undefined || resultat.valeur === null) return null;
+    if (longueur) exigerUneLongueur(nom, resultat);
     return resultat.reference ?? convertir(resultat.valeur);
   };
   const publier = (sorte: string, valeur: unknown, extension: Record<string, unknown> = {}) => {
@@ -160,6 +168,7 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
       const brute = hauteur?.valeur ?? (texte.lineHeight as { value?: number })?.value;
       if (!texte.lineHeight || !nombre(brute)) illisible('interligne');
       if (texte.lineHeight?.unit === 'PIXELS') {
+        exigerUneLongueur('interligne', hauteur);
         if (!nombre(brute) || !nombre(taille) || taille <= 0) constater('interligne', 'le rapport entre la hauteur et la taille est illisible.',
           'Vérifiez la taille et l’interligne du style dans Figma, puis actualisez dans le plugin.');
         else lineHeight = brute / taille;
@@ -175,8 +184,10 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
     const espace = espacementLie?.valeur ?? espacement?.value;
     if (!espacement || !nombre(espace)) illisible('espacement des lettres');
     let letterSpacing: unknown;
-    if (espacement?.unit === 'PIXELS') letterSpacing = espacementLie?.reference ?? px(espace as number);
-    else {
+    if (espacement?.unit === 'PIXELS') {
+      exigerUneLongueur('espacement des lettres', espacementLie);
+      letterSpacing = espacementLie?.reference ?? px(espace as number);
+    } else {
       letterSpacing = px((taille as number) * (espace as number) / 100);
       if (espacementLie && !espacementLie.constante || espace !== 0 && tailleLiee && !tailleLiee.constante) perdre('espacement des lettres');
     }
@@ -184,7 +195,7 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
     for (const [cle, defaut] of [['textCase', 'ORIGINAL'], ['textDecoration', 'NONE'], ['paragraphSpacing', 0], ['paragraphIndent', 0], ['leadingTrim', 'NONE']] as const) {
       const valeur = texte[cle];
       const liaison = liaisons[cle as keyof typeof liaisons];
-      if (liaison) extension[cle] = champ(cle === 'paragraphSpacing' ? 'espacement des paragraphes' : 'retrait des paragraphes', valeur, liaison);
+      if (liaison) extension[cle] = champ(cle === 'paragraphSpacing' ? 'espacement des paragraphes' : 'retrait des paragraphes', valeur, liaison, undefined, true);
       else if (valeur !== undefined && valeur !== defaut) {
         extension[cle] = valeur;
       }

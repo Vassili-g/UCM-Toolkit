@@ -782,7 +782,9 @@ cochée publie aussi les variables que seuls les styles atteignent. Une couleur
 liée peut citer une variable de couleur composée. La référence conserve alors
 les modes et l'opacité de cette variable. Une graisse cite son token seulement
 s'il est publié en `number`. Sinon, le style écrit le poids reconnu et conserve
-la référence texte dans `com.ucm.figmaStyle.fontStyle`.
+la référence texte dans `com.ucm.figmaStyle.fontStyle`. Un champ de longueur (taille,
+interligne et espacement en pixels, mesures d'une ombre) ne cite qu'un token publié en
+`dimension` : une variable publiée en `number` bloque le style.
 
 Une conversion d'interligne en pixels conserve la référence de hauteur dans
 l'extension et écrit le rapport. L'espacement en pourcentage conserve sa mesure
