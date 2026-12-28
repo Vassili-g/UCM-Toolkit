@@ -7,6 +7,8 @@ const { controlerLesGenresPhysiques } = compiler(path.resolve(__dirname, '../../
 const { controlerLesPairesDeGroupes } = compiler(path.resolve(__dirname, '../../../kit/src/controles/pairesDeGroupes.ts'), 'galerie-paires-de-groupes');
 const { controlerLesCouleursTransparentes, controlerLesEspaces, controlerLesJeuxDeStyles } = compiler(path.resolve(__dirname, '../../../kit/src/controles/jeuxDeStyles.ts'), 'galerie-jeux-de-styles');
 
+const { controlerLesCouleursConfondues } = compiler(path.resolve(__dirname, '../../../kit/src/controles/couleursConfondues.ts'), 'galerie-couleurs-confondues');
+
 const catalogue = {
   version: 1, library: null, architecture: 'libre',
   collections: [
@@ -249,6 +251,12 @@ const catalogueTransparent = { version: 1, library: null, architecture: 'libre',
   collections: [{ cle: 'mode-transparent', nom: 'Mode', role: null, etat: 'lue', modes: modesTransparents.map(id => ({ id, nom: id })) }],
   variables: [{ cle: 'bordure-assistant', nom: 'bordure/assistant', collection: 'mode-transparent', type: 'COLOR', etat: 'presente', valeurs: Object.fromEntries(modesTransparents.map(id => [id, { valeur: { r: 0, g: 0, b: 1, a: 0 } }])) }],
 };
+/** Trois dossiers de messages dont la bordure, le fond et le texte sont blancs dans la marque neutre. */
+const catalogueConfondu = { version: 1, library: null, architecture: 'libre',
+  collections: [{ cle: 'marques', nom: 'Marques', role: null, etat: 'lue', modes: ['rouge', 'verte', 'neutre'].map((id) => ({ id, nom: id })) }],
+  variables: ['info', 'erreur', 'succes'].flatMap((dossier) => ['bordure', 'fond', 'texte'].map((nom) => ({ cle: `${dossier}-${nom}`, nom: `message/${dossier}/${nom}`, collection: 'marques', type: 'COLOR', etat: 'presente',
+    valeurs: Object.fromEntries(['rouge', 'verte', 'neutre'].map((id) => { const v = nom === 'fond' || id === 'neutre' ? 1 : 0.1; return [id, { valeur: { r: v, g: v, b: v, a: 1 } }]; })) }))),
+};
 const ETATS = [
   {
     id: 't-hors-ucm-sans-constat', titre: 'Structure libre, aucun constat', quand: 'Le fichier sans déclaration UCM ne porte aucun style en dur ni défaut physique.',
@@ -356,5 +364,11 @@ for (const gardee of [false, true]) {
   const atteinte = ouvrirDesEcartsGardes(enHexa(catalogueTransparent), constats);
   atteinte[atteinte.length - 1].attendre = gardee ? '#panneau-a-appliquer [data-element="gardes"]' : '#panneau-a-appliquer [data-element="valeurs"] .carte-constat';
   ETATS.push({ id: gardee ? 't-couleur-transparente-gardee' : 't-couleur-transparente', titre: gardee ? 'Couleur transparente gardée' : 'Couleur transparente dans tous les modes', quand: 'Mode/bordure/assistant est transparente dans quatre modes.', regarder: gardee ? 'Gardés tels quels contient la couleur avec Ne plus garder.' : 'Valeurs contient une carte À vérifier avec Garder cette couleur et « Voir la variable » en tête.', existe: true, atteinte });
+}
+for (const gardee of [false, true]) {
+  const exceptions = gardee ? ['info', 'erreur', 'succes'].map((dossier) => ({ confondues: `Marques/message/${dossier}`, mode: 'neutre' })) : [];
+  const atteinte = ouvrirDesEcartsGardes(enHexa(catalogueConfondu), controlerLesCouleursConfondues(catalogueConfondu, { champs: [], espaces: false, exceptions }, { gardes: true }));
+  atteinte[atteinte.length - 1].attendre = gardee ? '#panneau-a-appliquer [data-element="gardes"]' : '#panneau-a-appliquer [data-element="valeurs"] .carte-constat';
+  ETATS.push({ id: gardee ? 't-couleurs-confondues-gardees' : 't-couleurs-confondues', titre: gardee ? 'Dossiers d’une seule couleur gardés' : 'Dossiers d’une seule couleur dans un mode', quand: 'Dans la marque neutre, la bordure, le fond et le texte de trois dossiers sont blancs.', regarder: gardee ? 'Gardés tels quels contient une carte avec les trois dossiers et Ne plus garder.' : 'Valeurs contient une carte À vérifier avec les trois dossiers, le mode neutre et Garder ces couleurs.', existe: true, atteinte });
 }
 module.exports = { ETATS };

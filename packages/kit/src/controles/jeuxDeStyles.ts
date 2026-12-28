@@ -54,7 +54,9 @@ const CLES_DES_CHAMPS: readonly string[] = CHAMPS_DE_JEU.map(({ cle }) => cle);
 export interface ExceptionDeStyle { readonly style: string; readonly champ: ChampDeJeu }
 /** Un écart que le designer garde sur un texte : `variable` est le nom entier (collection comprise), `mode` le nom du mode. */
 export interface ExceptionDEspace { readonly variable: string; readonly mode: string }
-export type ExceptionDeJeu = ExceptionDeStyle | ExceptionDEspace | { readonly transparente: string };
+/** Des couleurs confondues que le designer garde : `confondues` est le chemin du dossier (collection comprise), `mode` le mode où elles se confondent. */
+export interface ExceptionDeConfusion { readonly confondues: string; readonly mode: string }
+export type ExceptionDeJeu = ExceptionDeStyle | ExceptionDEspace | ExceptionDeConfusion | { readonly transparente: string };
 
 /** Le choix rangé à la racine du document : une seule liste de champs pour toute la library. */
 export interface ChoixDesJeux {
@@ -238,6 +240,30 @@ export function jeuxProposes(jeux: readonly JeuDeStyles[], choix: ChoixDesJeux):
 
 // ---------- Les constats ----------
 
+/**
+ * Les champs qui se jugent sans case cochée : un nom de style annonce la police et le style de police (`Titre/Gras`), donc ils ne changent
+ * pas d'un écran à l'autre. La taille, l'interligne et les espacements changent souvent exprès : ils attendent la case.
+ */
+export const CHAMPS_JUGES_D_OFFICE: readonly ChampDeJeu[] = ['famille', 'graisse'];
+/** La part des jeux d'accord sur un champ, et leur nombre, pour qu'un style isolé se juge sans case cochée. */
+export const PART_DES_JEUX_D_ACCORD = 0.9;
+export const JEUX_MINIMUM_D_OFFICE = 10;
+/** Le nombre de styles d'un jeu à partir duquel un seul style différent est isolé : à deux, aucun côté n'est le bon. */
+const STYLES_MINIMUM_D_OFFICE = 3;
+
+/** Le rang du seul style qui diffère de tous les autres, eux-mêmes d'accord ; -1 sinon. */
+function rangDuStyleIsole(valeurs: readonly ValeurDeChamp[]): number {
+  if (valeurs.length < STYLES_MINIMUM_D_OFFICE) return -1;
+  return valeurs.findIndex((_, rang) => tousPareils(valeurs.filter((_autre, place) => place !== rang)));
+}
+
+/** Vrai quand la library garde ce champ identique dans presque tous ses jeux. Un jeu dont l'écart est gardé compte comme d'accord. */
+function champSuiviParLesJeux(jeux: readonly JeuDeStyles[], cle: ChampDeJeu, choix: ChoixDesJeux): boolean {
+  const lus = jeux.flatMap((jeu) => { const valeurs = valeursDuJeu(jeu, cle); return valeurs === null ? [] : [{ jeu, valeurs }]; });
+  const dAccord = lus.filter(({ jeu, valeurs }) => tousPareils(valeurs) || jeu.styles.some(({ nom }) => estGardee(choix, nom, cle))).length;
+  return dAccord >= JEUX_MINIMUM_D_OFFICE && dAccord / lus.length >= PART_DES_JEUX_D_ACCORD;
+}
+
 const estGardee = (choix: ChoixDesJeux, style: string, champ: ChampDeJeu): boolean => choix.exceptions.some((exception) => estUneException(exception) && exception.style === style && exception.champ === champ);
 
 /**
@@ -286,13 +312,14 @@ function controlerLesJeuxIdentiques(styles: readonly StyleLocalLu[], jeux: reado
  * un écart dont l'exception est rangée est rendu aussi, marqué `garde: 'oui'` ; sans lui, une exception retire la carte.
  */
 export function controlerLesJeuxDeStyles(styles: readonly StyleLocalLu[], choix: ChoixDesJeux, architecture: 'ucm' | 'libre' = 'libre', options: { readonly gardes?: boolean; readonly catalogue?: CatalogueDeReference | null } = {}): Constat[] {
-  if (architecture !== 'libre' || choix.champs.length === 0) return [];
+  if (architecture !== 'libre') return [];
   const constats: Constat[] = [];
   const jeux = jeuxDeStyles(styles);
+  const dOffice = CHAMPS_JUGES_D_OFFICE.filter((cle) => !choix.champs.includes(cle) && champSuiviParLesJeux(jeux, cle, choix));
   for (const jeu of jeux) {
-    for (const { cle } of CHAMPS_DE_JEU.filter((champ) => choix.champs.includes(champ.cle))) {
+    for (const { cle } of CHAMPS_DE_JEU.filter((champ) => choix.champs.includes(champ.cle) || dOffice.includes(champ.cle))) {
       const valeurs = valeursDuJeu(jeu, cle);
-      if (valeurs === null || tousPareils(valeurs)) continue;
+      if (valeurs === null || tousPareils(valeurs) || (dOffice.includes(cle) && rangDuStyleIsole(valeurs) === -1)) continue;
       const majorite = valeurs.find((valeur) => valeurs.filter((autre) => memeValeur(autre, valeur)).length * 2 > valeurs.length);
       jeu.styles.forEach((style, rang) => {
         if (majorite !== undefined && memeValeur(valeurs[rang], majorite)) return;
@@ -311,7 +338,7 @@ export function controlerLesJeuxDeStyles(styles: readonly StyleLocalLu[], choix:
       });
     }
   }
-  return [...constats, ...controlerLesJeuxIdentiques(styles, jeux, choix, options.catalogue)];
+  return choix.champs.length === 0 ? constats : [...constats, ...controlerLesJeuxIdentiques(styles, jeux, choix, options.catalogue)];
 }
 
 // ---------- Les textes des variables ----------
@@ -378,7 +405,7 @@ export function controlerLesEspaces(catalogue: CatalogueDeReference, choix: Choi
 
 // ---------- Le rangement ----------
 
-const cleDeLException = (exception: ExceptionDeJeu): string => ('transparente' in exception ? `transparente:${exception.transparente}` : estUneException(exception) ? `style:${exception.style}:${exception.champ}` : `variable:${exception.variable}:${exception.mode}`);
+const cleDeLException = (exception: ExceptionDeJeu): string => ('transparente' in exception ? `transparente:${exception.transparente}` : 'confondues' in exception ? `confondues:${exception.confondues}:${exception.mode}` : estUneException(exception) ? `style:${exception.style}:${exception.champ}` : `variable:${exception.variable}:${exception.mode}`);
 
 /** Lit un choix rangé en JSON : une forme invalide est écartée, les champs gardent l'ordre de l'écran, les exceptions sont uniques et triées. */
 export function lireLeChoixDesJeux(brut: unknown): ChoixDesJeux {
@@ -394,8 +421,10 @@ export function lireLeChoixDesJeux(brut: unknown): ChoixDesJeux {
   const vues = new Map<string, ExceptionDeJeu>();
   for (const entree of Array.isArray(exceptions) ? exceptions : []) {
     if (!entree || typeof entree !== 'object') continue;
-    const { style, champ, variable, mode, transparente } = entree as Record<string, unknown>;
-    const exception: ExceptionDeJeu | null = typeof transparente === 'string' && transparente !== '' ? { transparente } : typeof style === 'string' && style !== '' && typeof champ === 'string' && CLES_DES_CHAMPS.includes(champ) ? { style, champ: champ as ChampDeJeu }
+    const { style, champ, variable, mode, transparente, confondues } = entree as Record<string, unknown>;
+    const exception: ExceptionDeJeu | null = typeof transparente === 'string' && transparente !== '' ? { transparente }
+      : typeof confondues === 'string' && confondues !== '' && typeof mode === 'string' && mode !== '' ? { confondues, mode }
+      : typeof style === 'string' && style !== '' && typeof champ === 'string' && CLES_DES_CHAMPS.includes(champ) ? { style, champ: champ as ChampDeJeu }
       : typeof variable === 'string' && variable !== '' && typeof mode === 'string' && mode !== '' ? { variable, mode } : null;
     if (exception !== null) vues.set(cleDeLException(exception), exception);
   }
@@ -419,9 +448,10 @@ export const cocherUnChamp = (choix: ChoixDesJeux, champ: ChampDeJeu, coche: boo
 /** Coche ou décoche la règle des espaces ; ses exceptions restent rangées. */
 export const cocherLesEspaces = (choix: ChoixDesJeux, coche: boolean): ChoixDesJeux => lireLeChoixDesJeux({ ...choix, espaces: coche });
 
-/** Range une exception quand sa règle est cochée (le champ, ou les espaces) ; sinon le choix ne change pas. */
+/** Range une exception quand sa règle est cochée (le champ, ou les espaces) ou se juge sans case ; sinon le choix ne change pas. */
 export function ajouterUneExceptionDeJeu(choix: ChoixDesJeux, exception: ExceptionDeJeu): ChoixDesJeux {
-  const active = 'transparente' in exception ? true : estUneException(exception) ? choix.champs.includes(exception.champ) : choix.espaces;
+  const active = 'transparente' in exception || 'confondues' in exception ? true
+    : estUneException(exception) ? choix.champs.includes(exception.champ) || CHAMPS_JUGES_D_OFFICE.includes(exception.champ) : choix.espaces;
   return active ? lireLeChoixDesJeux({ ...choix, exceptions: [...choix.exceptions, exception] }) : choix;
 }
 

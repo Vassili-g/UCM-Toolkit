@@ -1,6 +1,6 @@
 /**
  * Les contrôles d'un fichier hors UCM comme fonction pure d'une entrée sérialisable : les genres physiques de C63, les alias que les règles
- * de la Configuration attendent, les couleurs transparentes, les paires de groupes, les modes croisés, C95 et C96 des styles, les jeux de
+ * de la Configuration attendent, les couleurs transparentes, les couleurs confondues d'un dossier, les paires de groupes, les modes croisés, C95 et C96 des styles, les jeux de
  * styles et les espaces, dans cet ordre ; puis ce que les corrections d'alias changent à l'écran et les dossiers de composants à proposer. Le Worker de l'interface les exécute (`atelier.ts`) ; le sandbox les exécute lui-même quand le Worker ne répond pas
  * (`controlesDistants.ts`). Les deux voies appellent `controlerHorsUcm`, donc elles rendent les mêmes constats, dans le même ordre.
  *
@@ -13,7 +13,7 @@
  * Le module n'importe ni `figma`, ni le journal `src/lecture.ts`, ni le socle d'interface : il tient dans le bundle du Worker.
  */
 import {
-  controlerLesAliasAttendus, controlerLesCouleursTransparentes, controlerLesEspaces, controlerLesGenresPhysiques, controlerLesJeuxDeStyles, controlerLesModesCroises,
+  controlerLesAliasAttendus, controlerLesCouleursConfondues, controlerLesCouleursTransparentes, controlerLesEspaces, controlerLesGenresPhysiques, controlerLesJeuxDeStyles, controlerLesModesCroises,
   controlerLesPairesDeGroupes, controlerLesStyles, dossiersDeComposantsAProposer, poserLesEffetsDAlias, styleADesChampsEnDur, styleADesLiaisonsAJuger,
   type CatalogueDeReference, type ChoixDePaire, type ChoixDesJeux, type Constat, type DossierDeComposants, type DossierDeComposantsPropose, type RegleDAlias, type StyleLocalLu,
 } from '@ucm-kit/core/controles';
@@ -69,14 +69,16 @@ export function controlerHorsUcm(entree: EntreeHorsUcm, horloge: () => number = 
   };
   const genres = catalogue ? mesurer('structure-genres', () => controlerLesGenresPhysiques(catalogue)) : [];
   const alias = catalogue ? mesurer('structure-alias', () => controlerLesAliasAttendus(catalogue, regles, paires)) : [];
-  const transparentes = catalogue ? mesurer('structure-jeux', () => controlerLesCouleursTransparentes(catalogue, jeux ?? undefined, { gardes: true })) : [];
+  const couleurs = catalogue ? mesurer('structure-jeux', () => [
+    ...controlerLesCouleursTransparentes(catalogue, jeux ?? undefined, { gardes: true }), ...controlerLesCouleursConfondues(catalogue, jeux ?? undefined, { gardes: true }),
+  ]) : [];
   // Un mode croisé ne redit pas ce qu'un autre genre d'alias juge : il passe après les paires, dans leur étape.
   const groupes = catalogue ? mesurer('structure-paires', () => {
     const paireParPaire = controlerLesPairesDeGroupes(catalogue, paires, { gardes: true });
     return [...paireParPaire, ...controlerLesModesCroises(catalogue, [...genres, ...alias, ...paireParPaire])];
   }) : [];
   const constats = [
-    ...genres, ...alias, ...transparentes, ...groupes,
+    ...genres, ...alias, ...couleurs, ...groupes,
     ...mesurer('structure-styles', () => constatsDesStylesLus(styles, catalogue, 'libre', jeux ?? undefined)),
     ...(jeux === null ? [] : mesurer('structure-jeux', () => controlerLesJeuxDeStyles(styles, jeux, 'libre', { gardes: true, catalogue }))),
     ...(jeux === null || catalogue === null ? [] : mesurer('structure-jeux', () => controlerLesEspaces(catalogue, jeux, { gardes: true }))),

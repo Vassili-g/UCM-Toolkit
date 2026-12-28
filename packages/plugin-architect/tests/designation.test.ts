@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  GENRE_HORS_DU_GROUPE, controlerLaStructure, controlerLeCatalogue, controlerLesAliasDesComposants, controlerLesCouleursTransparentes, controlerLesEspaces, controlerLesModesCroises,
+  GENRE_HORS_DU_GROUPE, controlerLaStructure, controlerLeCatalogue, controlerLesAliasDesComposants, controlerLesCouleursConfondues, controlerLesCouleursTransparentes, controlerLesEspaces, controlerLesModesCroises,
   controlerLesGenresPhysiques, controlerLesJeuxDeStyles, controlerLesPairesDeGroupes, controlerLIntegriteUcm,
   type CatalogueDeReference, type Constat, type ReleveDeComposant, type StyleLocalLu,
 } from '@ucm-kit/core/controles';
@@ -221,6 +221,12 @@ const CAS: Readonly<Record<GenreDeConstat, () => Cas>> = {
     const c = libre();
     poser(c, 'M', 'bordure', { Light: couleur('#000000', 0), Dark: couleur('#000000', 0) });
     return cas(c, 'couleur-transparente', controlerLesCouleursTransparentes, variables(vue('M', 'bordure')), {}, 'libre');
+  },
+  'couleurs-confondues': () => {
+    const c = libre();
+    poser(c, 'M', 'carte/fond', { Light: couleur('#FFFFFF'), Dark: couleur('#000000') });
+    poser(c, 'M', 'carte/texte', { Light: couleur('#000000'), Dark: couleur('#000000') });
+    return cas(c, 'couleurs-confondues', controlerLesCouleursConfondues, variables(vue('M', 'carte/fond'), vue('M', 'carte/texte')), {}, 'libre');
   },
   'variable-absente': () => cas(theme(), 'variable-absente', integrite, variables(neuve(THEME, 'primary/surface/hover')), { variable: 'surface/hover' }),
   'cran-absent': () => cas(theme(ROLES, {}, [300]), 'cran-absent', integrite, variables(neuve(BRANDS, 'primary/light/300')), { rampe: 'primary/light' }),

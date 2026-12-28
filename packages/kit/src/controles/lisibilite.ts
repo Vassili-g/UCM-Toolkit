@@ -104,10 +104,10 @@ function valeurEcrite(catalogue: CatalogueDeReference, variable: VariableDuCatal
   return bout === undefined || bout.valeur === null || typeof bout.valeur === 'object' ? undefined : String(bout.valeur);
 }
 
-const opaque = (couleur: CouleurDeStyle | undefined): couleur is CouleurDeStyle => couleur !== undefined && versOctet(couleur.a ?? 1) === 255;
+export const opaque = (couleur: CouleurDeStyle | undefined): couleur is CouleurDeStyle => couleur !== undefined && versOctet(couleur.a ?? 1) === 255;
 
 /** Les collections que les alias de ces variables atteignent, avant et après les corrections. */
-function collectionsAtteintes(catalogue: CatalogueDeReference, variables: readonly VariableDuCatalogue[], ecrites: Ecrites): CollectionDuCatalogue[] {
+export function collectionsAtteintes(catalogue: CatalogueDeReference, variables: readonly VariableDuCatalogue[], ecrites: Ecrites): CollectionDuCatalogue[] {
   const vues = new Set<string>();
   const collections = new Map<string, CollectionDuCatalogue>();
   const suivre = (cle: string): void => {
@@ -127,7 +127,7 @@ function collectionsAtteintes(catalogue: CatalogueDeReference, variables: readon
 }
 
 /** Un contexte par combinaison de modes : la collection de la variable prend `mode`, les autres le mode de même nom, sinon chacun des leurs. */
-function contextesDuMode(collection: CollectionDuCatalogue, mode: { id: string; nom: string }, autres: readonly CollectionDuCatalogue[]): { contexte: Contexte; etiquette: string }[] {
+export function contextesDuMode(collection: CollectionDuCatalogue, mode: { id: string; nom: string }, autres: readonly CollectionDuCatalogue[]): { contexte: Contexte; etiquette: string }[] {
   let contextes: { modes: [string, string][]; noms: string[] }[] = [{ modes: [[collection.cle, mode.id]], noms: [mode.nom] }];
   for (const autre of autres) {
     if (autre.cle === collection.cle || autre.modes.length < 2) continue;
@@ -141,7 +141,7 @@ function contextesDuMode(collection: CollectionDuCatalogue, mode: { id: string; 
 const dossierDe = (variable: VariableDuCatalogue): string => variable.nom.split('/').slice(0, -1).join('/');
 const cleDuDossier = (variable: VariableDuCatalogue): string => JSON.stringify([variable.collection, dossierDe(variable)]);
 
-function dossiersDeCouleurs(catalogue: CatalogueDeReference): Map<string, VariableDuCatalogue[]> {
+export function dossiersDeCouleurs(catalogue: CatalogueDeReference): Map<string, VariableDuCatalogue[]> {
   const dossiers = new Map<string, VariableDuCatalogue[]>();
   for (const variable of catalogue.variables) {
     if (variable.etat !== 'presente' || variable.type !== 'COLOR') continue;
@@ -153,7 +153,7 @@ function dossiersDeCouleurs(catalogue: CatalogueDeReference): Map<string, Variab
 }
 
 /** Ce que les scopes de Figma permettent à une paire : l'ordre donné, l'ordre inverse, les deux, ou aucun. Une variable sans scope réglé convient partout. */
-function sensDeLaPaire(a: VariableDuCatalogue, b: VariableDuCatalogue): 'direct' | 'inverse' | 'inconnu' | null {
+export function sensDeLaPaire(a: VariableDuCatalogue, b: VariableDuCatalogue): 'direct' | 'inverse' | 'inconnu' | null {
   const admet = ({ scopes }: VariableDuCatalogue, ...attendues: string[]): boolean => !scopes?.length || attendues.some((attendue) => porteeCompatible(scopes, attendue));
   const sur = (encre: VariableDuCatalogue, fond: VariableDuCatalogue): boolean => admet(encre, 'TEXT_FILL') && admet(fond, 'FRAME_FILL', 'SHAPE_FILL');
   const [direct, inverse] = [sur(a, b), sur(b, a)];
@@ -174,10 +174,10 @@ interface PaireDeDossier {
   /** Toutes celles de la collection : elles disent si la paire est un texte sur son fond. */
   readonly tous: readonly ContexteNomme[];
 }
-interface ContexteNomme { readonly contexte: Contexte; readonly etiquette: string }
+export interface ContexteNomme { readonly contexte: Contexte; readonly etiquette: string }
 
 /** La résolution d'une couleur dans un contexte pour un même lot de corrections, gardée d'une paire à l'autre. */
-function lecteurDeCouleurs(catalogue: CatalogueDeReference, ecrites: Ecrites): (variable: VariableDuCatalogue, contexte: Contexte) => CouleurDeStyle | undefined {
+export function lecteurDeCouleurs(catalogue: CatalogueDeReference, ecrites: Ecrites): (variable: VariableDuCatalogue, contexte: Contexte) => CouleurDeStyle | undefined {
   const lues = new Map<Contexte, Map<string, CouleurDeStyle | undefined>>();
   return (variable, contexte) => {
     const duContexte = lues.get(contexte) ?? new Map<string, CouleurDeStyle | undefined>();
@@ -196,7 +196,7 @@ function contrasteDe(lire: Lecteur, { encre, fond }: Pick<PaireDeDossier, 'encre
   return { exact, vue: { encre: hexaDeFigma(dessus), fond: hexaDeFigma(dessous), contraste: contrasteTronque(exact, 1) } };
 }
 
-const estLisible = (exact: number): boolean => atteintLeSeuil(exact, CONTRASTE_LISIBLE);
+export const estLisible = (exact: number): boolean => atteintLeSeuil(exact, CONTRASTE_LISIBLE);
 const estIllisible = (exact: number): boolean => !atteintLeSeuil(exact, CONTRASTE_PERDU);
 
 /** Les pertes et les gains d'un lot de corrections, et le nombre de pertes où entre chaque variable. */

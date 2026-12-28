@@ -77,10 +77,12 @@ export interface ConstatAFaire {
   readonly variable: { readonly nom: string; readonly cle: string | null } | null;
   /**
    * Un écart que le designer peut garder : un nom ou un dossier d'un seul côté (`difference`), un style qui diffère de son jeu (`jeu`), un
-   * texte (`espace`), une couleur (`transparente`) ou des dossiers de styles (`jeux-identiques`). Absent pour tout autre constat.
+   * texte (`espace`), une couleur (`transparente`), les couleurs d'un dossier (`confondues`) ou des dossiers de styles (`jeux-identiques`). Absent pour tout autre constat.
    */
-  readonly ecart?: 'difference' | 'jeu' | 'espace' | 'transparente' | 'jeux-identiques';
+  readonly ecart?: 'difference' | 'jeu' | 'espace' | 'transparente' | 'confondues' | 'jeux-identiques';
   readonly jeuxIdentiques?: readonly string[];
+  /** Les dossiers dont les couleurs se confondent, que le nom accessible de « Garder » cite. */
+  readonly dossiersConfondus?: readonly string[];
   /** Ce que le geste de la carte change, dit sous sa phrase ; absent pour la plupart des constats. */
   readonly consequence?: readonly Morceau[];
   /** Le rôle du thème qu'une palette n'a pas (`surface/subtle`), pour Ignorer « Dans tout le fichier » ; `null` pour tout autre constat. */
@@ -104,7 +106,7 @@ export interface ConstatAFaire {
 
 export type GenreDeConstat =
   | 'jeux-identiques' | 'dossier-hors-regle' | typeof GENRE_HORS_DU_GROUPE
-  | 'alias-supprime' | 'library-inactive' | 'sans-valeur-en-mode' | 'valeur-vide' | 'doublons' | 'couleur-sans-alias' | 'alias-attendu' | 'alias-entre-groupes' | 'mode-croise' | 'nom-d-un-seul-cote' | 'dossier-d-un-seul-cote' | 'style-hors-du-jeu' | 'texte-avec-espace' | 'couleur-transparente'
+  | 'alias-supprime' | 'library-inactive' | 'sans-valeur-en-mode' | 'valeur-vide' | 'doublons' | 'couleur-sans-alias' | 'alias-attendu' | 'alias-entre-groupes' | 'mode-croise' | 'nom-d-un-seul-cote' | 'dossier-d-un-seul-cote' | 'style-hors-du-jeu' | 'texte-avec-espace' | 'couleur-transparente' | 'couleurs-confondues'
   | 'variable-absente' | 'cran-absent' | 'cran' | 'couche' | 'valeur-directe' | 'mode-du-theme' | 'type' | 'mal-rangee'
   | 'variable-inconnue' | 'rampe-autre-palette' | 'branche-de-mode' | 'sens-partage' | 'theme-en-double' | 'role-en-double' | 'cible-inaccessible'
   | 'theme-non-reconnu' | 'scopes' | 'lien-manquant' | 'lien-a-corriger' | 'palette-a-choisir' | 'charte-a-choisir' | 'rampe-a-completer' | 'alias-de-composant' | 'vocabulaire-du-nom';
@@ -112,7 +114,7 @@ export type GenreDeConstat =
 export const GENRES_DECLARES: readonly GenreDeConstat[] = [
   'jeux-identiques', 'dossier-hors-regle', GENRE_HORS_DU_GROUPE,
   'vocabulaire-du-nom',
-  'alias-supprime', 'library-inactive', 'sans-valeur-en-mode', 'couleur-sans-alias', 'alias-attendu', 'alias-entre-groupes', 'mode-croise', 'nom-d-un-seul-cote', 'dossier-d-un-seul-cote', 'style-hors-du-jeu', 'texte-avec-espace', 'couleur-transparente',
+  'alias-supprime', 'library-inactive', 'sans-valeur-en-mode', 'couleur-sans-alias', 'alias-attendu', 'alias-entre-groupes', 'mode-croise', 'nom-d-un-seul-cote', 'dossier-d-un-seul-cote', 'style-hors-du-jeu', 'texte-avec-espace', 'couleur-transparente', 'couleurs-confondues',
   'variable-absente', 'cran-absent', 'cran', 'couche', 'valeur-directe', 'mode-du-theme', 'type', 'mal-rangee',
   'variable-inconnue', 'rampe-autre-palette', 'branche-de-mode', 'sens-partage', 'theme-en-double', 'role-en-double', 'cible-inaccessible',
   'theme-non-reconnu', 'scopes', 'lien-manquant', 'lien-a-corriger', 'palette-a-choisir', 'charte-a-choisir', 'rampe-a-completer', 'alias-de-composant',
@@ -157,6 +159,7 @@ const GROUPE_DU_GENRE: Readonly<Record<GenreDeConstat, GroupeDeCarte>> = {
   'style-hors-du-jeu': 'textes',
   'texte-avec-espace': 'textes',
   'couleur-transparente': 'valeurs',
+  'couleurs-confondues': 'valeurs',
 };
 
 /** Ce que l'écran sait du relevé : le nom entier d'une variable par sa clé, et sa clé par son nom entier. */
@@ -422,6 +425,8 @@ function phraseDe(genre: GenreDeConstat, lecture: Lecture): readonly Morceau[] {
       return phraseDUnStyleDuJeu(constat);
     case 'couleur-transparente':
       return [TEXTES.couleurTransparente.phrase(Number(constat.faits.citee ?? 0))];
+    case 'couleurs-confondues':
+      return [TEXTES.couleursConfondues.phrase(dossiersDuConstat(constat).length, fait(constat, 'couleur'))];
     case 'texte-avec-espace':
       return [textesDuTexteAvecEspace(constat).phrase];
     case 'variable-absente': {
@@ -538,6 +543,8 @@ function statutDe(genre: GenreDeConstat, lecture: Lecture): string | null {
     }
     case 'couleur-transparente':
       return TEXTES.couleurTransparente.geste;
+    case 'couleurs-confondues':
+      return TEXTES.couleursConfondues.geste(dossiersDuConstat(constat).length);
     case 'texte-avec-espace':
       return TEXTES.jeuDeStyles.espace.geste;
     case 'doublons':
@@ -653,6 +660,7 @@ function titreDe(genre: GenreDeConstat, constat: Constat): string | undefined {
     case 'dossier-d-un-seul-cote': return dossierADeuxNoms(constat) ? TEXTES.paireDeGroupes.deuxNoms(fait(constat, 'groupe'), fait(constat, 'autreGroupe')) : TEXTES.paireDeGroupes.dossierManquant(nomsDesDossiers(constat), fait(constat, 'autreGroupe'));
     case 'jeux-identiques': return TEXTES.jeuxIdentiques.titre(fait(constat, 'jeux').split('\n'));
     case 'couleur-transparente': return TEXTES.couleurTransparente.titre(Number(constat.faits.modes));
+    case 'couleurs-confondues': return TEXTES.couleursConfondues.titre(dossiersDuConstat(constat).length, fait(constat, 'combinaisons').split('\n'));
     case 'texte-avec-espace': return textesDuTexteAvecEspace(constat).titre;
     case 'style-hors-du-jeu': {
       const champ = TEXTES.jeuDeStyles.champs[fait(constat, 'champ')];
@@ -680,6 +688,8 @@ function lieuDe(genre: GenreDeConstat, lecture: Lecture): readonly MorceauDeLieu
       return variable ? [{ chemin: variable.nom }, ', ', { valeur: fait(constat, 'valeur') }] : [];
     case 'dossier-hors-regle':
       return [{ chemin: `${fait(constat, 'collection')}/${fait(constat, 'dossier')}` }];
+    case 'couleurs-confondues':
+      return dossiersDuConstat(constat).map((chemin) => ({ chemin }));
     case 'alias-attendu':
     case 'mode-croise':
       return variable ? [{ chemin: nomEntierDe(lecture, fait(constat, 'collection')) }] : [];
@@ -786,7 +796,7 @@ export function lireLesConstats(constats: readonly Constat[], noms: Noms, ecarte
       ...(ciblage === undefined ? {} : { ciblage }),
       faits: faitsDe(genre, lecture),
       variable: variable === null ? null : { nom: variable.nom, cle: variable.cle },
-      ...((genre === 'nom-d-un-seul-cote' || genre === 'dossier-d-un-seul-cote') ? { ecart: 'difference' as const } : genre === 'style-hors-du-jeu' ? { ecart: 'jeu' as const } : genre === 'couleur-transparente' ? { ecart: 'transparente' as const } : genre === 'texte-avec-espace' ? { ecart: 'espace' as const } : {}),
+      ...((genre === 'nom-d-un-seul-cote' || genre === 'dossier-d-un-seul-cote') ? { ecart: 'difference' as const } : genre === 'style-hors-du-jeu' ? { ecart: 'jeu' as const } : genre === 'couleur-transparente' ? { ecart: 'transparente' as const } : genre === 'couleurs-confondues' ? { ecart: 'confondues' as const, dossiersConfondus: dossiersDuConstat(constat) } : genre === 'texte-avec-espace' ? { ecart: 'espace' as const } : {}),
       role: genre === 'variable-absente' ? (variableDuThemeReconnue(fait(constat, 'variable')) ?? null) : null,
       choix: choixDe(genre, lecture),
       variables: [],

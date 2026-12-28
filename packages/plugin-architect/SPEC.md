@@ -580,7 +580,7 @@ Garder range l'exception dans le choix, sans justification, relit la structure e
 
 Le Worker de l'interface calcule la page Library (`nomenclature/pageLibrary.ts` `calculerLaPageLibrary`). Le sandbox lit dans Figma le catalogue, les noms des collections, les styles, les choix rangés et la dernière lecture libre. Sans Worker, ou après un repli, le sandbox calcule la même page. La page d'une demande remplacée ne part pas à l'écran, et un choix rangé pendant le calcul relance la page.
 
-Chaque section de la page Library disparaît avec son titre quand elle n'a rien à régler (aucune règle proposée, aucune paire, aucun nom de style commun à plusieurs dossiers, aucun texte avec une espace). Quand les quatre disparaissent après une lecture complète, la page dit « Architect ne trouve rien à régler dans cette library. ». Pour un texte à espace, Garder range l'exception de chaque mode du constat, et un mode gardé sort de sa liste. Sans case cochée et en structure UCM, aucun constat. C63 sert les deux genres, en famille `liaisons` et au type `verifier`, comme les paires de groupes.
+Chaque section de la page Library disparaît avec son titre quand elle n'a rien à régler (aucune règle proposée, aucune paire, aucun nom de style commun à plusieurs dossiers, aucun texte avec une espace). Quand les quatre disparaissent après une lecture complète, la page dit « Architect ne trouve rien à régler dans cette library. ». Pour un texte à espace, Garder range l'exception de chaque mode du constat, et un mode gardé sort de sa liste. Sans case cochée, seuls la police et le style de police se jugent : un style isolé reçoit la carte `style-hors-du-jeu` quand il est seul à différer dans un jeu de 3 styles ou plus, et que les autres jeux de la library s'accordent sur ce champ (90 % des jeux et 10 au moins, un jeu gardé compte comme d'accord). En structure UCM, aucun constat. C63 sert les deux genres, en famille `liaisons` et au type `verifier`, comme les paires de groupes.
 
 Quand tous les autres styles du jeu sont d'accord (`autresDAccord: 'oui'`), le constat `style-hors-du-jeu` porte une correction de sorte `liaison`, ciblée sur le style et son champ. La carte montre une case décochée avec la valeur ou la variable actuelle puis celle des autres styles. Le bouton « Garder cette différence » conserve l'exception. Les valeurs gardent leur unité, notamment les pourcentages. Le constat conserve le type `verifier`. Quand les autres styles diffèrent, aucune correction n'est proposée.
 
@@ -599,6 +599,14 @@ Une variable dont chaque mode cite une variable transparente dans tous ses modes
 La catégorie Valeurs contient la carte « À vérifier », sans correction. La phrase indique le nombre de modes en lettres jusqu’à dix, ou « dans son mode » pour un seul mode. Le designer donne une opacité dans la fenêtre Variables ou clique sur « Garder cette couleur ». Ce bouton est l’action principale de la carte.
 
 Garder range l’exception de clé `transparente:<chemin>` dans le choix des jeux du document. La carte rejoint « Gardés tels quels ». « Ne plus garder » retire cette exception et ramène la carte dans Valeurs. Cette règle ne demande aucune déclaration préalable.
+
+### Couleurs confondues d'un dossier (C63, genre `couleurs-confondues`)
+
+En structure libre et sans déclaration, le mode Tokens signale un dossier dont toutes les couleurs sont opaques et identiques dans une combinaison de modes, quand deux d'entre elles atteignent 4,5:1 dans une autre combinaison. Un texte et son fond ne se distinguent alors plus. Les scopes de Figma doivent admettre ces deux couleurs en texte et en fond. Aucun nom de variable ne se juge. Un dossier identique partout, jamais lisible, transparent, d'une seule couleur ou qui atteint plus de 256 combinaisons ne reçoit rien.
+
+Le défaut suit les alias d'une collection à l'autre. Seul le dossier du bout de la chaîne reçoit la carte : un dossier dont un autre dossier confondu cite au moins deux variables se tait. Les dossiers d'un même parent, confondus dans les mêmes modes, partagent une carte. Le fait `combinaisons` nomme les modes, un par ligne (`sombre + neutre`), sans les collections dont le mode ne change rien. Le fait `couleur` est présent quand la couleur est la même partout.
+
+La catégorie Valeurs contient la carte « À vérifier », sans correction : un dossier peut répéter une couleur exprès (`repos` et `inactif`). « Garder ces couleurs » range une exception `{ confondues, mode }` par dossier et par combinaison dans le choix des jeux. Un dossier gardé dans un mode se juge encore dans les autres. Mesure sur Primer (1 711 variables) : 1 carte, un choix voulu. Sur Spectrum (1 266 variables) : aucune.
 
 ### Styles locaux (C95)
 

@@ -578,13 +578,17 @@ function ecartDePaireDe(faits: Constat['faits']): { collection: string; a: strin
 const nomsDesModes = ({ nomsDesModes: entiers, modes }: Constat['faits']): string[] =>
   (typeof entiers === 'string' ? entiers.split('\n') : String(modes).split(', ')).filter(Boolean);
 
+const lignesDuFait = (faitLu: Constat['faits'][string] | undefined): string[] => (typeof faitLu === 'string' ? faitLu.split('\n').filter(Boolean) : []);
+
 /**
- * Les exceptions de jeu que les faits d'un constat de style ou de texte désignent, vides pour tout autre constat. Un texte à espace en désigne
+ * Les exceptions de jeu que les faits d'un constat de style, de texte ou de couleur désignent, vides pour tout autre constat. Un texte à espace en désigne
  * une par mode que le constat liste, sous le nom entier de la variable (`chemin`) : Garder range chaque mode, et un constat gardé les retire tous.
+ * Des couleurs confondues en désignent une par dossier et par combinaison de modes.
  */
 function exceptionsDeJeuDe(faits: Constat['faits']): ExceptionDeJeu[] {
   if (faits.genre === 'style-hors-du-jeu') return typeof faits.style === 'string' && typeof faits.champ === 'string' ? [{ style: faits.style, champ: faits.champ as ExceptionDeStyle['champ'] }] : [];
   if (faits.genre === 'texte-avec-espace') return typeof faits.chemin === 'string' && typeof faits.modes === 'string' ? nomsDesModes(faits).map((mode) => ({ variable: faits.chemin as string, mode })) : [];
+  if (faits.genre === 'couleurs-confondues') return lignesDuFait(faits.dossiers).flatMap((confondues) => lignesDuFait(faits.combinaisons).map((mode) => ({ confondues, mode })));
   return faits.genre === 'couleur-transparente' && typeof faits.variable === 'string' ? [{ transparente: faits.variable }] : [];
 }
 

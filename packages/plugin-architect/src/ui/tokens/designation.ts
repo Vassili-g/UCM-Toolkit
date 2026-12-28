@@ -367,6 +367,8 @@ const laPaletteACompleter: Designateur = (constat, index) => {
   return collection === undefined || autres.length > 0 ? INTROUVABLE : dossierLePlusProche(index, collection.id, [dossierDesCouleurs(index, collection.id), palette]);
 };
 
+const lesVariablesDuFait: Designateur = (constat, index) => desCles(index, lignesDuFait(constat, 'cles'));
+
 const aucunStyle: Designateur = () => STYLE_SANS_VARIABLE;
 
 const DESIGNATIONS: Readonly<Record<GenreDeConstat, Designateur>> = {
@@ -399,7 +401,8 @@ const DESIGNATIONS: Readonly<Record<GenreDeConstat, Designateur>> = {
   doublons: lesCandidats,
   'role-en-double': lesCandidats,
   'cible-inaccessible': lesAliasIllisibles,
-  'dossier-hors-regle': (constat, index) => desCles(index, lignesDuFait(constat, 'cles')),
+  'dossier-hors-regle': lesVariablesDuFait,
+  'couleurs-confondues': lesVariablesDuFait,
   'dossier-d-un-seul-cote': lesVariablesDesDossiers,
   'variable-absente': leRoleAbsent,
   'cran-absent': laNuanceAbsente,

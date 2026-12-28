@@ -111,9 +111,9 @@ const ATTENDUS: Record<string, {
 }> = {
   primer: {
     collections: 6, variables: 1711,
-    sans: { 'C63:couleur-transparente': 2 },
+    sans: { 'C63:couleur-transparente': 2, 'C63:couleurs-confondues': 1 },
     // Le dossier `shadow` n'a aucun alias, et aucune cible n'a une de ses valeurs : il ne pose pas de question (P58, L-D4).
-    avec: { 'C63:alias-attendu': 41, 'C63:couleur-transparente': 2 },
+    avec: { 'C63:alias-attendu': 41, 'C63:couleur-transparente': 2, 'C63:couleurs-confondues': 1 },
     candidatsAvec: 1,
   },
   spectrum: {

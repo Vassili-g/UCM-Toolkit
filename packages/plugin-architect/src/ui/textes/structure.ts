@@ -141,6 +141,15 @@ export const TEXTES_STRUCTURE = {
     geste: 'Donnez-lui une opacité dans Figma ou gardez la transparence.',
     garder: 'Garder la transparence',
   },
+  // Les couleurs d'un dossier identiques dans un mode. Une combinaison de modes s'écrit « sombre + neutre ».
+  couleursConfondues: {
+    titre: (dossiers: number, combinaisons: readonly string[]): string =>
+      `${dossiers === 1 ? 'Ce dossier n’a' : `${dossiers} dossiers n’ont`} qu’une seule couleur ${combinaisons.length === 1 && !combinaisons[0]!.includes(' + ') ? 'dans le mode' : 'dans les modes'} ${liste(combinaisons)}`,
+    phrase: (dossiers: number, couleur: string): string =>
+      `${dossiers === 1 ? 'Toutes ses variables' : 'Dans chaque dossier, toutes les variables'} ont la même couleur${couleur === '' ? '' : `, ${couleur}`}. Un texte et un fond liés ${dossiers === 1 ? 'à ce dossier' : 'au même dossier'} ne se distinguent pas.`,
+    geste: (dossiers: number): string => `Changez une couleur ${dossiers === 1 ? 'du dossier' : 'de chaque dossier'} dans Figma ou gardez ces couleurs.`,
+    garder: 'Garder ces couleurs',
+  },
   jeuDeStyles: {
     /** Pour chaque champ : sujet de la phrase, complément, « le même » et participe de « lié à ». */
     champs: {

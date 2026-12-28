@@ -204,13 +204,13 @@ export function carteDeConstatDeStructure(constat: ConstatAFaire, options: Optio
   if (constat.ecart !== undefined) {
     const style = constat.lieu.find((morceau): morceau is { readonly style: string } => typeof morceau === 'object' && 'style' in morceau);
     const nom = constat.variable?.nom ?? style?.style ?? '';
-    const dossiers = constat.jeuxIdentiques ?? [];
+    const dossiers = constat.jeuxIdentiques ?? constat.dossiersConfondus ?? [];
     const libelle = {
-      'jeux-identiques': TEXTES.jeuxIdentiques.garder(dossiers.length), transparente: TEXTES.couleurTransparente.garder, espace: TEXTES.jeuDeStyles.espace.garder,
+      'jeux-identiques': TEXTES.jeuxIdentiques.garder(dossiers.length), transparente: TEXTES.couleurTransparente.garder, confondues: TEXTES.couleursConfondues.garder, espace: TEXTES.jeuDeStyles.espace.garder,
       jeu: TEXTES.jeuDeStyles.garder, difference: TEXTES.paireDeGroupes.garderLesNoms,
     }[constat.ecart];
     // Garder est l'action principale d'une carte sans Choisir, comme celui de P22.
-    const ajouter = constat.ecart === 'transparente' ? actions.unshift.bind(actions) : actions.push.bind(actions);
+    const ajouter = constat.ecart === 'transparente' || constat.ecart === 'confondues' ? actions.unshift.bind(actions) : actions.push.bind(actions);
     ajouter({ id: ACTIONS_DE_STRUCTURE.garderUnEcart, libelle, ...(sEcrit(constat) ? {} : { principale: true }), inactive: options.inactif, nomAccessible: TEXTES.garderPour(libelle, dossiers.length > 0 ? enListe(dossiers) : nom) });
   }
   if (constat.role !== null) {

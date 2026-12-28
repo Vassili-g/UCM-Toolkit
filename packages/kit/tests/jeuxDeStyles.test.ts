@@ -269,9 +269,44 @@ test('une exception se range une fois, et seulement quand un choix existe', () =
   const une = ajouterUneExceptionDeJeu(courant, { style: 'Tablette/Titre/Grand', champ: 'graisse' });
   assert.deepEqual(une.exceptions, [{ style: 'Tablette/Titre/Grand', champ: 'graisse' }]);
   assert.deepEqual(ajouterUneExceptionDeJeu(une, { style: 'Tablette/Titre/Grand', champ: 'graisse' }), une);
-  assert.deepEqual(ajouterUneExceptionDeJeu(choix(), { style: 'Tablette/Titre/Grand', champ: 'graisse' }), choix());
+  assert.deepEqual(ajouterUneExceptionDeJeu(choix(), { style: 'Tablette/Titre/Grand', champ: 'taille' }), choix());
+  // Le style de police se juge aussi sans case cochée : son écart se garde donc sans elle.
+  assert.deepEqual(ajouterUneExceptionDeJeu(choix(), { style: 'Tablette/Titre/Grand', champ: 'graisse' }).exceptions, une.exceptions);
   const espaces = ajouterUneExceptionDeJeu(choix({ espaces: true }), { variable: 'Textes/a', mode: 'Clair' });
   assert.equal(espaces.exceptions.length, 1);
+});
+
+// ---------- Un style isolé, sans case cochée ----------
+
+/** `accordes` jeux d'accord, puis les styles d'un jeu `Pied/Gras`. */
+const library = (accordes: number, pied: StyleDeTexteLu[]): StyleDeTexteLu[] => [...Array.from({ length: accordes }, (_, rang) => dansChaqueDossier(`Titre/${rang}`)).flat(), ...pied];
+const PIED_ISOLE = dansChaqueDossier('Pied/Gras', (dossier) => graisseLiee(dossier === 'Bureau' ? 'moyen' : 'gras', dossier === 'Bureau' ? 'graisse/moyen' : 'graisse/gras'));
+const sansCase = (styles: readonly StyleLocalLu[], c: ChoixDesJeux = choix(), gardes = false) => controlerLesJeuxDeStyles(styles, c, 'libre', { gardes }).map(({ faits, correction }) => [faits.style, faits.champ, correction?.apres.cle ?? correction?.apres.valeurDeStyle, faits.garde]);
+
+test('sans case cochée, un style de police isolé reçoit un constat quand les autres jeux s’accordent', () => {
+  assert.deepEqual(sansCase(library(10, PIED_ISOLE)), [['Bureau/Pied/Gras', 'graisse', 'gras', undefined]]);
+  assert.deepEqual(sansCase(library(10, dansChaqueDossier('Pied/Gras', (dossier) => ({ famille: dossier === 'Mobile' ? 'Autre' : 'Inter' })))), [['Mobile/Pied/Gras', 'famille', 'Inter', undefined]]);
+});
+
+test('sans case cochée, rien ne sort sous dix jeux d’accord, sous 90 % des jeux, à deux styles ou sans style isolé', () => {
+  assert.deepEqual(sansCase(library(9, PIED_ISOLE)), []);
+  const autres = dansChaqueDossier('Note/Gras', (dossier) => ({ graisse: dossier === 'Mobile' ? 'Medium' : 'Bold' }));
+  assert.deepEqual(sansCase(library(10, [...PIED_ISOLE, ...autres])), []);
+  assert.deepEqual(sansCase(library(10, PIED_ISOLE.slice(0, 2))), []);
+  assert.deepEqual(sansCase(library(10, dansChaqueDossier('Pied/Gras', (dossier) => ({ graisse: dossier })))), []);
+});
+
+test('sans case cochée, la taille et les autres champs ne se jugent pas, et la case garde sa règle', () => {
+  assert.deepEqual(sansCase(library(10, dansChaqueDossier('Pied/Gras', (dossier) => ({ taille: dossier === 'Mobile' ? 12 : 16 })))), []);
+  assert.deepEqual(sansCase(PIED_ISOLE, choix({ champs: ['graisse'] }))[0], ['Bureau/Pied/Gras', 'graisse', 'gras', undefined]);
+});
+
+test('un style isolé se garde sans case cochée, et reste jugé à côté d’un autre', () => {
+  const garde = ajouterUneExceptionDeJeu(choix(), { style: 'Bureau/Pied/Gras', champ: 'graisse' });
+  assert.deepEqual(sansCase(library(10, PIED_ISOLE), garde), []);
+  assert.deepEqual(sansCase(library(10, PIED_ISOLE), garde, true), [['Bureau/Pied/Gras', 'graisse', 'gras', 'oui']]);
+  const autres = dansChaqueDossier('Note/Gras', (dossier) => ({ graisse: dossier === 'Mobile' ? 'Medium' : 'Bold' }));
+  assert.deepEqual(sansCase(library(10, [...PIED_ISOLE, ...autres]), garde).map(([nom]) => nom), ['Mobile/Note/Gras']);
 });
 
 // ---------- Les écarts gardés (5.17) ----------

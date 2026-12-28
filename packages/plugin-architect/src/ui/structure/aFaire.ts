@@ -180,7 +180,7 @@ export function monterAFaire(
       action(id) {
         if (id === ACTION_VOIR) montrer.basculer();
         else if (id === ACTIONS_DE_STRUCTURE.garderUnEcart && !figees) {
-          const garder = constat.ecart === 'jeu' || constat.ecart === 'espace' || constat.ecart === 'transparente' ? gestes.garderUnEcartDeJeu : gestes.garderUnEcart;
+          const garder = constat.ecart === 'jeu' || constat.ecart === 'espace' || constat.ecart === 'transparente' || constat.ecart === 'confondues' ? gestes.garderUnEcartDeJeu : gestes.garderUnEcart;
           garder?.(constat.id);
         }
         else if (id === ACTIONS_DE_STRUCTURE.choisir) {

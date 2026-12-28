@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  controlerLesAliasAttendus, controlerLesCouleursTransparentes, controlerLesEspaces, controlerLesGenresPhysiques, controlerLesJeuxDeStyles, controlerLesPairesDeGroupes, poserLesEffetsDAlias, controlerLesStyles, styleADesChampsEnDur, styleADesLiaisonsAJuger,
+  controlerLesAliasAttendus, controlerLesCouleursConfondues, controlerLesCouleursTransparentes, controlerLesEspaces, controlerLesGenresPhysiques, controlerLesJeuxDeStyles, controlerLesPairesDeGroupes, poserLesEffetsDAlias, controlerLesStyles, styleADesChampsEnDur, styleADesLiaisonsAJuger,
   type CatalogueDeReference, type ChoixDePaire, type ChoixDesJeux, type Constat, type RegleDAlias, type StyleLocalLu, type VariableDuCatalogue,
 } from '@ucm-kit/core/controles';
 
@@ -97,6 +97,7 @@ function direct({ catalogue, regles, paires, jeux, styles }: EntreeHorsUcm): Con
     ...(catalogue ? controlerLesGenresPhysiques(catalogue) : []),
     ...(catalogue ? controlerLesAliasAttendus(catalogue, regles) : []),
     ...(catalogue ? controlerLesCouleursTransparentes(catalogue, jeux ?? undefined, { gardes: true }) : []),
+    ...(catalogue ? controlerLesCouleursConfondues(catalogue, jeux ?? undefined, { gardes: true }) : []),
     ...(catalogue ? controlerLesPairesDeGroupes(catalogue, paires, { gardes: true }) : []),
     ...(styles.some((s) => styleADesChampsEnDur(s) || styleADesLiaisonsAJuger(s, catalogue)) ? controlerLesStyles({ styles, catalogue, architecture: 'libre' }) : []),
     ...(jeux === null ? [] : controlerLesJeuxDeStyles(styles, jeux, 'libre', { gardes: true })),
