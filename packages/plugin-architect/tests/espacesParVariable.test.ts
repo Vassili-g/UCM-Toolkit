@@ -10,7 +10,7 @@ import type { PluginMessage } from '../src/messages';
 import type { Contexte } from '../src/sandbox/contexte';
 import { traiterAvec } from '../src/sandbox/structure';
 import { ACTIONS_DE_STRUCTURE } from '../src/ui/structure/carte';
-import { lireLesConstats } from '../src/ui/structure/lecture';
+import { lireLesConstats, textesDuTexteAvecEspace } from '../src/ui/structure/lecture';
 import { atelierDEcriture } from './figmaDeTest';
 import { accesDeStructure } from './outils/accesDeStructure';
 
@@ -130,4 +130,11 @@ test('un texte fait d’espaces garde sa carte sans correction, avec son bouton 
   assert.equal(carte.ecart, 'espace');
   assert.equal(carte.groupe, 'textes');
   assert.ok(carte.phrase.join('').includes('dans les modes a, b, c et d'));
+});
+
+test('un nom de mode qui porte une virgule reste entier dans la phrase', () => {
+  const virgule: CatalogueDeReference = { ...catalogue, collections: [{ ...catalogue.collections[0], modes: [{ id: 'a', nom: 'Clair, contrasté' }, { id: 'b', nom: 'Sombre' }] }],
+    variables: [{ ...catalogue.variables[0], valeurs: { a: { valeur: ' Fort' }, b: { valeur: 'Fort' } } }] };
+  const [constat] = controlerLesEspaces(virgule, { champs: [], espaces: true, exceptions: [] });
+  assert.match(textesDuTexteAvecEspace(constat).phrase, /dans le mode Clair, contrasté/);
 });

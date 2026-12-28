@@ -23,9 +23,12 @@ function* jsonCompact(value: unknown, cle: string, ancetres: Set<object>): Gener
       }
       return `[${items.join(',')}]`;
     }
-    for (const key of Object.keys(value)) {
+    // `JSON.stringify` écrit `{}` pour toute `Map` : ses entrées s'écrivent comme celles d'un objet, à toute profondeur.
+    const map = value instanceof Map ? value : null;
+    for (const entree of map ? map.keys() : Object.keys(value)) {
       yield;
-      const item = yield* jsonCompact((value as Record<string, unknown>)[key], key, ancetres);
+      const key = String(entree);
+      const item = yield* jsonCompact(map ? map.get(entree) : (value as Record<string, unknown>)[key], key, ancetres);
       if (item !== undefined) items.push(`${JSON.stringify(key)}:${item}`);
     }
     return `{${items.join(',')}}`;
@@ -36,15 +39,6 @@ function* jsonCompact(value: unknown, cle: string, ancetres: Set<object>): Gener
 
 function* ecrire(value: unknown, depth: number, indent: number): Generator<void, string> {
   yield;
-  // `JSON.stringify` écrit `{}` pour toute `Map` : son contenu passe par un objet.
-  if (value instanceof Map && depth <= 0) {
-    const objet: Record<string, unknown> = {};
-    for (const [key, item] of value) {
-      yield;
-      Object.defineProperty(objet, String(key), { value: item, enumerable: true, writable: true, configurable: true });
-    }
-    return (yield* jsonCompact(objet, '', new Set())) as string;
-  }
   if (depth <= 0 || value === null || typeof value !== 'object') return (yield* jsonCompact(value, '', new Set())) as string;
   const pad = '  '.repeat(indent);
   const inner = `${pad}  `;

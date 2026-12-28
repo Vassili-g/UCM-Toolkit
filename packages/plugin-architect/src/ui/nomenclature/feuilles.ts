@@ -830,8 +830,11 @@ export function monterFeuilles(coquille: Coquille, regles: ReglesMontees): void 
             zone.replaceChildren(creerConflit(message.conflits));
             return;
           case 'erreur':
-            if (message.demande === simulation) simulation = null;
-            if (attente !== null && message.demande === attente.demande) {
+            if (message.demande === simulation) {
+              // Le terme saisi n'est pas jugé : Enregistrer reste désactivé et l'étape dit pourquoi.
+              simulation = null;
+              if (etape !== null) poserErreur(TEXTES.erreur[message.code]);
+            } else if (attente !== null && message.demande === attente.demande) {
               attente = null;
               figer(false);
               poserErreur(TEXTES.erreur[message.code]);

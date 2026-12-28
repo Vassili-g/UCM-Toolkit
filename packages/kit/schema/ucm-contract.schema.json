@@ -210,7 +210,7 @@
             },
             "componentKey": {
               "type": "string",
-              "description": "Clé de publication du composant. Absente si le composant n'est pas publié."
+              "description": "Clé que Figma donne au composant, publié dans une library ou non. Absente si Figma ne la donne pas."
             },
             "url": {
               "type": "string",

@@ -85,6 +85,14 @@ export class NoeudDeTest {
     parent.childNodes.splice(parent.childNodes.indexOf(this), 0, ...nouveaux);
     nouveaux.forEach((enfant) => { enfant.parent = parent; });
   }
+  /** Insère les enfants juste après ce nœud, dans son parent. */
+  after(...enfants: Enfant[]): void {
+    const parent = this.parent;
+    if (!parent) return;
+    const nouveaux = this.recevoir(enfants);
+    parent.childNodes.splice(parent.childNodes.indexOf(this) + 1, 0, ...nouveaux);
+    nouveaux.forEach((enfant) => { enfant.parent = parent; });
+  }
   remove(): void {
     this.retirer();
   }

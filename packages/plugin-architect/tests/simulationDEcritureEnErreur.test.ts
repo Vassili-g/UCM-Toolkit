@@ -1,4 +1,4 @@
-/** Feuille « Écriture des noms » : une simulation en erreur retire l'effet du choix précédent et dit l'erreur. */
+/** Une simulation en erreur se dit dans la feuille : celle de l'écriture retire l'effet du choix précédent, celle d'un terme dit pourquoi Enregistrer reste grisé. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -13,22 +13,27 @@ import { creerCoquille } from '../src/ui/nomenclature/coquille';
 import { monterFeuilles } from '../src/ui/nomenclature/feuilles';
 import { TEXTES } from '../src/ui/textes/nomenclature';
 
-test('l’effet du premier choix ne reste pas sous un second choix dont la simulation échoue', () => {
+/** La coquille avec un bilan, ses feuilles branchées, et ce que l'interface envoie. */
+function monter() {
   const envoyes: any[] = [];
   const coquille = creerCoquille(document.createElement('div'), (m) => { envoyes.push(m); }, { poignee: false });
-  let ouvrir = (): void => {};
-  monterFeuilles(coquille, { surModifierLEcriture: (rappel: () => void) => { ouvrir = rappel; }, surChoisirUnTerme() {} } as never);
+  const gestes: { ecriture(): void; terme(entree: object): void } = { ecriture() {}, terme() {} };
+  monterFeuilles(coquille, { surModifierLEcriture: (rappel: () => void) => { gestes.ecriture = rappel; }, surChoisirUnTerme: (rappel: (entree: object) => void) => { gestes.terme = rappel; }, designerLeTerme() {} } as never);
   const { ETATS } = require('../galerie/etats/nomenclature.cjs') as { ETATS: readonly any[] };
   const bilan = ETATS.flatMap((etat) => etat.atteinte ?? []).map((etape: any) => etape.message).find((m: any) => m?.type === 'bilan');
   coquille.frontiere.recevoir({ ...bilan, demande: coquille.frontiere.analyser() });
-  ouvrir();
+  document.body.replaceChildren();
+  return { envoyes, coquille, gestes, bilan, feuille: comme(document.body), derniere: (type: string): number => envoyes.filter((m) => m.type === type).at(-1).demande };
+}
 
-  const feuille = comme(document.body);
+test('l’effet du premier choix ne reste pas sous un second choix dont la simulation échoue', () => {
+  const { coquille, gestes, bilan, feuille, derniere } = monter();
+  gestes.ecriture();
   const choisir = (rang: number): number => {
     const liste = feuille.querySelector('select') as any;
     liste.value = liste.children[rang].value;
     liste.dispatchEvent({ type: 'change' });
-    return envoyes.filter((m) => m.type === 'simuler').at(-1).demande;
+    return derniere('simuler');
   };
   const ligne = { convention: { casse: 'kebab', separateur: '-' }, suivent: 10, total: 10, exemple: null };
   coquille.frontiere.recevoir({ type: 'simulation', demande: choisir(1), generation: bilan.bilan.generation ?? 1, conflit: null,
@@ -40,4 +45,23 @@ test('l’effet du premier choix ne reste pas sous un second choix dont la simul
   coquille.frontiere.recevoir({ type: 'erreur', demande: choisir(2), code: 'echec' });
   assert.equal(effet.hidden, true);
   assert.deepEqual(feuille.querySelectorAll('.etat-erreur').map((alerte: any) => alerte.textContent), [TEXTES.erreur.echec]);
+});
+
+test('un terme refusé à la simulation dit sa raison, et Enregistrer reste désactivé', (contexte) => {
+  contexte.mock.timers.enable({ apis: ['setTimeout'] });
+  const { coquille, gestes, bilan, feuille, derniere } = monter();
+  gestes.terme({ mot: 'radius', forme: 'radius', statut: 'sans-regle' });
+  coquille.frontiere.recevoir({ type: 'fiche', demande: derniere('fiche'), generation: bilan.bilan.generation ?? 1, fiche: {
+    mot: 'radius', forme: 'radius', nature: null, origine: null, categorieUcm: null, definition: null, remplace: [], emploi: { nombre: 3, exemples: [] },
+    aRenommer: { nombre: 0, exemples: [] }, ecart: false, voulu: false, ordinaire: false, distincts: [], question: null,
+  } } as never);
+  const bouton = (libelle: string): any => feuille.querySelectorAll('button').find((b) => b.textContent === libelle);
+  bouton(TEXTES.remplacerParPoints).clic();
+  const saisie = feuille.querySelector('input') as any;
+  saisie.value = 'a/b';
+  saisie.dispatchEvent({ type: 'input' });
+  contexte.mock.timers.tick(1_000);
+  coquille.frontiere.recevoir({ type: 'erreur', demande: derniere('simuler'), code: 'mot-refuse' });
+  assert.deepEqual(feuille.querySelectorAll('.etat-erreur').map((alerte: any) => alerte.textContent), [TEXTES.erreur['mot-refuse']]);
+  assert.equal(bouton(TEXTES.enregistrer).disabled, true);
 });

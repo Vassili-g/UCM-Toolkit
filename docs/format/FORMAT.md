@@ -1840,7 +1840,7 @@ l'enveloppe : ce calque est celui qu'on retrouve dans Figma.
 
 `meta` porte la version du schéma (`contractVersion`), la date d’export (`exportedAt`, en ISO 8601), la
 couverture portable, les diagnostics et la traçabilité Figma : nom du fichier,
-id du nœud, clé du composant et URL lorsqu’elles sont disponibles. `meta.figma.componentKey` est la clé de publication du composant, absente quand le composant n'est pas publié.
+id du nœud, clé du composant et URL lorsqu’elles sont disponibles. `meta.figma.componentKey` est la clé que Figma donne au composant. Un composant local la porte avant sa publication dans une library, donc sa présence ne prouve pas la publication. Le champ est absent quand Figma ne la donne pas.
 
 `diagnostics` documente l’export, pas le composant. Chaque entrée porte un
 `code`, `severity`, qui vaut toujours `warning`, et `message`, le constat en français adressé au designer, seul champ à afficher tel quel. Le

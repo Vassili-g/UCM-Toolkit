@@ -9,7 +9,7 @@
 import { natureDuChamp } from '../referentiel/architecture.js';
 import { variableParCle, variableRetireeDeLibrary, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat, Correction } from './constat.js';
-import { axesDuReleve, constatDuComposant, estUnePieceInterne, nomDuTokenAvec, nomLibrePourLaVariante, segmentEcritPourLaValeur, tokensDuComposant, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
+import { axesDuReleve, constatDuComposant, estUnePieceInterne, laPieceNEstPasLue, nomDuTokenAvec, nomLibrePourLaVariante, segmentEcritPourLaValeur, tokensDuComposant, variantDuCalque, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
 import { champSansEffet, lecturesDesPeintures, liaisonARetirer } from './liaisonsSansEffet.js';
 import { varianteSansTokenLibre } from './nommage.js';
 import { couleurARelire, identiteDuCalque, lectureManquee, liaisonsPropres, type LayerLu, type LiaisonLue, type ReleveDeComposant, type VariantLu } from './releve.js';
@@ -35,7 +35,7 @@ function layerHomologue(modele: VariantLu, layer: LayerLu, vise: VariantLu): Lay
 }
 
 /** Le nom du token que le variant visé lie : chaque segment d'axe prend l'écriture que les tokens du composant donnent à sa valeur. */
-function nomVise(nom: string, token: TokenDuComposant | undefined, axes: Partial<Record<AxeDuComposant, { nom: string }>>, vise: VariantLu, tokens: readonly TokenDuComposant[]): string {
+function nomVise(nom: string, token: TokenDuComposant | undefined, axes: Partial<Record<AxeDuComposant, { nom: string }>>, vise: { readonly valeurs: Readonly<Record<string, string>> }, tokens: readonly TokenDuComposant[]): string {
   if (!token) return nom;
   if (token.valeursLibres !== undefined) return nomLibrePourLaVariante(token, vise, tokens);
   const segments = [...token.segments];
@@ -187,7 +187,11 @@ function constatDeLaPropagation(
   // Des homonymes ne posent la question que si l'un d'eux au moins recevrait la liaison.
   if (Array.isArray(homologue)) return homologue.some(recoit) ? question([]) : undefined;
   if (!recoit(homologue)) return undefined;
-  const nom = nomVise(source.nom, token, axes, vise, tokensDuComposant(releve, catalogue));
+  // Une valeur de pièce se lit sur l'instance que ce variant pose, pas sur celle du modèle (D2).
+  const vue = variantDuCalque(releve, vise, homologue);
+  if (token.valeursLibres && varianteSansTokenLibre(vue, token.motsLibres)) return undefined;
+  if (laPieceNEstPasLue(releve, token, vue)) return question([]);
+  const nom = nomVise(source.nom, token, axes, vue, tokensDuComposant(releve, catalogue));
   const candidats = catalogue.variables.filter((variable) => variable.nom === nom && variable.collection === source.collection && variable.etat === 'presente'
     && !variableRetireeDeLibrary(catalogue.librariesActives, variable));
   if (candidats.length !== 1) return question(candidats);

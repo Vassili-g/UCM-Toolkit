@@ -1405,7 +1405,7 @@ export type ContractMeta = {
     fileName: string;
     /** Id du Component ou Component Set exporté (ex. « 12:345 »). */
     nodeId: string;
-    /** Clé de publication du composant. Absente si le composant n'est pas publié. */
+    /** Clé que Figma donne au composant, publié dans une library ou non. Absente si Figma ne la donne pas. */
     componentKey?: string;
     /**
      * Lien direct vers le composant dans Figma. Absent quand l'API ne fournit

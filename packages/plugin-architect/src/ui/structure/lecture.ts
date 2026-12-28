@@ -634,7 +634,10 @@ function faitsDe(genre: GenreDeConstat, lecture: Lecture): readonly FaitDeConsta
 export function textesDuTexteAvecEspace(constat: Constat): { readonly titre: string; readonly phrase: string; readonly effet: string } {
   const T = TEXTES.jeuDeStyles.espace;
   const bords = [fait(constat, 'debut') === 'oui', fait(constat, 'fin') === 'oui'] as const;
-  return { titre: T.titre(...bords), phrase: T.phrase(...bords, fait(constat, 'modes').split(', ')), effet: T.effet(...bords) };
+  // `nomsDesModes` les sépare quand un nom de mode contient une virgule.
+  const noms = fait(constat, 'nomsDesModes');
+  const modes = noms === '' ? fait(constat, 'modes').split(', ') : noms.split('\n');
+  return { titre: T.titre(...bords), phrase: T.phrase(...bords, modes), effet: T.effet(...bords) };
 }
 
 const dossiersDuConstat = (constat: Constat): string[] => fait(constat, 'dossiers').split('\n').filter(Boolean);

@@ -59,4 +59,5 @@ test('une Map s’écrit dans l’ordre de ses clés, clé entière comprise', (
   assert.equal(ecrit, '{\n  "$extensions":{\n    "v":1\n  },\n  "2026":{\n    "a":1\n  }\n}');
   // Au-delà de la profondeur de découpage, son contenu reste écrit.
   assert.equal(serializeJson({ a: { b: new Map([['c', 1]]) } }), '{\n  "a":{\n    "b":{"c":1}\n  }\n}');
+  assert.equal(serializeJson({ a: { b: { m: new Map<string, unknown>([['c', 1], ['2', new Map([['d', undefined], ['e', 2]])]]) } } }), '{\n  "a":{\n    "b":{"m":{"c":1,"2":{"e":2}}}\n  }\n}');
 });
