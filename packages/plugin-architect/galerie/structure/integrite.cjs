@@ -9,7 +9,7 @@ const path = require('path');
 const { correctionsDe, constructeur, alias, nombre, couleur } = require('../etats/aide.cjs');
 
 const KIT = path.resolve(__dirname, '../../../kit').replace(/\\/g, '/');
-// Un fichier par processus : deux suites de tests qui chargent la galerie en même temps ne lisent jamais un fichier à moitié écrit.
+// Un fichier par processus : deux suites de tests qui chargent la galerie en même temps ne lisent jamais un fichier à moitié écrit. Il s'efface une fois chargé.
 const SORTIE = path.resolve(__dirname, `../../dist/galerie-integrite.${process.pid}.cjs`);
 
 require('esbuild').buildSync({
@@ -27,6 +27,7 @@ require('esbuild').buildSync({
   platform: 'node',
 });
 const { controlerLIntegriteUcm, controlerLeCatalogue, MODE_DARK, MODE_LIGHT, avecEcriture, catalogueDeStructure, cleDeLaFixture } = require(SORTIE);
+require('node:fs').rmSync(SORTIE, { force: true });
 
 const ECRITURE = avecEcriture('minuscules', 'tiret');
 const NOM_DU_MODE = { [MODE_LIGHT]: 'light', [MODE_DARK]: 'dark' };

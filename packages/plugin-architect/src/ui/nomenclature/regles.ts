@@ -379,6 +379,12 @@ export function monterRegles(coquille: Coquille): ReglesMontees {
   publication.append(rangeePublication.element, erreurPublication);
   coquille.panneaux.regles.contenu.append(publication);
 
+  /** Le choix refusé n'est pas rangé : la case revient au dernier bilan, et le refus se dit sous elle. */
+  function refuserLeChoixDesNomsPublies(texte: string): void {
+    rendreLEcriture(coquille.etat().bilan);
+    erreurPublication.replaceChildren(creerErreur(texte));
+  }
+
   function rendreLEcriture(bilan: Bilan | null): void {
     publication.hidden = !bilan?.nomsPublies;
     choixDesNomsPublies = null;
@@ -600,14 +606,14 @@ export function monterRegles(coquille: Coquille): ReglesMontees {
         break;
       case 'erreur':
         if (message.demande === demandeDuDetail) demandeDuDetail = null;
-        // Le choix refusé n'est pas rangé : la case revient au dernier bilan, et le refus se dit sous elle.
-        if (message.demande === choixDesNomsPublies) {
-          rendreLEcriture(coquille.etat().bilan);
-          erreurPublication.replaceChildren(creerErreur(TEXTES.erreur[message.code]));
-        }
+        if (message.demande === choixDesNomsPublies) refuserLeChoixDesNomsPublies(TEXTES.erreur[message.code]);
         if (message.demande !== enCours) break;
         enCours = null;
         rendre();
+        break;
+      // Un vocabulaire rangé déjà en conflit refuse toute écriture des règles.
+      case 'refus':
+        if (message.demande === choixDesNomsPublies) refuserLeChoixDesNomsPublies(TEXTES.erreur.echec);
         break;
       default:
         break;

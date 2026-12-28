@@ -362,11 +362,12 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     dessiner();
     // `identite.sujet` est la clé publiée du jeu quand il en a une : le sandbox lit le nœud par son identifiant, celui de la lecture.
     const id = etat.composant.lecture?.sujet.id ?? analyse.identite.sujet;
+    // Lu au clic, comme l'id : une sélection changée pendant la préparation ne renomme pas le rapport.
+    const nom = etat.composant.lecture?.sujet.nom ?? analyse.identite.sujet;
     app.preparerLeRapport(id, (capture) => {
       try {
         if (capture === null) throw new Error('rapport illisible');
         const date = (options.maintenant ?? (() => new Date()))();
-        const nom = etat.composant.lecture?.sujet.nom ?? analyse.identite.sujet;
         (options.telecharger ?? telecharger)(nomDuRapport(nom, date), contenuDuRapport({ id, nom }, analyse, capture, date), 'application/json');
         etatDuRapport = 'repos';
       } catch {

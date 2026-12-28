@@ -280,6 +280,23 @@ test('une graisse FLOAT et un style de police liés gardent la référence du st
   assert.equal(f.$value.fontWeight, '{mesures.font-weight.corps}');
   assert.equal(f.$extensions[EXTENSION_STYLE_FIGMA].fontStyle, '{mesures.style.corps}');
 });
+test('une graisse publiée en dimension ne prend pas la place du style de police', () => {
+  const graisse = { fontWeight: alias('graisse') };
+  const avec = (boundVariables: object) => {
+    const l = lecture(texte({ fontName: { family: 'Orbe', style: 'Bold Italic' }, boundVariables }));
+    // Sans le scope FONT_WEIGHT, un nombre se publie en longueur.
+    l.variables.push(variable(l.collections[0], 'graisse', 'poids/corps', 'FLOAT', [700, 700]));
+    l.variables.push(variable(l.collections[0], 'style', 'style/corps', 'STRING', ['Italic', 'Regular'], ['FONT_STYLE']));
+    return sortie(l).document;
+  };
+  const document = avec({ ...graisse, fontStyle: alias('style') });
+  assert.equal(document.mesures.poids.corps.$type, 'dimension');
+  const deux = document.styles.typography['écrans'].corps;
+  assert.equal(deux.$value.fontWeight, 700);
+  assert.equal(deux.$extensions[EXTENSION_STYLE_FIGMA].fontStyle, '{mesures.style.corps}');
+  // Sans style de police lié, l'italique vient du nom Figma.
+  assert.equal(avec(graisse).styles.typography['écrans'].corps.$extensions[EXTENSION_STYLE_FIGMA].fontStyle, 'Bold Italic');
+});
 test('une variable de graisse dont un nom porte une chasse reste une chaîne', () => {
   const l = lecture();
   l.variables.push(variable(l.collections[0], 'graisse', 'font-weight/titre', 'STRING', ['Bold', 'Condensed Bold']));

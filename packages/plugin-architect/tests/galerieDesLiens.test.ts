@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import type { Constat } from '../src/messages/commun';
 import type { Releve } from '../src/modele';
 
@@ -39,4 +40,10 @@ test('la galerie montre chaque carte de lien sur le vrai catalogue anonymisé', 
   }
   assert.ok(liens.rampeACompleter.constats.every((constat) => constat.faits.manque === 'light/300'));
   assert.ok(liens.paletteACreer.constats.every((constat) => constat.faits.manque === 'palette'));
+});
+
+test('le module compilé pour un processus s’efface de dist une fois chargé', () => {
+  const module = path.resolve(__dirname, '../galerie/structure/integrite.cjs');
+  const pid = execFileSync(process.execPath, ['-e', `require(${JSON.stringify(module)}); process.stdout.write(String(process.pid));`], { encoding: 'utf8' }).trim();
+  assert.deepEqual(fs.readdirSync(path.resolve(__dirname, '../dist')).filter((nom) => nom.includes(`.${pid}.`)), []);
 });

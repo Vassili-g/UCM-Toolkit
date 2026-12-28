@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  PROFONDEUR_D_ALIAS, constatPorteUneProposition, lireLesCiblesDAlias, controlerLesGenresPhysiques, corrigerLaQuestionDAlias, corrigerVersUneVariable, lireLesReglesDAlias, reglesDAliasProposees, texteDesReglesDAlias,
+  PROFONDEUR_D_ALIAS, compterLesVariablesSignalees, constatPorteUneProposition, lireLesCiblesDAlias, controlerLesGenresPhysiques, corrigerLaQuestionDAlias, corrigerVersUneVariable, lireLesReglesDAlias, reglesDAliasProposees, texteDesReglesDAlias,
   type CatalogueDeReference, type RegleDAlias, type VariableDuCatalogue,
 } from '../src/controles/index.js';
 
@@ -58,6 +58,31 @@ test('T2 les alias transitifs atteignent la cible dans la limite commune', () =>
     const chaine = Array.from({ length: longueur }, (_, i) => variable(`v${i}`, `v${i}`, 'Mode', { clair: { alias: i === longueur - 1 ? 'b500' : `v${i + 1}` } }));
     assert.equal(alias(fichier(...chaine), [regle]).some(({ faits }) => faits.cle === 'v0'), longueur > PROFONDEUR_D_ALIAS);
   }
+});
+
+test('un alias transitif à rebours des règles cochées ne suit pas la règle', () => {
+  const c = (...plus: CatalogueDeReference['collections']) => libre([collection('Couleurs'), collection('Marque'), collection('Mode', [clair, sombre]), ...plus], [
+    ...couleurs(),
+    variable('direct', 'accent', 'Marque', { m: { alias: 'b500' } }),
+    variable('interne', 'accent-bis', 'Marque', { m: { alias: 'direct' } }),
+    variable('fond', 'fond', 'Mode', { clair: { alias: 'direct' }, sombre: { alias: 'direct' } }),
+    variable('rebours', 'surface', 'Marque', { m: { alias: 'fond' } }),
+  ]);
+  const versCouleurs: RegleDAlias = { source: 'Marque', cible: 'Couleurs', type: 'COLOR' };
+  const versMarque: RegleDAlias = { source: 'Mode', cible: 'Marque', type: 'COLOR' };
+  const signales = (catalogue: CatalogueDeReference, regles: RegleDAlias[]) => alias(catalogue, regles).map(({ faits }) => [faits.cle, faits.collectionsCitees]);
+  // Sans règle qui range Mode après Marque, le détour par Mode reste un alias transitif admis.
+  assert.deepEqual(signales(c(), [versCouleurs]), []);
+  assert.deepEqual(signales(c(), [versCouleurs, versMarque]), [['rebours', 'Mode']]);
+  assert.equal(compterLesVariablesSignalees(c(), [versCouleurs, versMarque]), 1);
+  // Une règle pour tous les types range aussi les couleurs.
+  assert.deepEqual(signales(c(), [versCouleurs, { ...versMarque, type: null }]), [['rebours', 'Mode']]);
+  // L'ordre passe par une collection intermédiaire : Bouton cite Mode, qui cite Marque.
+  const parBouton = c(collection('Bouton'));
+  parBouton.variables.push(variable('bouton', 'bouton', 'Bouton', { m: { alias: 'fond' } }), variable('loin', 'voile', 'Marque', { m: { alias: 'bouton' } }));
+  assert.deepEqual(signales(parBouton, [versCouleurs, versMarque, { source: 'Bouton', cible: 'Mode', type: 'COLOR' }]), [['rebours', 'Mode'], ['loin', 'Bouton']]);
+  // Deux collections qui se citent l'une l'autre par leurs règles n'ont pas d'ordre ; une cible cochée reste admise.
+  assert.deepEqual(signales(c(), [versCouleurs, versMarque, { source: 'Marque', cible: 'Mode', type: 'COLOR' }]), []);
 });
 
 test('T3 une cible interne se compare dans le même mode', () => {

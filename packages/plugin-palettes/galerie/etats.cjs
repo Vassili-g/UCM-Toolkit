@@ -5,17 +5,20 @@
  * case du plan qui le créera.
  */
 const path = require('path');
-const { readFileSync } = require('node:fs');
+const { readFileSync, rmSync } = require('node:fs');
 
 /**
  * Le moteur et le modèle de planche sont lus à leur source : une recette
  * classée ici est celle que le sandbox classerait, une empreinte de cadre
- * celle que l'interface recalcule, jamais une recopie.
+ * celle que l'interface recalcule, jamais une recopie. Le fichier compilé porte
+ * le numéro du processus : `npm test` charge ce module dans plusieurs à la fois.
  */
 function compiler(entree, nom) {
-  const compile = path.resolve(__dirname, `../dist/${nom}.cjs`);
+  const compile = path.resolve(__dirname, `../dist/${nom}.${process.pid}.cjs`);
   require('esbuild').buildSync({ entryPoints: [entree], outfile: compile, bundle: true, format: 'cjs', platform: 'node' });
-  return require(compile);
+  const module = require(compile);
+  rmSync(compile, { force: true });
+  return module;
 }
 const chargerLeMoteur = () => compiler(require.resolve('ucm-couleur'), 'galerie-couleur');
 

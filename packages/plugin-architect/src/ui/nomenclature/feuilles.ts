@@ -306,7 +306,13 @@ export function monterFeuilles(coquille: Coquille, regles: ReglesMontees): void 
             zone.replaceChildren(creerErreur(TEXTES.erreur.echec));
             return;
           case 'erreur':
-            if (message.demande === simulation) simulation = null;
+            if (message.demande === simulation) {
+              // L'effet affiché est celui du choix précédent : il ne décrit pas le choix en cours.
+              simulation = null;
+              effet.hidden = true;
+              zone.replaceChildren(creerErreur(TEXTES.erreur[message.code]));
+              return;
+            }
             if (message.demande !== attente) return;
             attente = null;
             enregistrer.disabled = false;

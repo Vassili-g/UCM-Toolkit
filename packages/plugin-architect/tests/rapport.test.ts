@@ -183,7 +183,7 @@ function monter(surcharge: Partial<AnalyseRecue> = {}, constats: readonly Consta
   panneau.mettreAJour();
   const racine = comme(panneau.element);
   const lien = (): ElementDeTest | null => racine.querySelector('.lien-rapport');
-  return { racine, demandes, telechargements, lien };
+  return { racine, demandes, telechargements, lien, etat };
 }
 
 test('le lien n’apparaît que sur une analyse rendue qui porte des constats', () => {
@@ -226,6 +226,16 @@ test('le clic envoie la demande avec le sujet, puis la réponse déclenche le t�
   assert.deepEqual(rapport.capture, { noeuds: { jeu: { id: 'jeu' } } });
   assert.equal(b.lien()?.textContent, 'Télécharger le rapport d’analyse');
   assert.equal(b.lien()?.disabled, false);
+});
+
+test('une sélection changée pendant la préparation ne renomme pas le rapport', () => {
+  const b = monter();
+  b.lien()?.clic();
+  b.etat.composant.lecture = { ...alertCorrections, sujet: { ...alertCorrections.sujet, ...{ id: 'bouton:9', nom: 'Bouton Primaire' } } };
+  b.demandes[0].auRetour(JSON.stringify({ noeuds: { jeu: { id: 'alert:0' } } }));
+  const [{ nom, contenu }] = b.telechargements;
+  assert.deepEqual(JSON.parse(contenu).composant, { id: 'alert:0', nom: alertCorrections.sujet.nom });
+  assert.doesNotMatch(nom, /Bouton-Primaire/);
 });
 
 test('un échec de préparation écrit la ligne d’échec à côté du lien, qui reste actif', () => {

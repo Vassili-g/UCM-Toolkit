@@ -31,11 +31,12 @@ export function aDesStylesAConstruire(lecture: LectureDesVariables): boolean {
   return stylesAConstruire(lecture).some(([, styles]) => styles.length > 0);
 }
 
+/** Un style dont tout est masqué ne donne aucun token : il ne compte pas, sinon un fichier vide se livre sans refus. */
 export function stylesAConstruire(lecture: LectureDesVariables) {
   return [
     ['typography', (lecture.stylesDeTexte ?? []).filter(style => style.fontName || style.fontSize !== undefined)],
-    ['shadow', (lecture.stylesDEffet ?? []).filter(style => style.effects.length > 0)],
-    ['gradient', (lecture.stylesDePeinture ?? []).filter(style => style.paints.some(p => !peintureHorsPerimetre(p.type)))],
+    ['shadow', (lecture.stylesDEffet ?? []).filter(style => style.effects.some(e => e.visible !== false))],
+    ['gradient', (lecture.stylesDePeinture ?? []).filter(style => style.paints.some(p => p.visible !== false && !peintureHorsPerimetre(p.type)))],
   ] as const;
 }
 
@@ -138,11 +139,9 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
         fontWeight = resultat.valeur;
         if (!resultat.constante) perdre('style de police');
         // Variable écartée (D2) : le nom du style de police reste, comme la référence qu'aurait écrite l'export complet.
-        if (resultat.reference) extension.fontStyle = resultat.reference;
-        else {
-          const nom = port.resoudre(poidsLie).valeur;
-          if (typeof nom === 'string') extension.fontStyle = nom;
-        }
+        // Une graisse en nombre, publiée en `dimension` sans son scope, n'est pas un style de police : `fontStyle` ne la cite pas.
+        const nom = port.resoudre(poidsLie).valeur;
+        if (typeof nom === 'string' && (poidsLie === liaisons.fontStyle || !liaisons.fontStyle)) extension.fontStyle = resultat.reference ?? nom;
       }
     } else {
       fontWeight = poidsDeGraisse(texte.fontName?.style);

@@ -9,7 +9,7 @@
  * Dans chaque mode, les candidats qui ne citent aucune collection cible sont retenus dès qu'il en existe un.
  * Sans candidat de cet étage, la liste reste entière. Un alias hors des collections cibles reste à cet étage. Une candidate de la
  * collection qui cite, saisie dans ce mode, enfreint la même règle : elle passe après celles qui la respectent.
- * Les alias transitifs sont admis et les propositions qui formeraient une boucle sont retirées. Quand plusieurs candidates restent possibles dans chaque
+ * Les alias transitifs sont admis, sauf à rebours des règles cochées, et les propositions qui formeraient une boucle sont retirées. Quand plusieurs candidates restent possibles dans chaque
  * mode jugé, les indices du fichier (`indicesDAlias.ts`) désignent la cible ; sans indice, le constat pose la question « laquelle viser »,
  * que `corrigerLaQuestionDAlias` tire en corrections, ou dit seulement leur nombre au-delà de 12 candidates. Une règle dont une collection
  * n'est plus lue ne juge rien.
@@ -40,8 +40,13 @@ const collectionsLues = (catalogue: CatalogueDeReference, nom: string): Collecti
 const presentes = (catalogue: CatalogueDeReference, cles: ReadonlySet<string>): VariableDuCatalogue[] =>
   catalogue.variables.filter((variable) => variable.etat === 'presente' && cles.has(variable.collection));
 
-/** Vrai quand la valeur du mode est un alias d'une variable que `cibles` contient. */
-function visee(catalogue: CatalogueDeReference, variable: VariableDuCatalogue, mode: string, cibles: ReadonlySet<string>, suivre = false): boolean {
+const AUCUNE_COLLECTION: ReadonlySet<string> = new Set();
+
+/**
+ * Vrai quand la valeur du mode est un alias d'une variable que `cibles` contient. Avec `suivre`, un alias transitif compte aussi, sauf s'il
+ * traverse une collection de `enAval` : les règles demandent à celle-ci de citer la source, donc l'alias va à rebours.
+ */
+function visee(catalogue: CatalogueDeReference, variable: VariableDuCatalogue, mode: string, cibles: ReadonlySet<string>, suivre = false, enAval = AUCUNE_COLLECTION): boolean {
   const vus = new Set<string>([variable.cle]);
   for (let profondeur = 0; profondeur < PROFONDEUR_D_ALIAS; profondeur++) {
     const valeur = variable.valeurs?.[mode];
@@ -49,7 +54,7 @@ function visee(catalogue: CatalogueDeReference, variable: VariableDuCatalogue, m
     const cible = variableParCle(catalogue, valeur.alias);
     if (!cible || vus.has(cible.cle)) return false;
     if (cibles.has(cible.collection)) return true;
-    if (!suivre) return false;
+    if (!suivre || enAval.has(cible.collection)) return false;
     vus.add(cible.cle);
     if (cible.collection !== variable.collection) {
       const collection = collectionParCle(catalogue, cible.collection);
@@ -193,7 +198,7 @@ function correctionsVers(
 }
 
 /** Lit les modes jugés une fois, avec le même suivi des alias pour le contrôle et les dossiers. */
-function modesDeLaRegle(catalogue: CatalogueDeReference, variable: VariableDuCatalogue, cibles: ReadonlySet<string>): VariableJugee {
+function modesDeLaRegle(catalogue: CatalogueDeReference, variable: VariableDuCatalogue, cibles: ReadonlySet<string>, enAval: ReadonlySet<string>): VariableJugee {
   const collection = collectionParCle(catalogue, variable.collection);
   const saisis: { id: string; nom: string }[] = [];
   const ailleurs: { id: string; nom: string }[] = [];
@@ -203,7 +208,7 @@ function modesDeLaRegle(catalogue: CatalogueDeReference, variable: VariableDuCat
     if (!entree) continue;
     if ('valeur' in entree) {
       if (entree.valeur !== null) saisis.push({ id: mode.id, nom: mode.nom });
-    } else if (visee(catalogue, variable, mode.id, cibles, true)) avecAlias = true;
+    } else if (visee(catalogue, variable, mode.id, cibles, true, enAval)) avecAlias = true;
     else if (variableParCle(catalogue, entree.alias) !== undefined) ailleurs.push({ id: mode.id, nom: mode.nom });
   }
   return { variable, saisis, ailleurs, avecAlias };
@@ -214,17 +219,39 @@ type RegleRegroupee = ReturnType<typeof regrouperLesReglesDAlias>[number];
 /** Au-delà, une question sans indice ne liste plus ses candidates : la carte dit la valeur et le geste. */
 export const CANDIDATES_LISTEES_AU_PLUS = 12;
 
-/** Les mêmes variables et modes servent au contrôle, aux dossiers et au compte, sans recherche de valeur égale. */
-function preparerLaRegle(catalogue: CatalogueDeReference, regle: RegleRegroupee) {
+/**
+ * Les collections que les règles rangent après `source` pour ce type : elles la citent, directement ou par une autre collection. Une collection
+ * que la source doit aussi citer n'en fait pas partie, car les règles ne donnent alors aucun ordre.
+ */
+function collectionsEnAval(catalogue: CatalogueDeReference, regles: readonly RegleRegroupee[], source: string, type: VariableDuCatalogue['type']): ReadonlySet<string> {
+  const liens = regles.filter(r => r.type === null || r.type === type).flatMap(r => r.cibles.map(cible => ({ de: r.source, vers: cible })));
+  const atteintes = (suivantes: (nom: string) => string[]): Set<string> => {
+    const vues = new Set<string>();
+    const aLire = suivantes(source);
+    for (let nom = aLire.pop(); nom !== undefined; nom = aLire.pop()) {
+      if (vues.has(nom)) continue;
+      vues.add(nom);
+      aLire.push(...suivantes(nom));
+    }
+    return vues;
+  };
+  const enAmont = atteintes(nom => liens.filter(l => l.de === nom).map(l => l.vers));
+  const enAval = atteintes(nom => liens.filter(l => l.vers === nom).map(l => l.de));
+  return new Set([...enAval].filter(nom => nom !== source && !enAmont.has(nom)).flatMap(nom => collectionsLues(catalogue, nom).map(c => c.cle)));
+}
+
+/** Les mêmes variables et modes servent au contrôle, aux dossiers et au compte, sans recherche de valeur égale. `regles` porte toutes les règles cochées. */
+function preparerLaRegle(catalogue: CatalogueDeReference, regle: RegleRegroupee, regles: readonly RegleRegroupee[]) {
   const cibles = new Set(regle.cibles.flatMap(nom => collectionsLues(catalogue, nom).map(c => c.cle)));
   const variablesDeLaCible = presentes(catalogue, cibles);
   const types = new Set(variablesDeLaCible.map(v => v.type));
   // Une library lue en partie ne prouve pas l'absence d'une autre candidate de même valeur.
   const partielle = variablesDeLaCible.some(v => collectionParCle(catalogue, v.collection)?.lectureEnPartie === true);
   const sources = new Set(collectionsLues(catalogue, regle.source).map(c => c.cle));
+  const enAval = new Map([...types].map(type => [type, collectionsEnAval(catalogue, regles, regle.source, type)]));
   const variables = catalogue.architecture !== 'libre' ? [] : presentes(catalogue, sources)
     .filter(v => (regle.type === null || v.type === regle.type) && types.has(v.type))
-    .map(v => modesDeLaRegle(catalogue, v, cibles));
+    .map(v => modesDeLaRegle(catalogue, v, cibles, enAval.get(v.type)!));
   return { cibles, variablesDeLaCible, variables, partielle, dossiers: releverLesDossiers(variables, regle.dossiers) };
 }
 
@@ -491,8 +518,9 @@ export function controlerLesAliasAttendus(catalogue: CatalogueDeReference, regle
   const constats: Constat[] = [];
   const absences = new Map<Constat, string>();
   const ecartees = new Map<Constat, string[]>();
-  for (const regle of regrouperLesReglesDAlias(regles)) {
-    const { cibles, variablesDeLaCible, variables, partielle, dossiers } = preparerLaRegle(catalogue, regle);
+  const regroupees = regrouperLesReglesDAlias(regles);
+  for (const regle of regroupees) {
+    const { cibles, variablesDeLaCible, variables, partielle, dossiers } = preparerLaRegle(catalogue, regle, regroupees);
     const chercher = indexerLesCandidats(catalogue, variablesDeLaCible);
     // Les index des indices se construisent à la première variable qui les demande.
     let index: IndexDesIndices | undefined;
@@ -542,14 +570,14 @@ const uneVariableALier = (catalogue: CatalogueDeReference, variables: readonly V
 /** Les dossiers candidats et déjà répondus par source et type, sans chercher de variable de même valeur. */
 export function dossiersHorsRegle(catalogue: CatalogueDeReference, regles: readonly RegleDAlias[]) {
   if (catalogue.architecture !== 'libre') return [];
-  return regrouperLesReglesDAlias(regles).flatMap(regle => preparerLaRegle(catalogue, regle).dossiers
+  return regrouperLesReglesDAlias(regles).flatMap((regle, _rang, toutes) => preparerLaRegle(catalogue, regle, toutes).dossiers
     .map(({ cles: _cles, ...dossier }) => ({ source: regle.source, type: regle.type, ...dossier })));
 }
 
 /** Compte les variables qui recevront `alias-attendu`, sans chercher de candidat ni compter les questions de dossier. */
 export function compterLesVariablesSignalees(catalogue: CatalogueDeReference, regles: readonly RegleDAlias[]): number {
-  return regrouperLesReglesDAlias(regles).reduce((nombre, regle) => {
-    const { variables, dossiers } = preparerLaRegle(catalogue, regle);
+  return regrouperLesReglesDAlias(regles).reduce((nombre, regle, _rang, toutes) => {
+    const { variables, dossiers } = preparerLaRegle(catalogue, regle, toutes);
     return nombre + variables.filter(v => {
       const dossier = dossierDeLaVariable(v.variable, dossiers);
       return (!dossier || dossier.choix === 'signaler') && (v.saisis.length > 0 || v.ailleurs.length > 0);

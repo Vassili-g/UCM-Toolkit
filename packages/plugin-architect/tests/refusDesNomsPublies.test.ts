@@ -52,4 +52,11 @@ test('refus regles-modifiees : la case des noms publiés ne reste pas cochée su
   // Une nouvelle demande retire le message.
   caseACocher.clic();
   assert.deepEqual(alertes(), []);
+
+  // Un vocabulaire rangé déjà en conflit refuse le choix par un autre message.
+  const seconde = envoyes.filter((m) => m.type === 'regle').at(-1);
+  assert.notEqual(seconde.demande, regle.demande);
+  coquille.frontiere.recevoir({ type: 'refus', demande: seconde.demande, conflits: [] } as any);
+  assert.equal(caseACocher.checked, false);
+  assert.deepEqual(alertes(), [TEXTES.erreur.echec]);
 });

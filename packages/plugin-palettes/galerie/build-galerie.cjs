@@ -8,9 +8,10 @@ const { construireGalerie } = require('ucm-plugin-socle/galerie/banc.cjs');
 const { ETATS } = require('./etats.cjs');
 
 const racine = path.resolve(__dirname, '..');
-const traductions = path.join(racine, 'dist/galerie-i18n.cjs');
+const traductions = path.join(racine, `dist/galerie-i18n.${process.pid}.cjs`);
 require('esbuild').buildSync({ entryPoints: [path.join(racine, 'src/i18n/index.ts')], outfile: traductions, bundle: true, format: 'cjs', platform: 'node' });
 const { CATALOGUES } = require(traductions);
+require('node:fs').rmSync(traductions, { force: true });
 const chemins = [
   ['TEXTES', 'ongletHarmonisation'],
   ['TEXTES_DE_L_INTERFACE_DE_TEST', 'titre'],
