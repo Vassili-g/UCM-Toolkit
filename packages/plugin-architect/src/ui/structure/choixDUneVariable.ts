@@ -25,8 +25,9 @@ export interface VariableAChoisir {
 const COULEUR = /^#(?:[0-9A-F]{6}|[0-9A-F]{8})$/i;
 const memeValeur = (a: string | undefined, b: unknown): boolean => a !== undefined && typeof b === 'string' && a.toUpperCase() === b.toUpperCase();
 
-/** Vrai pour un défaut dont une variable peut se chercher : un alias attendu sans correction ni question. */
-export const seChoisit = ({ etat, constats }: Pick<DefautLu, 'etat' | 'constats'>): boolean => (etat === 'corriger' || etat === 'correction') && constats[0].faits.genre === 'alias-attendu';
+/** Les variables d'un défaut qui se cherchent : un alias attendu, sans correction ou dont la correction ne change rien. Un défaut peut réunir d'autres genres. */
+export const constatsAChoisir = ({ etat, constats }: Pick<DefautLu, 'etat' | 'constats'>): readonly Constat[] =>
+  (etat === 'corriger' || etat === 'correction' ? constats.filter(({ faits }) => faits.genre === 'alias-attendu') : []);
 
 /** Les variables du même type que la règle admet : celles qui ont la valeur actuelle d'abord, puis dans l'ordre des chemins. */
 export function variablesAChoisir(constat: Constat, index: Index): VariableAChoisir[] {

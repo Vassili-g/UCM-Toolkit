@@ -19,8 +19,14 @@ test('12.1 les corrections sans effet de plusieurs règles et dossiers se rangen
 });
 
 test('12.1 les absences se rangent par collection, sorte et raison du lien manquant', () => {
-  const constats = [attendu('a', { sansCandidate: 'aucune' }), attendu('b', { cibles: 'Autre', sansCandidate: 'lecture-partielle' }), attendu('c', { modes: '', modesAilleurs: 'Jour', collectionsCitees: 'Autres' }), attendu('d', { genre: 'mode-croise' })];
-  assert.deepEqual(forme(constats), [[null, 'corriger 2'], [null, 'corriger 2']]);
+  const constats = [attendu('a', { sansCandidate: 'aucune' }), attendu('b', { cibles: 'Autre', sansCandidate: 'lecture-partielle' }), attendu('c', { modes: '', modesAilleurs: 'Jour', collectionsCitees: 'Autres' }), attendu('d', { genre: 'mode-croise' }), entre('nuit/autre/e', { sansCorrection: 1 }), entre('nuit/autre/f', { autreGroupe: 'soir', groupeA: 'soir' })].map((c) => (c.faits.genre === 'alias-entre-groupes' ? { ...c, correction: undefined, corrections: undefined } : c));
+  // Audit constats-d-alias-lisibles-002 : un lien vers un autre mode ou un autre groupe a son titre et son geste à lui.
+  assert.deepEqual(forme(constats), [[null, 'corriger 2'], [null, 'corriger 1'], [null, 'corriger 1'], [null, 'corriger 1'], [null, 'corriger 1']]);
+});
+
+test('dans un composant, les liens vers deux autres groupes font deux défauts (audit constats-d-alias-lisibles-001)', () => {
+  const constats = [entre('nuit/pieces/banniere/fond'), entre('nuit/pieces/banniere/bord', { groupeA: 'contraste', autreGroupe: 'contraste' }), entre('nuit/pieces/banniere/texte')];
+  assert.deepEqual(forme(constats), [['banniere', 'question 2', 'question 1']]);
 });
 
 test('12.4 les couleurs blanches d’un seul mode forment leur défaut hors composant avant tout calcul d’effet, et une blanche sans effet reste une correction', () => {

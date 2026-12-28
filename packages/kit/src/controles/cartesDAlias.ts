@@ -80,12 +80,19 @@ const composantDuConstat = (constat: Constat, dossiers: readonly DossierDeCompos
 /** Vrai quand la variable garde sa carte : le designer y choisit une réponse qui ne vaut que pour elle. */
 const seulDansSonDefaut = (constat: Constat): boolean => constat.question !== undefined || constat.faits.sansListe !== undefined || constat.faits.genre === 'dossier-hors-regle';
 
+/** Pourquoi une variable sans correction n'a pas son lien : le titre et le geste d'une carte ne valent que pour une raison. */
+function raisonDuLienManquant({ faits }: Constat): readonly unknown[] {
+  if (faits.genre === 'alias-entre-groupes') return ['lien-autre-groupe', faits.groupe, faits.autreGroupe];
+  if (faits.genre === 'mode-croise') return ['lien-autre-mode'];
+  return [typeof faits.modes === 'string' && faits.modes !== '' ? 'valeur-saisie' : 'lien-autre-collection'];
+}
+
 /** Hors composant, seuls les défauts à confirmer gardent leur règle et leurs modes. */
 function cleOrdinaire(constat: Constat): string {
   const { faits } = constat;
   const etat = etatDuDefaut(constat);
   if (etat !== 'question') return JSON.stringify([etat, faits.collection, faits.sorte ?? 'variable',
-    ...(etat === 'corriger' ? [faits.genre === 'alias-attendu' && texte(constat, 'modes') !== '' ? 'valeur-saisie' : 'lien-autre-collection'] : [])]);
+    ...(etat === 'corriger' ? raisonDuLienManquant(constat) : [])]);
   if (seulDansSonDefaut(constat)) return constat.id;
   if (faits.genre === 'alias-entre-groupes') {
     const { cote, composant } = composantDeLAlias(constat);
@@ -134,7 +141,7 @@ function cleDansLeComposant(constat: Constat): string {
   if (seulDansSonDefaut(constat)) return constat.id;
   const etat = etatDuDefaut(constat);
   if (etat === 'correction') return JSON.stringify([etat, faits.sorte]);
-  if (faits.genre !== 'alias-attendu') return JSON.stringify([faits.genre, etat, faits.collection, faits.groupe, faits.cibles, faits.sorte]);
+  if (faits.genre !== 'alias-attendu') return JSON.stringify([faits.genre, etat, faits.collection, faits.groupe, faits.autreGroupe, faits.cibles, faits.sorte]);
   const blanches = blancheDansUnMode(constat);
   return JSON.stringify(['attendu', etat, blanches, faits.collection, faits.sorte, faits.cibles, texte(constat, 'modes') !== '', texte(constat, 'modesAilleurs') !== '',
     ...(etat === 'question' ? [faits.modes, faits.memeQueLesAutresModes] : [])]);

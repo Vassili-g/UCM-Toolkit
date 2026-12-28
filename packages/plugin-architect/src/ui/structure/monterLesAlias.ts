@@ -17,7 +17,7 @@ import { ACTION_VOIR, relierUneCarte, type AccesAuTableau } from '../tokens/lien
 import type { CarteDeSection } from '../virtualisation';
 import { ACTIONS_D_ALIAS, ACTION_CHOISIR_LA_LIGNE, constatDeLaLigne, modesDeLaLigne, correctionsDeLaLigne, carteDeDefaut, carteDuComposant, casesDesAlias, lireLesCartesDAlias, reponseChoisie, type CarteLue, type DefautLu, type EtatDesCartes, type GesteDAlias } from './alias';
 import type { CaseDAlias } from './corrections';
-import { ACTIONS_DU_CHOIX, carteDuChoix, seChoisit, variablesAChoisir, type ChoixOuvert } from './choixDUneVariable';
+import { ACTIONS_DU_CHOIX, carteDuChoix, constatsAChoisir, variablesAChoisir, type ChoixOuvert } from './choixDUneVariable';
 import type { Noms } from './lecture';
 import { ACTIONS_DES_MEMES_CAS, carteDesMemesCas, gesteDesMemesCas, lireLesMemesCas, reponseDonnee, type MemesCas, type ReponseDonnee } from './memeReponse';
 
@@ -90,7 +90,7 @@ export function monterLesAlias({ lecture, noms, tableau, cochees, cocher, repond
   /** Le choix ouvert sur ce défaut : la première de ses variables qui reste à relier. */
   function choixDe(defaut: DefautLu): ChoixOuvert | null {
     const index = tableau?.index();
-    const restantes = index && seChoisit(defaut) ? defaut.constats.filter(({ id }) => aRelier.has(id) && !passees.has(id)) : [];
+    const restantes = index ? constatsAChoisir(defaut).filter(({ id }) => aRelier.has(id) && !passees.has(id)) : [];
     const [constat] = restantes;
     if (!index || constat === undefined) return null;
     const ligne = lignesChoisies.get(constat.id);
@@ -100,10 +100,11 @@ export function monterLesAlias({ lecture, noms, tableau, cochees, cocher, repond
   function dessinerLeDefaut(defaut: DefautLu, lu: EtatDesCartes, ou?: CarteLue['ou'], duComposant?: boolean): CarteDeConstat {
     const carte = carteDeDefaut(defaut, lu, ou, duComposant);
     const index = tableau?.index();
-    if (lecture || !index || !seChoisit(defaut)) return carte;
+    const [premier] = constatsAChoisir(defaut);
+    if (lecture || !index || premier === undefined) return carte;
     const ouvert = choixDe(defaut);
     if (ouvert) return carteDuChoix(carte, defaut, ouvert, figees);
-    return carte.objets?.lignes.every(l => l.action) || variablesAChoisir(defaut.constats[0], index).length === 0 ? carte : { ...carte, actions: [...(carte.actions ?? []), { id: ACTIONS_DU_CHOIX.choisir, libelle: T.choix.choisir }] };
+    return carte.objets?.lignes.every(l => l.action) || variablesAChoisir(premier, index).length === 0 ? carte : { ...carte, actions: [...(carte.actions ?? []), { id: ACTIONS_DU_CHOIX.choisir, libelle: T.choix.choisir }] };
   }
 
   /** Les gestes d'une carte pendant le choix d'une variable. */
@@ -153,7 +154,7 @@ export function monterLesAlias({ lecture, noms, tableau, cochees, cocher, repond
         }
         if (id === ACTIONS_DU_CHOIX.choisir) {
           lignesChoisies.clear();
-          for (const { id: suivi } of defaut.constats) { aRelier.add(suivi); passees.delete(suivi); }
+          for (const { id: suivi } of constatsAChoisir(defaut)) { aRelier.add(suivi); passees.delete(suivi); }
           dessinerDeNouveau(carte());
         }
         if (figees) return;

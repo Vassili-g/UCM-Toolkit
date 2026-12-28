@@ -635,9 +635,11 @@ function pointsDesPertes(diagnostics: readonly ContractDiagnostic[], entrees: En
     const rang = /^variants\[(\d+)\]/.exec(chemin.slice(base.length));
     for (const [index, { component }] of analyse.pourLaPublication.matrix.variants.entries()) {
       const table = analyse.pourLaPublication.extracted.cheminsParVariant.get(component);
-      if (rang ? index !== Number(rang[1]) : !adresseDeLaPerte && !nodes.some((id) => id === component.id || table?.has(id))) continue;
+      const aLAdresse = cleDAdresse !== null && table ? calquesALAdresse(table, cleDAdresse) : [];
+      // Une perte regroupée ne touche que les variantes dont la vue contient son adresse (FORMAT.md §2.11).
+      if (rang ? index !== Number(rang[1]) : aLAdresse.length === 0 && !nodes.some((id) => id === component.id || table?.has(id))) continue;
       variants.push(component.id);
-      if (cleDAdresse !== null && table) nodes.push(...calquesALAdresse(table, cleDAdresse));
+      nodes.push(...aLAdresse);
     }
     if (perte === CODE_VALEUR_PREFEREE_INTERNE) {
       nodes.push(analyse.pourLaPublication.componentSet.id);

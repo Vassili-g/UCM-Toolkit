@@ -1,6 +1,6 @@
 /** Les copies de styles deviennent des composés DTCG ; la résolution des variables reste dans exportTokens. */
 import { chasseDuStyle, estStyleItalique, EXTENSION_STYLE_FIGMA, GROUPE_STYLES_TOKENS, poidsDeGraisse, type DimensionDeToken } from '@ucm-kit/core/format';
-import { champsEnDurDuStyle, jugeeCommeUcm, type CHAMPS_DES_STYLES } from '@ucm-kit/core/referentiel';
+import { champsEnDurDuStyle, CHAMPS_DES_STYLES, jugeeCommeUcm } from '@ucm-kit/core/referentiel';
 import { joinTokenPath, firstVariableAlias } from 'ucm-plugin-socle/src/composant/variables';
 import { noterLesParties, pointDe } from 'ucm-plugin-socle/src/composant/contract/localisation';
 import { ecartDeLOmbre, libelleDeFusion } from 'ucm-plugin-socle/src/composant/contract/effectStyles';
@@ -45,6 +45,13 @@ const nombre = (valeur: unknown): valeur is number => typeof valeur === 'number'
 
 /** Le manque d'un champ en dur en structure libre : la carte de sa sorte de styles le compte en une mention. */
 export const MANQUE_EN_DUR_A_VERIFIER = 'sa valeur est en dur, à vérifier.';
+
+/** La sorte de styles qui porte le champ d'une phrase « Style « nom », champ : … » : deux sortes peuvent avoir un style du même nom. `null` quand le champ ne la dit pas. */
+export function sorteDuChampDeStyle(champ: string): 'typography' | 'shadow' | 'gradient' | null {
+  if (/^effet \d/.test(champ)) return 'shadow';
+  if (/^(?:arrêt \d|peinture)/.test(champ)) return 'gradient';
+  return CHAMPS_DES_STYLES.texte.some(({ libelle }) => champ.startsWith(libelle)) ? 'typography' : null;
+}
 
 /** Le chemin d'un style dans le fichier de tokens. */
 export const cheminDuStyle = (sorte: string, nom: string): string => joinTokenPath(`${GROUPE_STYLES_TOKENS}/${sorte}`, nom);

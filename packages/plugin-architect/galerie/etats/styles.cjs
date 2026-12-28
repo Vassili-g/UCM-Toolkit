@@ -53,7 +53,7 @@ function donneesDuReleve(lu = catalogue) {
       const valeur = variable.valeurs[id];
       if (!valeur) return [];
       if ('alias' in valeur) return [[nom, alias(valeur.alias)]];
-      return [[nom, variable.type === 'COLOR' ? couleur(valeur.valeur) : variable.type === 'STRING' ? { nature: 'texte', texte: valeur.valeur } : nombre(valeur.valeur)]];
+      return [[nom, variable.type === 'COLOR' ? couleur(valeur.valeur, valeur.a ?? 1) : variable.type === 'STRING' ? { nature: 'texte', texte: valeur.valeur } : nombre(valeur.valeur)]];
     }));
     fichier.variable(variable.cle, variable.collection, variable.nom, variable.type, valeurs);
   }
@@ -96,7 +96,7 @@ const catalogueDeRegle = {
 };
 const sansBleu = { ...catalogueDeRegle, variables: catalogueDeRegle.variables.map((variable) => (variable.cle === 'visite' ? { ...variable, valeurs: { clair: { valeur: { r: 1, g: 0, b: 0.5, a: 1 } }, sombre: { valeur: { r: 1, g: 0, b: 0.5, a: 1 } } } } : variable)) };
 const hexa = (c) => `#${[c.r, c.g, c.b].map((canal) => Math.round(canal * 255).toString(16).padStart(2, '0')).join('').toUpperCase()}`;
-const enHexa = (lu) => ({ ...lu, variables: lu.variables.map((variable) => ({ ...variable, valeurs: Object.fromEntries(Object.entries(variable.valeurs).map(([mode, valeur]) => [mode, 'valeur' in valeur ? { valeur: hexa(valeur.valeur) } : valeur])) })) });
+const enHexa = (lu) => ({ ...lu, variables: lu.variables.map((variable) => ({ ...variable, valeurs: Object.fromEntries(Object.entries(variable.valeurs).map(([mode, valeur]) => [mode, 'valeur' in valeur ? { valeur: hexa(valeur.valeur), a: valeur.valeur.a ?? 1 } : valeur])) })) });
 const modesDeMarque = ['marque-a', 'marque-b', 'marque-c', 'marque-d'].map((nom) => ({ id: nom, nom }));
 const catalogueDeuxCibles = {
   ...catalogueDeRegle,

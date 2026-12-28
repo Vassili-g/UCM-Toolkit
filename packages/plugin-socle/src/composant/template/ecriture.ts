@@ -605,7 +605,8 @@ export async function creerLesRegles(
 
 /** L'ordre où le template range les sections d'un conteneur. */
 const ORDRE_DES_SECTIONS: RuleTag[] = ['usage', 'prop', 'boolean', 'icons'];
-const rangDeLaSection = (tag: RuleTag): number => tag === 'default' || tag === 'fixed' ? ORDRE_DES_SECTIONS.length : ORDRE_DES_SECTIONS.indexOf(tag);
+/** Un tag hors de cet ordre (`default`, `do`, `pairs`…) est dans la documentation, que le template range en dernier. */
+const rangDeLaSection = (tag: RuleTag): number => (ORDRE_DES_SECTIONS.includes(tag) ? ORDRE_DES_SECTIONS.indexOf(tag) : ORDRE_DES_SECTIONS.length);
 
 /** L'absence d'une variante utilisable saute la correction avant toute pose. */
 export class VarianteFixeAbsente extends Error {

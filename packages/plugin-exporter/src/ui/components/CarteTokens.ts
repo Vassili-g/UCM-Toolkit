@@ -20,7 +20,7 @@ import type { PointAVerifier, PointBloquant } from '../../tokens/contenuConstrui
 import { createBandeDesChangements, nombreDeChangements, rangerLesChangements } from './BandeDesChangements';
 import { creerCarteDesFichiers } from './CarteDesFichiers';
 import type { SortiesDuContenu } from '../../tokens/sorties';
-import { MANQUE_EN_DUR_A_VERIFIER } from '../../tokens/stylesComposes';
+import { MANQUE_EN_DUR_A_VERIFIER, sorteDuChampDeStyle } from '../../tokens/stylesComposes';
 
 /** Ce que le routeur UI pilote sur la carte des tokens. */
 export interface CarteTokensUi extends CarteCommandeUi {
@@ -339,15 +339,11 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
     return releve?.styles?.filter(s => s.dossiers.some(d => d.noms.some(nom => point.titre.includes(`Style « ${nom} »`)))).map(s => s.sorte) ?? [];
   }
 
-  /** Le style qu'une phrase du moteur nomme en tête, avec sa sorte. */
+  /** Le style qu'une phrase du moteur nomme en tête, avec sa sorte. Entre deux styles du même nom, le champ dit la sorte. */
   function styleDuTitre(phrase: string): { sorte: SorteDeStyles; nom: string } | null {
-    for (const s of releve?.styles ?? []) {
-      for (const d of s.dossiers) {
-        const nom = d.noms.find(candidat => phrase.startsWith(`Style « ${candidat} »`));
-        if (nom !== undefined) return { sorte: s.sorte, nom };
-      }
-    }
-    return null;
+    const homonymes = (releve?.styles ?? []).flatMap(s => s.dossiers.flatMap(d => d.noms)
+      .filter(nom => phrase.startsWith(`Style « ${nom} »`)).slice(0, 1).map(nom => ({ sorte: s.sorte, nom })));
+    return homonymes.find(({ sorte, nom }) => sorteDuChampDeStyle(phrase.slice(`Style « ${nom} », `.length)) === sorte) ?? homonymes[0] ?? null;
   }
 
   /**
