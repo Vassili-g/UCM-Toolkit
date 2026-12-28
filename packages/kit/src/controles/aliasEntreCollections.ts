@@ -337,10 +337,10 @@ function constatDeLaRegle(catalogue: CatalogueDeReference, regle: RegleRegroupee
   const constat: Constat = {
     id, code: 'C63', type: 'corriger', famille: 'liaisons', variants: [], layers: [],
     faits: {
-      genre: 'alias-attendu', variable: variable.nom, cle: variable.cle, collection: regle.source, cibles: ecrireLesNoms(regle.cibles), nombreDeCibles: regle.cibles.length, ordreDesModes: collection.modes.map(({ nom }) => nom).join(', '), sorte: regle.type === 'COLOR' ? 'couleur' : 'variable',
-      modes: saisis.map(({ nom }) => nom).join(', '), nombreDeModes: saisis.length,
+      genre: 'alias-attendu', variable: variable.nom, cle: variable.cle, collection: regle.source, cibles: ecrireLesNoms(regle.cibles), nombreDeCibles: regle.cibles.length, ordreDesModes: ecrireLesNoms(collection.modes.map(({ nom }) => nom)), sorte: regle.type === 'COLOR' ? 'couleur' : 'variable',
+      modes: ecrireLesNoms(saisis.map(({ nom }) => nom)), nombreDeModes: saisis.length,
       idsDesModes: [...saisis, ...ailleurs].map(({ id }) => id).join('\n'),
-      ...(ailleurs.length === 0 ? {} : { modesAilleurs: ailleurs.map(({ nom }) => nom).join(', '), nombreAilleurs: ailleurs.length, collectionsCitees: collectionsCitees(catalogue, variable, ailleurs) }),
+      ...(ailleurs.length === 0 ? {} : { modesAilleurs: ecrireLesNoms(ailleurs.map(({ nom }) => nom)), nombreAilleurs: ailleurs.length, collectionsCitees: collectionsCitees(catalogue, variable, ailleurs) }),
     },
   };
   const trouvees = saisis.map(({ id: mode }) => candidatsDuBas(catalogue, variable, mode, cibles, chercher(variable, mode)));

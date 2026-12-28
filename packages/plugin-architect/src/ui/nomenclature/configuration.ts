@@ -486,8 +486,16 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
     }
   }
 
+  /** Les groupes qu'une unité peut désigner : « Brand/Dark » désigne la collection de ce nom quand elle existe, donc jamais le groupe « Dark » de « Brand ». */
+  function sansLesGroupesHomonymes(collections: readonly CollectionConfiguree[]): CollectionConfiguree[] {
+    const noms = collections.map(({ nom }) => nom);
+    return collections.map((collection) => (collection.groupes
+      ? { ...collection, groupes: collection.groupes.filter((groupe) => collectionDeLUnite(`${collection.nom}/${groupe.nom}`, noms) === collection.nom) } : collection));
+  }
+
   function poserLesCollectionsDeTokens(message: Extract<MessageDeConfiguration, { type: 'configuration' }>): void {
-    const { collections, composant } = message;
+    const { composant } = message;
+    const collections = message.collections && sansLesGroupesHomonymes(message.collections);
     configurationDesTokens = message;
     const motsRetenus = !!composant && (!!composant.decoratifs?.length || motsRetenusDe(composant).length > 0);
     onglets.definirDisponible('composants', collections !== undefined || motsRetenus);

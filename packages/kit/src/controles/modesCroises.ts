@@ -7,7 +7,7 @@
  * Une variable qu'un autre constat d'alias juge déjà dans ce mode ne reçoit pas celui-ci.
  */
 import { cheminComplet, collectionParCle, variableParCle, type CatalogueDeReference, type CollectionDuCatalogue, type VariableDuCatalogue } from './catalogue.js';
-import type { Constat, Correction } from './constat.js';
+import { ecrireLesNoms, type Constat, type Correction } from './constat.js';
 import { modeDuDossier } from './modeDuDossier.js';
 import { fermeraitUneBoucle, memeRenduDAlias, noterLAliasPropose, type AliasProposes } from './pairesDeGroupes.js';
 
@@ -123,7 +123,7 @@ function constatDUneVariable(catalogue: CatalogueDeReference, releve: Releve, ec
     faits: {
       genre: 'mode-croise', sorte: variable.type === 'COLOR' ? 'couleur' : 'variable', variable: variable.nom, cle: variable.cle, collection: collection.nom,
       cibles: collectionParCle(catalogue, tries[0].cible.collection)!.nom,
-      modes: tries.map(({ mode }) => mode.nom).join(', '), idsDesModes: tries.map(({ mode }) => mode.id).join('\n'),
+      modes: ecrireLesNoms(tries.map(({ mode }) => mode.nom)), nombreDeModes: tries.length, idsDesModes: tries.map(({ mode }) => mode.id).join('\n'),
       dossiersAttendus: tries.map((ecart) => memeCheminDansLeDossierDuMode(catalogue, ecart)?.nom.split('/')[ecart.rang] ?? ecart.mode.nom).join('\n'),
       citations: tries.map(({ mode, dossier }) => `${mode.nom}\t${dossier}`).join('\n'),
       suivent: releve.suivent, sur: releve.total, renduIdentique: identique ? 'oui' : 'non',

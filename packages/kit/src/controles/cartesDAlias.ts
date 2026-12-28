@@ -9,7 +9,7 @@
  * (`dossiersDeComposants.ts`). Un composant dont le seul défaut est sans correction ou sans effet rejoint les cartes de sa collection.
  */
 import { hexaDeFigma } from '../emplois/couleur.js';
-import type { Constat } from './constat.js';
+import { lireLesModesDAlias, type Constat } from './constat.js';
 import { composantDuChemin, type DossierDeComposants } from './dossiersDeComposants.js';
 import { lireUneCouleur } from './styles.js';
 import { estUnEcartGarde } from './pairesDeGroupes.js';
@@ -45,7 +45,7 @@ const dossierDeLaCarte = (constat: Constat): string => texte(constat, 'variable'
 /** Vrai quand la correction change une couleur écrite blanche dans un seul mode. La couleur vient de `valeurAvant`, posé avant le premier rangement. */
 function blancheDansUnMode(constat: Constat): boolean {
   const { faits } = constat;
-  if (faits.memeQueLesAutresModes !== 'oui' || faits.renduIdentique === 'oui' || texte(constat, 'modes').split(', ').length !== 1 || typeof faits.valeurAvant !== 'string') return false;
+  if (faits.memeQueLesAutresModes !== 'oui' || faits.renduIdentique === 'oui' || lireLesModesDAlias(constat, 'modes').length !== 1 || typeof faits.valeurAvant !== 'string') return false;
   const couleur = lireUneCouleur(JSON.parse(faits.valeurAvant), 1);
   return couleur !== undefined && hexaDeFigma(couleur, { alpha: true }).toUpperCase() === '#FFFFFF';
 }

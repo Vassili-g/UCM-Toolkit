@@ -6,19 +6,14 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { CatalogueDeReference, ChoixDePaire, RegleDAlias, VariableDuCatalogue } from '@ucm-kit/core/controles';
+import type { CatalogueDeReference, ChoixDePaire } from '@ucm-kit/core/controles';
 
 import { poserLeDom } from '../../plugin-socle/tests/aides/domDeTest';
-import { collection, modes, variable } from './outils/cataloguesDAlias';
+import { brute, collection, deuxModes, modes, regle } from './outils/cataloguesDAlias';
 import { modeTokensDuFichier, constatsDAlias } from './outils/ecranDesAlias';
 
 poserLeDom();
 
-const teinte = (hexa: string) => ({ r: parseInt(hexa.slice(1, 3), 16) / 255, g: parseInt(hexa.slice(3, 5), 16) / 255, b: parseInt(hexa.slice(5, 7), 16) / 255, a: 1 });
-const entree = (texte: string) => (texte.startsWith('#') ? { valeur: teinte(texte) } : { alias: texte });
-const brute = (cle: string, hexa: string): VariableDuCatalogue => variable(cle, cle, 'Teintes', { m: { valeur: teinte(hexa) } });
-const deuxModes = (nom: string, clair: string, sombre = clair): VariableDuCatalogue => variable(nom, nom, 'Ambiance', { clair: entree(clair), sombre: entree(sombre) });
-const regle: RegleDAlias = { source: 'Ambiance', cible: 'Teintes', type: 'COLOR' };
 const PAIRE: ChoixDePaire = { collection: 'Ambiance', a: 'jour', b: 'nuit', choix: 'comparer', exceptions: [] };
 
 /** `lien/a` a la couleur de `ton/bleu` sans lien (correction sans effet) ; `nuit/bloc/fond` cite `jour/x`, de même couleur que `nuit/x`. */

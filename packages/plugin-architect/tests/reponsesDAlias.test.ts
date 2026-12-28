@@ -5,11 +5,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { CatalogueDeReference, ChoixDePaire, RegleDAlias, VariableDuCatalogue } from '@ucm-kit/core/controles';
+import type { CatalogueDeReference, ChoixDePaire, VariableDuCatalogue } from '@ucm-kit/core/controles';
 
 import { comme, poserLeDom, ElementDeTest } from '../../plugin-socle/tests/aides/domDeTest';
 import { lireLesGardes } from 'ucm-plugin-socle/src/sceau/ignores';
-import { collection, modes, variable } from './outils/cataloguesDAlias';
+import { brute, catalogueDe, collection, deuxModes, entree, regle, variable } from './outils/cataloguesDAlias';
 import { modeTokensDuFichier } from './outils/ecranDesAlias';
 import { constatsDAlias } from './outils/ecranDesAlias';
 import { dossiersDeComposantsAProposer, rangerLesAlias } from '@ucm-kit/core/controles';
@@ -65,12 +65,6 @@ test('12.4.8 Garder compte les seules lignes cochées et le choix d’une ligne 
 /** Les cases des lignes, sans celle qui les coche toutes. */
 const casesDeLignes = (dans: ElementDeTest): ElementDeTest[] =>
   dans.querySelectorAll('.carte-constat-objet').filter((ligne) => !ligne.classes.has('carte-constat-objets-ensemble')).flatMap((ligne) => ligne.querySelectorAll('input'));
-const teinte = (hexa: string) => ({ r: parseInt(hexa.slice(1, 3), 16) / 255, g: parseInt(hexa.slice(3, 5), 16) / 255, b: parseInt(hexa.slice(5, 7), 16) / 255, a: 1 });
-const entree = (texte: string) => (texte.startsWith('#') ? { valeur: teinte(texte) } : { alias: texte });
-const brute = (cle: string, hexa: string): VariableDuCatalogue => variable(cle, cle, 'Teintes', { m: { valeur: teinte(hexa) } });
-const deuxModes = (nom: string, clair: string, sombre = clair): VariableDuCatalogue => variable(nom, nom, 'Ambiance', { clair: entree(clair), sombre: entree(sombre) });
-const regle: RegleDAlias = { source: 'Ambiance', cible: 'Teintes', type: 'COLOR' };
-const catalogueDe = (...variables: VariableDuCatalogue[]): CatalogueDeReference => ({ version: 1, architecture: 'libre', library: null, collections: [collection('Teintes'), collection('Ambiance', modes)], variables });
 
 /** Le texte et le fond de `nuit/bloc` citent `jour`. Relier les deux corrige Lune et Mer, et rend Bois illisible : seul le fond doit changer. */
 const PAIRE: ChoixDePaire = { collection: 'Marque', a: 'jour', b: 'nuit', choix: 'comparer', exceptions: [] };

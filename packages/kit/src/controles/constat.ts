@@ -139,3 +139,10 @@ export function lireLesNoms(fait: string | number | undefined, nombre?: string |
   if (nombre === 1) return [fait];
   return fait.split(fait.includes('\n') ? '\n' : ', ').filter(Boolean);
 }
+
+const COMPTE_DES_MODES = { modes: 'nombreDeModes', modesAilleurs: 'nombreAilleurs', ordreDesModes: 'nombreDeModesDeLaCollection' } as const;
+
+/** Les noms de modes qu'un constat d'alias porte sous ce fait, entiers même quand un nom contient `, `. */
+export function lireLesModesDAlias({ faits }: Constat, cle: keyof typeof COMPTE_DES_MODES): readonly string[] {
+  return lireLesNoms(faits[cle], faits[COMPTE_DES_MODES[cle]]);
+}

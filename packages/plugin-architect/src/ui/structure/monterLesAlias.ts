@@ -94,6 +94,8 @@ export function monterLesAlias({ lecture, noms, tableau, cochees, cocher, repond
     const [constat] = restantes;
     if (!index || constat === undefined) return null;
     const ligne = lignesChoisies.get(constat.id);
+    // La relecture a pu retirer la valeur que cette ligne montrait : le choix se ferme.
+    if (ligne !== undefined && !defaut.lignes(defaut.effetParDefaut).some(({ id }) => id === ligne)) return null;
     return { constat, ...(ligne ? { ligne, modes: modesDeLaLigne(defaut, ligne) } : {}), variables: variablesAChoisir(constat, index), recherche: recherches.get(constat.id) ?? '', choisie: choisies.get(constat.id), restantes: restantes.length };
   }
 
@@ -122,7 +124,11 @@ export function monterLesAlias({ lecture, noms, tableau, cochees, cocher, repond
         if (id === ACTIONS_DU_CHOIX.annuler) for (const { id: suivi } of defaut.constats) aRelier.delete(suivi);
         if (id === ACTIONS_DU_CHOIX.passer || id === ACTIONS_DU_CHOIX.annuler) dessinerDeNouveau(carte());
         const choix = choisies.get(constat.id);
-        if (id === ACTIONS_DU_CHOIX.valider && !figees && choix !== undefined) repondre({ sorte: 'choisir', constat: constat.id, choix, ...(ouvert.modes ? { modes: ouvert.modes } : {}) });
+        if (id === ACTIONS_DU_CHOIX.valider && !figees && choix !== undefined) {
+          // Le rang de la ligne ne désigne plus la même valeur après l'écriture : le choix d'une ligne se ferme à l'envoi.
+          if (ouvert.ligne !== undefined) { aRelier.delete(constat.id); lignesChoisies.delete(constat.id); choisies.delete(constat.id); }
+          repondre({ sorte: 'choisir', constat: constat.id, choix, ...(ouvert.modes ? { modes: ouvert.modes } : {}) });
+        }
       },
     };
   }
@@ -149,12 +155,12 @@ export function monterLesAlias({ lecture, noms, tableau, cochees, cocher, repond
           const ligne = id.slice(ACTION_CHOISIR_LA_LIGNE.length);
           const suivi = constatDeLaLigne(ligne);
           lignesChoisies.set(suivi, ligne);
-          aRelier.clear(); aRelier.add(suivi); passees.delete(suivi);
+          for (const { id: autre } of constatsAChoisir(defaut)) aRelier.delete(autre);
+          aRelier.add(suivi); passees.delete(suivi);
           dessinerDeNouveau(carte());
         }
         if (id === ACTIONS_DU_CHOIX.choisir) {
-          lignesChoisies.clear();
-          for (const { id: suivi } of constatsAChoisir(defaut)) { aRelier.add(suivi); passees.delete(suivi); }
+          for (const { id: suivi } of constatsAChoisir(defaut)) { lignesChoisies.delete(suivi); aRelier.add(suivi); passees.delete(suivi); }
           dessinerDeNouveau(carte());
         }
         if (figees) return;

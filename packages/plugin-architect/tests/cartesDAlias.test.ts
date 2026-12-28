@@ -5,23 +5,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { CatalogueDeReference, ChoixDePaire, RegleDAlias, VariableDuCatalogue } from '@ucm-kit/core/controles';
+import type { CatalogueDeReference, ChoixDePaire } from '@ucm-kit/core/controles';
 import { aplatirLesMorceaux, erreursDeCarte, type CarteDeConstat } from '@ucm-kit/core/referentiel';
 
 import { ACTIONS_D_ALIAS, carteDeDefaut, carteDuComposant, casesDesAlias, lireLesCartesDAlias, type CarteLue, type DefautLu, type EtatDesCartes } from '../src/ui/structure/alias';
-import { collection, modes, variable } from './outils/cataloguesDAlias';
+import { brute, catalogueDe, collection, deuxModes, regle, teinte, variable } from './outils/cataloguesDAlias';
 import { constatsDAlias, nomsDuCatalogue } from './outils/ecranDesAlias';
 import { lireLesConstats } from '../src/ui/structure/lecture';
 import type { Constat } from '../src/messages/commun';
 import { TEXTES_ALIAS } from '../src/ui/textes/alias';
 
-const teinte = (hexa: string) => ({ r: parseInt(hexa.slice(1, 3), 16) / 255, g: parseInt(hexa.slice(3, 5), 16) / 255, b: parseInt(hexa.slice(5, 7), 16) / 255, a: 1 });
-const brute = (cle: string, hexa: string): VariableDuCatalogue => variable(cle, cle, 'Teintes', { m: { valeur: teinte(hexa) } });
 /** Une valeur saisie (`#…`) ou un lien vers la variable de cette clé. */
-const entree = (texte: string) => (texte.startsWith('#') ? { valeur: teinte(texte) } : { alias: texte });
-const deuxModes = (nom: string, clair: string, sombre = clair): VariableDuCatalogue => variable(nom, nom, 'Ambiance', { clair: entree(clair), sombre: entree(sombre) });
-const regle: RegleDAlias = { source: 'Ambiance', cible: 'Teintes', type: 'COLOR' };
-const catalogueDe = (...variables: VariableDuCatalogue[]): CatalogueDeReference => ({ version: 1, architecture: 'libre', library: null, collections: [collection('Teintes'), collection('Ambiance', modes)], variables });
 const etat = (choisies: Record<string, string> = {}, cochees: readonly string[] = [], inactif = false): EtatDesCartes => ({ cochees: new Set(cochees), choisies: new Map(Object.entries(choisies)), inactif });
 
 function lire(catalogue: CatalogueDeReference, { regles = [regle], paires = [] as ChoixDePaire[], dossiers = [] as { collection: string; dossier: string }[] } = {}): CarteLue[] {
@@ -193,7 +187,6 @@ test('un composant à deux défauts a une seule carte, la question en premier ; 
   assert.equal(lire(catalogue).some(({ composant }) => composant), false, 'sans dossier choisi, aucune carte de composant');
 });
 
-
 test('12.4.1 chaque valeur distincte a sa ligne, même sans correction, et un mode unique reste muet', () => {
   const sans = seule(seule(lire(catalogueDe(brute('ton/a', '#778899'), deuxModes('secondaire/clair', '#112233', '#445566')))).defauts);
   assert.equal(sans.lignes('apres').length, 2);
@@ -212,7 +205,6 @@ test('12.4.2 et 12.4.3 sans scopes, la paire dit et, le titre suit la première 
   assert.ok(defaut.lignes('apres').every(l => !l.nomAccessible.includes(' sur ')));
   const avant = carteDeDefaut(defaut, etat());
   assert.equal(avant.objets, undefined);
-
 
   const apres = carteDeDefaut(defaut, etat({ [defaut.id]: 'relier' }));
   assert.equal((apres.objets as unknown as { titreApres: string }).titreApres, 'Relié au dossier du mode');

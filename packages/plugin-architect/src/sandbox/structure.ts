@@ -479,7 +479,7 @@ async function rejugerLaLectureLibre(numero: number, acces: Acces, contexte: Con
   await rendreLaLectureLibre(numero, acces, contexte, libre);
 }
 
-/** Les constats qu'une réponse garde alors qu'ils proposent une correction. */
+/** Les constats qu'une réponse garde alors qu'ils proposent une correction ou posent une question. */
 const GENRES_D_UNE_REPONSE: readonly unknown[] = ['alias-attendu', 'mode-croise', 'style-du-mode'];
 
 /** Garde un constat : l'exception de sa paire, ou sa clé dans la liste d'Ignorer. Rend vrai quand la configuration a changé. */
@@ -487,7 +487,7 @@ function garderUnConstat(constat: Constat | undefined, acces: Acces, contexte: C
   if (constat === undefined) return false;
   const ecart = ecartDePaireDe(constat.faits);
   if (ecart !== null) return acces.garderUnEcart?.(contexte, ecart) === true;
-  if (constat.question === undefined && GENRES_D_UNE_REPONSE.includes(constat.faits.genre)) acces.rangement(contexte).garderUnConstat?.(constat);
+  if (GENRES_D_UNE_REPONSE.includes(constat.faits.genre)) acces.rangement(contexte).garderUnConstat?.(constat);
   return false;
 }
 

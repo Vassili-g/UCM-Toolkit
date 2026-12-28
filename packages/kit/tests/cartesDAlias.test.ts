@@ -87,3 +87,13 @@ test('chaque constat est dans une carte et une seule ; un écart gardé n’y es
   const ranges = rangerLesAlias(constats, DOSSIERS).flatMap(({ defauts }) => defauts.flatMap(({ constats: membres }) => membres.map(({ id }) => id)));
   assert.deepEqual([...ranges].sort(), constats.map(({ id }) => id).filter((id) => !id.includes('voile')).sort());
 });
+
+test('un mode dont le nom porte « , » compte pour un seul mode : la couleur blanche garde son défaut', () => {
+  const blanc = (r: number) => JSON.stringify({ r, g: 1, b: 1, a: 1 });
+  const reprise = (variable: string, r: number): Constat => ({
+    id: variable, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
+    faits: { genre: 'alias-attendu', collection: 'Ambiance', sorte: 'couleur', cibles: 'Teintes', variable, modes: 'Dark, HC', nombreDeModes: 1, memeQueLesAutresModes: 'oui', valeurAvant: blanc(r), renduIdentique: 'non' },
+    corrections: [{ id: 'k', sorte: 'alias-de-mode' as const, cible: {}, avant: null, apres: { nom: 'x' }, aRelire: { regle: '', avant: null } }],
+  });
+  assert.equal(rangerLesAlias([reprise('pieces/a', 1), reprise('pieces/c', 0)], []).flatMap(({ defauts }) => defauts).length, 2);
+});

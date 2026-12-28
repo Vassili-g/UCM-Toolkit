@@ -305,7 +305,8 @@ Le catalogue de l'analyse porte les unités dans `collectionsDuComposant`.
 `variablesDuComposantLibre` applique la reconnaissance à chaque unité. Une unité
 de groupe garde seulement les noms qui commencent par « groupe/ » dans sa
 collection. Une unité « Brand/Dark » désigne d'abord la collection de ce nom,
-puis le groupe « Dark » de « Brand » (`collectionDeLUnite`). Une unité garde les variables reconnues et toutes ses variables
+puis le groupe « Dark » de « Brand » (`collectionDeLUnite`). La Configuration
+ne propose pas un groupe dont l'unité est le nom d'une autre collection. Une unité garde les variables reconnues et toutes ses variables
 quand aucune ne l'est. Une variable sans groupe relève seulement de sa
 collection. Sans choix, avec un choix illisible, ou quand aucune unité ne désigne
 une collection lue (`choixDeCollectionsApplicable`), la reconnaissance par nom
@@ -553,7 +554,7 @@ Dans une carte réunie, les lignes décochées précèdent les autres et donnent
 
 #### Choisir une variable dans la carte
 
-« Choisir une variable » paraît sur un `alias-attendu` sans correction ou sur une correction sans effet quand le relevé porte au moins une variable du même type dans les collections de la règle. La carte montre une variable à relier à la fois, un champ de recherche et ces variables, celles de même valeur d'abord. Aucune n'est proposée. « Passer cette variable » montre la suivante. Le sandbox juge la réponse de nouveau (`corrigerVersUneVariable`) : une variable d'une autre collection, d'un autre type, ou qui fermerait une boucle ne s'écrit pas.
+« Choisir une variable » paraît sur un `alias-attendu` sans correction ou sur une correction sans effet quand le relevé porte au moins une variable du même type dans les collections de la règle. La carte montre une variable à relier à la fois, un champ de recherche et ces variables, celles de même valeur d'abord. Aucune n'est proposée. « Passer cette variable » montre la suivante. Le choix ouvert depuis une ligne ne dépend pas des autres cartes et se ferme à Valider. Le sandbox juge la réponse de nouveau (`corrigerVersUneVariable`) : une variable d'une autre collection, d'un autre type, ou qui fermerait une boucle ne s'écrit pas.
 
 #### La même réponse
 

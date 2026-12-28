@@ -7,7 +7,7 @@ export type { ChampDeFonction, PiecePlacee } from './fonctionDuComposant.js';
 export { CHAMPS_DE_LA_FONCTION, cleDeLaPiecePlacee, fonctionAConfigurer, fonctionAvecLaCouleur, fonctionAvecLaReponse, lireLaFonction, piecesPlacees } from './fonctionDuComposant.js';
 export { cheminComplet, cheminDansLaCollection, cheminDeLaVariable, collectionsDeReference, fractionDeLOpacite, nomDansFigma, variableDuCatalogue, variableParCheminComplet, variablesParCheminComplet, collectionDuCatalogue } from './catalogue.js';
 export type { CibleDeSaisie, Constat, Correction, CreationDeVariable, Question, ValeurSaisie } from './constat.js';
-export { constatPorteUneProposition, sansLaProposition } from './constat.js';
+export { constatPorteUneProposition, lireLesModesDAlias, sansLaProposition } from './constat.js';
 export type { CandidatDeStyle, ChampDeStyleEnDur, CleDeChampDeStyle, CouleurDeStyle, EffetLu, EntreeDesStyles, LiaisonDeStyle, StyleDeTexteLu, StyleDOmbreLu, StyleLocalLu, ValeurDeStyle } from './styles.js';
 export { controlerLesStyles, corrigerLaQuestionDeStyle, GENRE_HORS_DU_GROUPE, styleADesChampsEnDur, styleADesLiaisonsAJuger } from './styles.js';
 export type { TypeDAlerte } from '../referentiel/signaux.js';

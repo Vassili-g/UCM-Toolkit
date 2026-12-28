@@ -7,7 +7,7 @@
  * dont l'identifiant retrouve son constat et ses modes. La colonne de droite suit la réponse choisie, ou la première avant tout choix.
  */
 import {
-  CONTRASTE_LISIBLE, aliasCocheParDefaut, cheminDeLAlias, enListe, lireLesCiblesDAlias, lireLesContrastes, lireLesRendus, lireLesValeursParMode, rangDuComposant, rangerLesAlias,
+  CONTRASTE_LISIBLE, aliasCocheParDefaut, cheminDeLAlias, enListe, lireLesCiblesDAlias, lireLesContrastes, lireLesModesDAlias, lireLesRendus, lireLesValeursParMode, rangDuComposant, rangerLesAlias,
   type CarteDAlias, type DefautDAlias, type DossierDeComposants, type LigneDeContraste,
 } from '@ucm-kit/core/controles';
 import {
@@ -85,7 +85,7 @@ const REPONSES_VISIBLES = 4;
 
 const fait = (constat: Constat, cle: string): string => String(constat.faits[cle] ?? '');
 const lignesDuFait = (constat: Constat, cle: string): string[] => fait(constat, cle).split('\n').filter((nom) => nom !== '');
-const modesDe = (constat: Constat, cle: 'modes' | 'modesAilleurs'): string[] => fait(constat, cle).split(', ').filter((mode) => mode !== '');
+const modesDe = lireLesModesDAlias;
 const uniques = <V>(valeurs: readonly V[]): V[] => [...new Set(valeurs)];
 const feuille = (chemin: string): string => chemin.split('/').at(-1) ?? chemin;
 const COULEUR = /^#(?:[0-9A-F]{6}|[0-9A-F]{8})$/i;
@@ -351,7 +351,7 @@ function lireLeChangement(constats: readonly Constat[]): Ecrit & { readonly reli
       description: memeNom ? T.attendu.memeNom(cibles) : T.attendu.demande(nombre, couleur, cibles), relier: T.attendu.relier(cibles), garder: T.garderLeLien(nombre), cible, resultat: T.resultat.relie(...cibles),
     };
   }
-  const autres = fait(constats[0], 'ordreDesModes').split(', ').length - saisis.length;
+  const autres = modesDe(constats[0], 'ordreDesModes').length - saisis.length;
   const reprise = autres > 0 && constats.every(({ faits }) => faits.memeQueLesAutresModes === 'oui');
   const blanches = reprise && saisis.length === 1 && constats.every((constat) => fait(constat, 'apercu').toUpperCase() === BLANC);
   if (blanches) return { titre: T.attendu.blanches(nombre, saisis[0]), description: T.attendu.blanchesDetail(nombre, autres, cibles), relier: T.attendu.reprendre(autres), garder: T.attendu.garderBlanches(nombre), cible, resultat: T.resultat.commeLesAutres(autres), titreFixe: true };
