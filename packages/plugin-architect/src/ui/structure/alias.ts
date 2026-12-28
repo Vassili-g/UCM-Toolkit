@@ -34,6 +34,8 @@ export interface ReponseDAlias {
   readonly texte: readonly Morceau[];
   readonly geste: GesteDAlias;
   readonly effet?: Effet;
+  /** L'en-tête de la colonne de droite quand la carte montre cette réponse : le résultat, « Relié à Theme ». */
+  readonly titreApres?: string;
   readonly toujoursVisible?: boolean;
   readonly apercu?: import('@ucm-kit/core/referentiel').ApercuDeReponse;
 }
@@ -329,7 +331,7 @@ function lireCeQuiSeCorrige(constats: readonly Constat[], { court }: Lieu): Ecri
 const BLANC = '#FFFFFF';
 
 /** Les mots d'une question dont la correction change l'écran : le défaut, le geste qui relie, celui qui garde, et le nom de ce qu'on relie. */
-function lireLeChangement(constats: readonly Constat[]): Ecrit & { readonly relier: string; readonly garder: string; readonly cible: string; readonly titreFixe?: true } {
+function lireLeChangement(constats: readonly Constat[]): Ecrit & { readonly relier: string; readonly garder: string; readonly cible: string; readonly resultat: string; readonly titreFixe?: true } {
   const nombre = constats.length;
   const couleur = constats.every(estUneCouleur);
   if (estUnLienDeMode(constats[0])) {
@@ -337,6 +339,7 @@ function lireLeChangement(constats: readonly Constat[]): Ecrit & { readonly reli
     return {
       titre: titreDesLiens(constats), description: groupe === null ? T.groupes.existeDansLeMode : T.groupes.existe(groupe),
       relier: groupe === null ? T.groupes.relierAuMode : T.groupes.relier(groupe), garder: autre === null ? T.garderLeLien(nombre) : T.garderLeLienVers(nombre, autre), cible: groupe ?? T.groupes.leDossierDuMode,
+      resultat: groupe === null ? T.resultat.dossierDuMode : T.resultat.relie(groupe),
     };
   }
   const { saisis, ailleurs, citees, cibles } = ecartsDe(constats);
@@ -345,16 +348,16 @@ function lireLeChangement(constats: readonly Constat[]): Ecrit & { readonly reli
     const memeNom = saisis.length === 0 && constats.every((constat) => (constat.corrections ?? []).every(({ apres }) => feuille(apres.nom) === feuille(fait(constat, 'variable'))));
     return {
       titre: saisis.length > 0 || citees.length === 0 ? T.corriger.sansLien(nombre, couleur, cibles) : T.attendu.directes(nombre, couleur, citees),
-      description: memeNom ? T.attendu.memeNom(cibles) : T.attendu.demande(nombre, couleur, cibles), relier: T.attendu.relier(cibles), garder: T.garderLeLien(nombre), cible,
+      description: memeNom ? T.attendu.memeNom(cibles) : T.attendu.demande(nombre, couleur, cibles), relier: T.attendu.relier(cibles), garder: T.garderLeLien(nombre), cible, resultat: T.resultat.relie(...cibles),
     };
   }
   const autres = fait(constats[0], 'ordreDesModes').split(', ').length - saisis.length;
   const reprise = autres > 0 && constats.every(({ faits }) => faits.memeQueLesAutresModes === 'oui');
   const blanches = reprise && saisis.length === 1 && constats.every((constat) => fait(constat, 'apercu').toUpperCase() === BLANC);
-  if (blanches) return { titre: T.attendu.blanches(nombre, saisis[0]), description: T.attendu.blanchesDetail(nombre, autres, cibles), relier: T.attendu.reprendre(autres), garder: T.attendu.garderBlanches(nombre), cible, titreFixe: true };
+  if (blanches) return { titre: T.attendu.blanches(nombre, saisis[0]), description: T.attendu.blanchesDetail(nombre, autres, cibles), relier: T.attendu.reprendre(autres), garder: T.attendu.garderBlanches(nombre), cible, resultat: T.resultat.commeLesAutres(autres), titreFixe: true };
   return {
     titre: autres > 0 ? T.attendu.sansLienDans(nombre, couleur, saisis) : T.corriger.sansLien(nombre, couleur, cibles),
-    description: `${T.attendu.ecrites(nombre, couleur)} ${reprise ? T.attendu.repriseDesModes : T.attendu.differente(nombre, couleur)}`, relier: T.attendu.lier(nombre, couleur), garder: T.garderLaValeur(nombre), cible,
+    description: `${T.attendu.ecrites(nombre, couleur)} ${reprise ? T.attendu.repriseDesModes : T.attendu.differente(nombre, couleur)}`, relier: T.attendu.lier(nombre, couleur), garder: T.garderLaValeur(nombre), cible, resultat: T.resultat.relie(...cibles),
   };
 }
 
@@ -373,11 +376,11 @@ function lireUneQuestionDeRendu(defaut: DefautDAlias, { court, noms: lus }: Lieu
   const gardes = constats.filter(({ faits }) => faits.partielle === 'garder');
   const partielle = relies.length > 0;
 
-  const relier: ReponseDAlias = { id: 'relier', texte: enTexte(partielle ? T.partielle.toutes(mots.cible) : mots.relier), geste: { sorte: 'ecrire', ids: idsDesCorrections(constats), garder: [] }, effet: 'apres' };
+  const relier: ReponseDAlias = { id: 'relier', texte: enTexte(partielle ? T.partielle.toutes(mots.cible) : mots.relier), geste: { sorte: 'ecrire', ids: idsDesCorrections(constats), garder: [] }, effet: 'apres', titreApres: partielle ? T.resultat.toutes(mots.cible) : mots.resultat };
   const garder: ReponseDAlias = { id: 'garder', texte: enTexte(mots.garder), geste: { sorte: 'garder', constats: constats.map(({ id }) => id) }, effet: 'garder' };
   const nomme = (liste: readonly Constat[]): string[] => liste.map((constat) => court(nomEntier(constat)));
   const enPartie: ReponseDAlias[] = !partielle ? [] : [{
-    id: 'partielle', effet: 'partielle', geste: { sorte: 'ecrire', ids: idsDesCorrections(relies), garder: gardes.map(({ id }) => id) },
+    id: 'partielle', effet: 'partielle', titreApres: T.resultat.quelques(relies.length, mots.cible), geste: { sorte: 'ecrire', ids: idsDesCorrections(relies), garder: gardes.map(({ id }) => id) },
     texte: enTexte(relies.length <= 2 && gardes.length <= 2 ? T.partielle.noms(T.partielle.verbe, nomme(relies), mots.cible, nomme(gardes)) : T.partielle.nombres(T.partielle.verbe, relies.length, mots.cible, gardes.length)),
   }];
   const reponses = partielle ? [...enPartie, garder, relier] : pertes.length > 0 ? [garder, relier] : [relier, garder];
@@ -408,7 +411,7 @@ function lireLesCandidates(defaut: DefautDAlias, { court, noms: lus }: Lieu): De
   const chemins = candidats.map(({ cle, nom }) => (cle ? lus.nom(cle) : null) ?? nom);
   const change = candidats.some(c => c.raison === 'autres-modes');
   const reponses: ReponseDAlias[] = candidats.map((c, rang) => ({
-    toujoursVisible: c.raison === 'autres-modes', id: c.cle ?? chemins[rang], effet: `cible:${rang}`, texte: [...(c.valeur === undefined ? [] : [morceauTexte(`${c.valeur} `)]), morceauMention(mentionDuChemin(chemins[rang])), ...(c.raison === 'autres-modes' ? [morceauTexte(T.candidates.autresModes)] : [])],
+    toujoursVisible: c.raison === 'autres-modes', id: c.cle ?? chemins[rang], effet: `cible:${rang}`, titreApres: T.resultat.relie(chemins[rang].split('/').slice(-2).join('/')), texte: [...(c.valeur === undefined ? [] : [morceauTexte(`${c.valeur} `)]), morceauMention(mentionDuChemin(chemins[rang])), ...(c.raison === 'autres-modes' ? [morceauTexte(T.candidates.autresModes)] : [])],
     ...(typeof c.valeur === 'string' && COULEUR.test(c.valeur) ? { apercu: { forme: 'rampe' as const, couleurs: [c.valeur] } } : {}),
     geste: { sorte: 'choisir', constat: constat.id, choix: c.cle ?? chemins[rang] },
   }));
@@ -497,12 +500,15 @@ const TETES: Readonly<Record<DefautDAlias['etat'], CarteDeConstat['tete']>> = { 
 export const reponseChoisie = (defaut: DefautLu, { choisies }: Pick<EtatDesCartes, 'choisies'>): ReponseDAlias | undefined => defaut.reponses.find(({ id }) => id === choisies.get(defaut.id));
 
 function objetsDe(defaut: DefautLu, etat: EtatDesCartes): EncartDObjets | undefined {
-  const lignes = defaut.lignes(reponseChoisie(defaut, etat)?.effet ?? defaut.effetParDefaut);
+  // Avant un choix, la carte montre la première réponse.
+  const montree = reponseChoisie(defaut, etat) ?? defaut.reponses[0];
+  const lignes = defaut.lignes(montree?.effet ?? defaut.effetParDefaut);
   if (lignes.length === 0) return undefined;
+  const titreApres = lignes.some(({ apres }) => apres !== undefined) ? montree?.titreApres : undefined;
   const raisons = uniques(lignes.map(l => l.raison ?? ''));
   const parId = new Map(defaut.constats.map((constat) => [constat.id, constat]));
   return {
-    forme: 'objets', ...(defaut.etat === 'question' ? { titreAvant: T.aujourdhui, titreApres: reponseChoisie(defaut, etat) ? T.cetteReponse : T.premiereReponse } : {}), visibles: LIGNES_VISIBLES, ...(lignes.length > LIGNES_VISIBLES ? { suite: T.voirLesAutres(lignes.length - LIGNES_VISIBLES) } : {}),
+    forme: 'objets', ...(defaut.etat === 'question' ? { titreAvant: T.aujourdhui, ...(titreApres === undefined ? {} : { titreApres }) } : {}), visibles: LIGNES_VISIBLES, ...(lignes.length > LIGNES_VISIBLES ? { suite: T.voirLesAutres(lignes.length - LIGNES_VISIBLES) } : {}),
     ...(defaut.etat === 'question' ? { lignes } : {
       cases: true, ...(etat.inactif ? { casesInactives: true } : {}),
       lignes: lignes.map((ligne) => ({ ...ligne, ...(raisons.length === 1 && defaut.description.includes(raisons[0]) ? { raison: undefined } : {}), cochee: defaut.etat === 'corriger' ? !etat.decochees?.has(constatDeLaLigne(ligne.id)) : correctionsDeLaLigne(defaut, ligne.id).every(id => etat.cochees.has(id)), ...(parId.get(constatDeLaLigne(ligne.id))?.faits.genre === 'alias-attendu' ? { action: { id: `${ACTION_CHOISIR_LA_LIGNE}${ligne.id}`, libelle: T.choix.pourLaLigne, inactive: etat.inactif } } : {}) })).sort((a, b) => Number(a.cochee) - Number(b.cochee)),

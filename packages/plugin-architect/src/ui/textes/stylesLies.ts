@@ -39,6 +39,7 @@ export const TEXTES_STYLES_LIES = {
     description: (dossiers: readonly string[]): string => `Chaque style existe en ${enListe(dossiers)}. Des variables ont les mêmes valeurs dans les modes correspondants.`,
     sansMode: (modes: readonly string[]): string => `Sans mode sur le frame, un style lié prend la valeur du mode par défaut ${modes.length === 1 ? modes[0] : 'de sa collection'}.`,
     lier: 'Lier les styles aux variables',
+    lies: 'Liés aux variables',
     garder: 'Garder les valeurs actuelles',
     sansVariable: (styles: number, champs: readonly string[]): string => `Pour ${styles === 1 ? 'un style' : `${styles} styles`}, aucune variable n’a la même valeur (${enListe(champs)}). Ces valeurs restent identiques.`,
   },

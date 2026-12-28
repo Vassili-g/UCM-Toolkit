@@ -21,6 +21,10 @@ function dansModes(modes: readonly string[]): string {
 }
 const quelquesModes = (modes: readonly string[]): string => (modes.length < 2 ? modes.join('') : modes.length === 2 ? enListe(modes) : `${modes[0]} et ${modes.length - 1} autres modes`);
 
+const LE_DOSSIER_DU_MODE = 'le dossier du mode';
+/** « à dark », « au dossier du mode ». */
+const vers = (destination: string): string => (destination === LE_DOSSIER_DU_MODE ? 'au dossier du mode' : `à ${destination}`);
+
 export const TEXTES_ALIAS = {
   /** « Light et 3 autres modes » : les modes d'une ligne. */
   modes(modes: readonly string[]): string {
@@ -33,8 +37,14 @@ export const TEXTES_ALIAS = {
   sur: ' sur ',
   et: ' et ',
   aujourdhui: 'Aujourd’hui',
-  premiereReponse: 'Avec la première réponse',
-  cetteReponse: 'Avec cette réponse',
+  /** L'en-tête de la colonne de droite : ce que la réponse montrée donne. */
+  resultat: {
+    relie: (...cibles: readonly string[]): string => `Relié à ${ou(cibles)}`,
+    dossierDuMode: 'Relié au dossier du mode',
+    commeLesAutres: (autres: number): string => (autres === 1 ? 'Comme l’autre mode' : 'Comme les autres modes'),
+    quelques: (nombre: number, destination: string): string => `${nombre} ${pl(nombre, 'reliée', 'reliées')} ${vers(destination)}`,
+    toutes: (destination: string): string => `Toutes reliées ${vers(destination)}`,
+  },
   pertesAVerifier: 'À vérifier si ces couleurs se superposent dans vos maquettes.',
   contraste: (valeur: number): string => valeur.toFixed(1).replace('.', ','),
   voirLesAutres: (nombre: number): string => pl(nombre, 'Voir l’autre', `Voir les ${nombre} autres`),
@@ -119,7 +129,7 @@ export const TEXTES_ALIAS = {
     relier: (groupe: string): string => `Relier à ${groupe}`,
     relierAuMode: 'Relier au dossier du mode',
     unAutreMode: 'un autre mode',
-    leDossierDuMode: 'le dossier du mode',
+    leDossierDuMode: LE_DOSSIER_DU_MODE,
   },
 
   contrastes: {
@@ -132,9 +142,9 @@ export const TEXTES_ALIAS = {
   },
 
   partielle: {
-    noms: (geste: string, relies: readonly string[], destination: string, gardes: readonly string[]): string => `${geste} ${enListe(relies)} à ${destination} et garder ${enListe(gardes)}`,
-    nombres: (geste: string, relies: number, destination: string, gardes: number): string => `${geste} ${pl(relies, '1 couleur', `${relies} couleurs`)} à ${destination} et garder ${pl(gardes, 'l’autre lien', `les ${gardes} autres liens`)}`,
-    toutes: (destination: string): string => `Relier toutes les couleurs à ${destination}`,
+    noms: (geste: string, relies: readonly string[], destination: string, gardes: readonly string[]): string => `${geste} ${enListe(relies)} ${vers(destination)} et garder ${enListe(gardes)}`,
+    nombres: (geste: string, relies: number, destination: string, gardes: number): string => `${geste} ${pl(relies, '1 couleur', `${relies} couleurs`)} ${vers(destination)} et garder ${pl(gardes, 'l’autre lien', `les ${gardes} autres liens`)}`,
+    toutes: (destination: string): string => `Relier toutes les couleurs ${vers(destination)}`,
     verbe: 'Relier',
   },
 

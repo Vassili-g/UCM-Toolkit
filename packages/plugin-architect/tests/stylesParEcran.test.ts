@@ -76,6 +76,7 @@ test('tous les noms de style font une seule question, qui dit les écrans et la 
   assert.equal(aplatirLesMorceaux(carte.quoi ?? []), 'Chaque style existe en Mobile, Tablette et Bureau. Des variables ont les mêmes valeurs dans les modes correspondants. Sans mode sur le frame, un style lié prend la valeur du mode par défaut Mobile.');
   assert.deepEqual(carte.encart?.forme === 'choix' ? carte.encart.reponses.map(({ texte }) => aplatirLesMorceaux(texte)) : [], ['Lier les styles aux variables', 'Garder les valeurs actuelles']);
   assert.deepEqual(carte.actions?.map(({ libelle, inactive }) => [libelle, inactive]), [['Valider', true]]);
+  assert.equal(carte.objets?.titreApres, 'Liés aux variables');
   assert.doesNotMatch(JSON.stringify([carte.titre, carte.quoi, carte.objets?.lignes.map(({ detail }) => detail)]), INTERDITS);
 });
 

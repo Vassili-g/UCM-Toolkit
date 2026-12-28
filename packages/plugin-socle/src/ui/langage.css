@@ -1291,6 +1291,8 @@ button.tete-bouton {
 .carte-constat-paire > * { min-width: 0; }
 .carte-constat-paire { display: contents; }
 .carte-constat-titres { color: var(--texte-second); font-size: 10px; line-height: 14px; text-transform: uppercase; letter-spacing: 0.04em; }
+/* L'en-tête nomme une variable ou un mode : il garde la casse du fichier. */
+.carte-constat-objets .carte-constat-titres { text-transform: none; letter-spacing: 0; }
 .carte-constat-titres .case,
 .carte-constat-case .case { margin: 0; }
 .carte-constat-case { display: flex; align-items: center; }

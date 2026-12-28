@@ -13,6 +13,7 @@ import { collection, modes, variable } from './outils/cataloguesDAlias';
 import { constatsDAlias, nomsDuCatalogue } from './outils/ecranDesAlias';
 import { lireLesConstats } from '../src/ui/structure/lecture';
 import type { Constat } from '../src/messages/commun';
+import { TEXTES_ALIAS } from '../src/ui/textes/alias';
 
 const teinte = (hexa: string) => ({ r: parseInt(hexa.slice(1, 3), 16) / 255, g: parseInt(hexa.slice(3, 5), 16) / 255, b: parseInt(hexa.slice(5, 7), 16) / 255, a: 1 });
 const brute = (cle: string, hexa: string): VariableDuCatalogue => variable(cle, cle, 'Teintes', { m: { valeur: teinte(hexa) } });
@@ -214,8 +215,19 @@ test('12.4.2 et 12.4.3 sans scopes, la paire dit et, le titre suit la première 
 
 
   const apres = carteDeDefaut(defaut, etat({ [defaut.id]: 'relier' }));
-  assert.equal((apres.objets as unknown as { titreApres: string }).titreApres, 'Avec cette réponse');
+  assert.equal((apres.objets as unknown as { titreApres: string }).titreApres, 'Relié au dossier du mode');
   assert.ok(apres.objets!.lignes.some(l => l.apres !== undefined));
+});
+
+test('l’en-tête de droite nomme le résultat de la réponse montrée, avant et après le choix, et disparaît avec Garder', () => {
+  const titres = (defaut: DefautLu, choisies: Record<string, string> = {}) => { const { titreAvant, titreApres } = carteDeDefaut(defaut, etat(choisies)).objets!; return [titreAvant, titreApres]; };
+  const lien = seule(seule(lire(modesCroises({ 'carte/bord': 'a' }))).defauts);
+  assert.deepEqual(titres(lien), ['Aujourd’hui', 'Relié à sombre']);
+  assert.deepEqual(titres(lien, { [lien.id]: 'relier' }), ['Aujourd’hui', 'Relié à sombre']);
+  assert.deepEqual(titres(lien, { [lien.id]: 'garder' }), ['Aujourd’hui', undefined]);
+  const choix = seule(seule(lire(catalogueDe(brute('jour/rose', '#e04080'), brute('nuit/rose', '#e04080'), deuxModes('accent/fond', '#e04080')))).defauts);
+  assert.deepEqual(titres(choix), ['Aujourd’hui', 'Relié à jour/rose']);
+  assert.deepEqual(titres(choix, { [choix.id]: 'nuit/rose' }), ['Aujourd’hui', 'Relié à nuit/rose']);
 });
 
 test('12.4.4 les pertes À vérifier ont leur introduction, les deux noms et les deux contrastes', () => {
@@ -252,10 +264,10 @@ test('12.4.6 une question distingue la même couleur et le lien des autres modes
   assert.match(JSON.stringify(carteDeDefaut(defaut, etat())), /#445566/);
 });
 
-test('12.4.7 une absence dit la limite de lecture ou la boucle et nomme la collection', () => {
+test('12.4.7 une absence dit la limite de lecture ou la variable écartée, et nomme la collection', () => {
   const c = catalogueDe(brute('ton/a', '#778899'), deuxModes('carte/a', '#112233'));
   const constats = constatsDAlias(c, [regle]);
-  for (const [raison, attendu] of [['lecture-partielle', /déjà utilisées dans ce fichier/], ['ecartee', /boucle/]] as const) {
+  for (const [raison, attendu] of [['lecture-partielle', /déjà utilisées dans ce fichier/], ['ecartee', /ne peut pas la relier ici/]] as const) {
     constats[0].faits.sansCandidate = raison;
     const defaut = lireLesCartesDAlias(constats, [], nomsDuCatalogue(c))[0].defauts[0];
     assert.equal(defaut.titre, '1 couleur sans variable correspondante dans Teintes');
@@ -286,4 +298,10 @@ test('12.4.2 le titre des liens reste quand la première réponse ne gagne pas l
   const defaut = lireLesCartesDAlias(constats, [], nomsDuCatalogue(c))[0].defauts[0];
   assert.equal(defaut.reponses[0].id, 'garder');
   assert.equal(defaut.titre, '1 couleur liée à clair dans sombre');
+});
+
+test('une réponse partielle vers le dossier du mode s’écrit « au dossier du mode »', () => {
+  assert.equal(TEXTES_ALIAS.partielle.toutes(TEXTES_ALIAS.groupes.leDossierDuMode), 'Relier toutes les couleurs au dossier du mode');
+  assert.equal(TEXTES_ALIAS.resultat.quelques(3, TEXTES_ALIAS.groupes.leDossierDuMode), '3 reliées au dossier du mode');
+  assert.equal(TEXTES_ALIAS.resultat.toutes('dark'), 'Toutes reliées à dark');
 });

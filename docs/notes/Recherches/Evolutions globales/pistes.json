@@ -2884,6 +2884,16 @@
           "chemin": "packages/kit/src/referentiel/questions.ts",
           "action": "modifier",
           "quoi": "Pas de question « mots collés » quand le fichier colle ses mots partout ; fautes avant mots collés sous le plafond."
+        },
+        {
+          "chemin": "packages/kit/src/controles/cartesDAlias.ts",
+          "action": "modifier",
+          "quoi": "Constats d’alias réunis en questions, constats à corriger et corrections, par composant quand le designer le choisit."
+        },
+        {
+          "chemin": "packages/plugin-architect/src/ui/structure/alias.ts",
+          "action": "modifier",
+          "quoi": "Carte lisible par un designer débutant : la valeur de chaque mode, l’effet de la réponse et la raison d’une absence."
         }
       ],
       "criteresDeFin": [

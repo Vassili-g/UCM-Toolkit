@@ -65,7 +65,7 @@ export function lireLesStylesParEcran(constats: readonly Constat[]): CarteLue[] 
     titre: titreDesStylesParEcran(aLier),
     description: `${T.description(dossiers)}${lignes(aLier, true).length > 0 ? ` ${T.sansMode(parDefaut)}` : ''}`,
     reponses: [
-      { id: 'lier', effet: 'apres', texte: [morceauTexte(T.lier)], geste: { sorte: 'ecrire', ids: aLier.map(({ correction }) => correction!.id), garder: [] } },
+      { id: 'lier', effet: 'apres', titreApres: T.lies, texte: [morceauTexte(T.lier)], geste: { sorte: 'ecrire', ids: aLier.map(({ correction }) => correction!.id), garder: [] } },
       { id: 'garder', effet: 'garder', texte: [morceauTexte(T.garder)], geste: { sorte: 'garder', constats: concernes.map(({ id }) => id) } },
     ],
     ...(sansVariable.length === 0 ? {} : { note: T.sansVariable(uniques(sansVariable.map(({ faits }) => faits.style)).length, uniques(sansVariable.map((constat) => libelle(constat)))) }),
