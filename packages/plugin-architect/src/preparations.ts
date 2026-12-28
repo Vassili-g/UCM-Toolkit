@@ -11,7 +11,7 @@
  * Une préparation se retrouve par son `id`. Les états des variables (`etats`) sont ceux du dernier essai de création : ils ne
  * font pas partie du texte échangé, et le fichier des tokens reste la seule vérité d'une reprise.
  */
-import { couvertureDesEmplacements, emplacementsDuReleve, sorteDeLEmplacement, type CouvertureDesEmplacements, type Correction, type EmplacementDuReleve, type PreparationDesTokens, type ReleveDeComposant } from '@ucm-kit/core/controles';
+import { couleurAGarder, couleurARelire, couvertureDesEmplacements, emplacementsDuReleve, sorteDeLEmplacement, type CouvertureDesEmplacements, type Correction, type EmplacementDuReleve, type PreparationDesTokens, type ReleveDeComposant } from '@ucm-kit/core/controles';
 import { CIBLES_DES_COLLECTIONS, CIBLES_DES_COULEURS_DE_COMPOSANT, CLES_D_ARCHITECT, ESPACE_ARCHITECT, formeDuChemin, type Collection } from '@ucm-kit/core/referentiel';
 
 import type { RegleRecue } from './messages/nomenclature';
@@ -450,7 +450,7 @@ export function liaisonsDeLaPreparation(preparation: PreparationRangee, releve: 
           cible: { layer: destination.layer, champ: destination.champ, indice: destination.indice, ...(destination.plage ? { plage: destination.plage } : {}), ...(liaison ? { variable: liaison.variable.cle } : {}) },
           avant, apres: { cle, nom: nomReel },
           aRelire: {
-            axes: emplacement.variant.valeurs, regle: REGLE_D_EMPLACEMENT, avant, proprietaire: emplacement.variant.id, occurrence: emplacement.occurrence.id,
+            ...(liaison ? {} : couleurAGarder(emplacement.emplacement.posee.peinture)), axes: emplacement.variant.valeurs, regle: REGLE_D_EMPLACEMENT, avant, proprietaire: emplacement.variant.id, occurrence: emplacement.occurrence.id,
             ...(emplacement.maitre ? { maitre: { preparation: preparation.id, cle: emplacement.maitre.cle, hote } } : {}),
           },
         });
@@ -504,7 +504,7 @@ export function liaisonsDeLaPreparation(preparation: PreparationRangee, releve: 
         posees.add(id);
         corrections.push({
           id, sorte: 'liaison', cible, avant, apres: { cle, nom: nomReel },
-          aRelire: { axes: variant.valeurs, regle: REGLE_DE_LIAISON, avant },
+          aRelire: { ...(avant === null ? couleurARelire(layer, cible.champ ?? '', cible.indice, cible.plage) : {}), axes: variant.valeurs, regle: REGLE_DE_LIAISON, avant },
         });
       }
     }

@@ -88,11 +88,31 @@ export function fixture(): { releve: ReleveDeComposant; catalogue: CatalogueDeRe
  */
 const EMPREINTE_DE_HEAD = '1606a99aca49b426676354e00249c1f8c95dad1d221022348a7c45252dd5ebd5';
 
-/** P43 ajoute la valeur lue de C25 ; l'empreinte continue de comparer toutes les données d'avant cet ajout. */
-const sansLaValeurDeC25 = (constats: readonly Constat[]) => constats.map((constat) => {
+/** P43 ajoute la valeur lue de C25, et `aRelire.couleur` la couleur lue ; l'empreinte continue de comparer toutes les données d'avant ces ajouts. */
+const sansLesAjouts = (constats: readonly Constat[]) => constats.map(sansLaCouleurLue).map((constat) => {
   if (constat.code !== 'C25') return constat;
   const { valeur: _valeur, ...faits } = constat.faits;
   return { ...constat, faits };
+});
+
+function sansLaCouleurLue(constat: Constat): Constat {
+  if (!constat.correction) return constat;
+  const { couleur: _couleur, ...aRelire } = constat.correction.aRelire;
+  return { ...constat, correction: { ...constat.correction, aRelire } };
+}
+
+test('la correction de C25 porte la couleur que le relevé a lue', () => {
+  const { releve, catalogue, constats } = fixture();
+  const corriges = proposerLesCorrections(releve, catalogue, constats).filter((constat) => constat.code === 'C25' && constat.correction);
+  assert.ok(corriges.length > 0);
+  const calques = new Map(releve.variants.flatMap((variant) => variant.layers).map((layer) => [layer.id, layer]));
+  for (const { correction } of corriges) {
+    const { layer, champ, indice, plage } = correction!.cible;
+    const lu = calques.get(layer!)!;
+    const peintures = plage ? lu.texte!.plages.find((p) => p.debut === plage.debut && p.fin === plage.fin)!.peintures : lu.peintures;
+    const couleur = peintures.find((p) => p.champ === champ && p.indice === (indice ?? 0))?.couleur;
+    assert.deepEqual(correction!.aRelire.couleur, couleur && { r: couleur.r, g: couleur.g, b: couleur.b });
+  }
 });
 
 test('les index rendent la sortie de la version sans index, sur 90 variants', () => {
@@ -110,11 +130,11 @@ test('les index rendent la sortie de la version sans index, sur 90 variants', ()
   const doublons = sortie.filter((constat) => constat.layers.includes('doublon'));
   assert.equal(doublons.length, 2);
   assert.ok(doublons.every((constat) => !constat.correction && !constat.question));
-  assert.equal(createHash('sha256').update(JSON.stringify(sansLaValeurDeC25(sortie))).digest('hex'), EMPREINTE_DE_HEAD);
+  assert.equal(createHash('sha256').update(JSON.stringify(sansLesAjouts(sortie))).digest('hex'), EMPREINTE_DE_HEAD);
   const calcul = proposerLesCorrectionsParEtapes(releve, catalogue, constats);
   let etape = calcul.next();
   while (!etape.done) etape = calcul.next();
-  assert.equal(createHash('sha256').update(JSON.stringify(sansLaValeurDeC25(etape.value))).digest('hex'), EMPREINTE_DE_HEAD, 'la voie par étapes garde l’empreinte historique');
+  assert.equal(createHash('sha256').update(JSON.stringify(sansLesAjouts(etape.value))).digest('hex'), EMPREINTE_DE_HEAD, 'la voie par étapes garde l’empreinte historique');
 });
 
 test('proposerLesCorrections ne modifie ni le relevé, ni le catalogue, ni les constats', () => {

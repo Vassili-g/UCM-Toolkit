@@ -12,7 +12,7 @@ import type { Constat, Correction } from './constat.js';
 import { axesDuReleve, constatDuComposant, estUnePieceInterne, nomDuTokenAvec, nomLibrePourLaVariante, segmentEcritPourLaValeur, tokensDuComposant, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
 import { champSansEffet, lecturesDesPeintures, liaisonARetirer } from './liaisonsSansEffet.js';
 import { varianteSansTokenLibre } from './nommage.js';
-import { identiteDuCalque, lectureManquee, liaisonsPropres, type LayerLu, type LiaisonLue, type ReleveDeComposant, type VariantLu } from './releve.js';
+import { couleurARelire, identiteDuCalque, lectureManquee, liaisonsPropres, type LayerLu, type LiaisonLue, type ReleveDeComposant, type VariantLu } from './releve.js';
 
 const cleDuChemin = (layer: LayerLu, variant: VariantLu): string => JSON.stringify(identiteDuCalque(variant, layer).chemin);
 
@@ -198,7 +198,7 @@ function constatDeLaPropagation(
       ...(liaison.indice === undefined ? {} : { indice: liaison.indice }), ...(plage ? { plage } : {}),
     },
     avant: null, apres: { cle: candidats[0].cle, nom: candidats[0].nom },
-    aRelire: { axes: vise.valeurs, regle: `Le variant modèle ${modele.nom} lie ce champ à ${source.nom} ; les segments d’axe prennent les valeurs de ce variant.`, avant: null },
+    aRelire: { ...couleurARelire(homologue, liaison.champ, liaison.indice, plage), axes: vise.valeurs, regle: `Le variant modèle ${modele.nom} lie ce champ à ${source.nom} ; les segments d’axe prennent les valeurs de ce variant.`, avant: null },
   };
   return { ...constat, correction };
 }

@@ -248,3 +248,26 @@ test('une valeur lue par l’analyse qui a changé : sautée fait-faux ; la mêm
   assert.deepEqual(frame.boundVariables, { cornerRadius: alias('V:1') });
   assert.deepEqual(a.journal.filter((ligne) => ligne.startsWith('lier:')), ['lier:1:1.cornerRadius:k-cible']);
 });
+
+test('une couleur changée depuis l’analyse : sautée fait-faux ; la même couleur laisse écrire', async () => {
+  const a = atelier();
+  const frame = a.layer('1:1', 'FRAME', { fills: [solide()] });
+  const c25 = (id: string, r: number): Correction => liaison(id, { layer: '1:1', champ: 'fills', indice: 0 }, { aRelire: { regle: 'liaisons', avant: null, couleur: { r, g: 0, b: 0 } } });
+  assert.deepEqual(await ecrireLesLiaisons([c25('autre', 0.5), c25('meme', 1)], a.api), { ecrites: ['meme'], sautees: [{ id: 'autre', motif: 'fait-faux' }] });
+  assert.deepEqual((frame.fills as Array<Record<string, unknown>>)[0].boundVariables, { color: alias('V:1') });
+});
+
+for (const lue of [undefined, { r: 1, g: 0, b: 0 }]) {
+  test(`une couleur changée pendant l’import n’est pas remplacée (${lue ? 'couleur de l’analyse' : 'première relecture'})`, async () => {
+    const a = atelier();
+    const frame = a.layer('1:1', 'FRAME', { fills: [solide()] });
+    const importer = a.api.variables.importVariableByKeyAsync;
+    const api = { ...a.api, variables: { ...a.api.variables, importVariableByKeyAsync: async (cle: string) => {
+      frame.fills = [{ type: 'SOLID', color: { r: 0, g: 1, b: 0 }, boundVariables: {} }];
+      return importer(cle);
+    } } } as unknown as ApiDeLiaisons;
+    const rendu = await ecrireLesLiaisons([liaison('c1', { layer: '1:1', champ: 'fills', indice: 0 }, { aRelire: { regle: 'liaisons', avant: null, ...(lue ? { couleur: lue } : {}) } })], api);
+    assert.deepEqual(rendu, { ecrites: [], sautees: [{ id: 'c1', motif: 'fait-faux' }] });
+    assert.deepEqual((frame.fills as Array<Record<string, unknown>>)[0], { type: 'SOLID', color: { r: 0, g: 1, b: 0 }, boundVariables: {} });
+  });
+}

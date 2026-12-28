@@ -44,7 +44,7 @@ import { cleDeLaPiecePlacee } from './fonctionDuComposant.js';
 import { memeCouleur as memeCouleurResolue } from './gardeDuDessin.js';
 import { axesDuReleve, candidatsLibresParEtapes, estDuComposant, estUnTokenDuComposantHote, tenueParLaDependance, tokensDuComposant } from './nommage.js';
 import {
-  layersVisiblesDuVariant, peintureVisible, type LayerLu, type LiaisonLue, type PeintureDInstance, type PeintureEtLiaison, type PeintureLue, type ReleveDeComposant, type VariantLu,
+  couleurAGarder, layersVisiblesDuVariant, peintureVisible, type LayerLu, type LiaisonLue, type PeintureDInstance, type PeintureEtLiaison, type PeintureLue, type ReleveDeComposant, type VariantLu,
 } from './releve.js';
 
 /** Une instance de pièce ou de dépendance voit ses couleurs comparées au maître du composant placé ; un détail garde les siennes sans que l'hôte en réponde. */
@@ -259,7 +259,7 @@ export function correctionDeCouleurDIcone({ variant, emplacement }: EmplacementD
     id, sorte: 'liaison',
     cible: { layer: emplacement.calque.id, champ: emplacement.champ, indice: emplacement.indice, ...(liaison ? { variable: liaison.variable.cle } : {}) },
     avant, apres: { cle: apres.cle, nom: apres.nom },
-    aRelire: { axes: { ...variant.valeurs }, regle, avant },
+    aRelire: { ...(liaison ? {} : couleurAGarder(emplacement.posee.peinture)), axes: { ...variant.valeurs }, regle, avant },
   };
 }
 

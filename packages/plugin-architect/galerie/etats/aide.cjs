@@ -90,4 +90,7 @@ const alertAvecEcart = { ...alert, liaisons: alert.liaisons.map((liaison) => (li
 /** Alert lu depuis un jeu de trois variants. */
 const alertAVariants = { ...alert, sujet: { ...alert.sujet, type: 'COMPONENT_SET', variants: [{ id: alert.calques[0].id, nom: 'info · standard' }, { id: 'alert:erreur', nom: 'error · standard' }, { id: 'alert:succes', nom: 'success · standard' }] } };
 
-module.exports = { compiler, fichierDuProcessus, projetLibre, cinqCollections, grandReleve, constructeur, alias, nombre, couleur, composantSimple, composantComplexe, composantBouton, composantInterrompu, composantSansToken, peinturesDe, imagePng, releve, libre, displayP3, multimarque, preferences, inspecter, groupe, chevron, releveProfond, releveLong, alert, stressTest, bouton, tag, avatar, etroite, choisir, sansSelection, bascule, composant, apercu, ouvrir, ligne, calqueNomme, alertAvecEcart, alertAVariants };
+/** Les corrections que le sandbox envoie avec ces constats (`src/sandbox/structure.ts`) : `correction`, sinon `corrections`. */
+const correctionsDe = (constats) => constats.flatMap((constat) => (constat.correction ? [constat.correction] : constat.corrections ?? []));
+
+module.exports = { correctionsDe, compiler, fichierDuProcessus, projetLibre, cinqCollections, grandReleve, constructeur, alias, nombre, couleur, composantSimple, composantComplexe, composantBouton, composantInterrompu, composantSansToken, peinturesDe, imagePng, releve, libre, displayP3, multimarque, preferences, inspecter, groupe, chevron, releveProfond, releveLong, alert, stressTest, bouton, tag, avatar, etroite, choisir, sansSelection, bascule, composant, apercu, ouvrir, ligne, calqueNomme, alertAvecEcart, alertAVariants };

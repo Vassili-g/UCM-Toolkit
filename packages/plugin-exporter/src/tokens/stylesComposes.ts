@@ -230,7 +230,9 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
   for (const effet of lecture.stylesDEffet) {
     commencer(effet);
     // Un effet masqué ne se rend pas : il ne se publie pas et n'avertit pas, comme dans le contrat.
-    const ombres = effet.effects.filter((e) => e.visible !== false).map(construireOmbre);
+    // Le rang d'un constat reste celui de la liste complète, masqués compris, que le designer voit dans Figma.
+    const ombres = effet.effects.map((e, rang) => (e.visible === false ? undefined : construireOmbre(e, rang)))
+      .filter((ombre) => ombre !== undefined);
     if (ombres.length) publier('shadow', ombres);
   }
   for (const peinture of lecture.stylesDePeinture) {

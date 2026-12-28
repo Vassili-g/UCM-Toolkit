@@ -39,6 +39,8 @@ export interface Correction {
     /** C67 : chaque instance primaire, son parent, son variant et la clé du composant (ou de son jeu) lus avant l'exposition. */
     expositions?: readonly { layer: string; parent: string | null; variant: string; maitre: string; nom: string }[];
     axes?: Record<string, string>; regle: string; avant: string | null; valeur?: number;
+    /** Une peinture sans liaison : la couleur que l'analyse a lue (`couleurARelire`). L'écriture saute la liaison si la peinture en porte une autre. */
+    couleur?: { r: number; g: number; b: number };
     /** `alias-de-mode` d'un mode à valeur saisie (5.7-C, ou le retrait d'une espace de C63 `texte-avec-espace`) : la valeur que l'analyse a lue ; l'écriture saute la correction si le mode en porte une autre. */
     valeurSaisie?: ValeurSaisie;
     /** `nom-de-calque` : la référence de propriété (`Label#234:0`) qui pilote chaque calque de la cible, quand la proposition en vient ; l'écriture relit chaque calque avant de le renommer. */

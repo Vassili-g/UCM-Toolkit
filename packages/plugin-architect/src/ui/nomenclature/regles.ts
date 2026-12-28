@@ -15,6 +15,7 @@ import { ORIGINES_DE_FILTRE, PLACES_DE_TERMES, TRIS_DE_TERMES, TYPES_DE_TERMES }
 import type { Bilan, LigneVue, OrigineDeFiltre, PlaceDuTerme, SectionDeTermes, TermeDeListe, TriDeTermes, TypeDeTerme } from '../../messages/nomenclature';
 import { textesDeConvention } from './aAppliquer';
 import type { Coquille } from './coquille';
+import { creerErreur } from './feuilles';
 import { creerIconeDeType } from './icones';
 import { fusionnerLesTextes } from './lignes';
 import {
@@ -362,20 +363,26 @@ export function monterRegles(coquille: Coquille): ReglesMontees {
     demandeDuDetail = frontiere.diagnostic();
   });
   coquille.panneaux.regles.contenu.append(sectionDesConventions, sectionDuVocabulaire, exporterLeDetail);
+  /** Le choix des noms publiés que le document n'a pas encore pris. */
+  let choixDesNomsPublies: number | null = null;
   const publication = creerSection(T.nomsPublies, T.aideNomsPublies);
   const rangeePublication = creerRangee({ libelle: T.signalerNomsPublies, coche: false, auChangement: (coche) => {
     const bilan = coquille.etat().bilan;
     if (!bilan) return;
-    frontiere.regle({ type: 'ecriture', ecriture: { groupes: bilan.ecriture.groupes.convention, variables: bilan.ecriture.variables.convention, collections: bilan.ecriture.collections.convention, signalerNomsPublies: coche } });
+    erreurPublication.replaceChildren();
+    choixDesNomsPublies = frontiere.regle({ type: 'ecriture', ecriture: { groupes: bilan.ecriture.groupes.convention, variables: bilan.ecriture.variables.convention, collections: bilan.ecriture.collections.convention, signalerNomsPublies: coche } });
   } });
   const comptePublication = document.createElement('span');
   comptePublication.className = 'compte';
   rangeePublication.element.append(comptePublication);
-  publication.append(rangeePublication.element);
+  const erreurPublication = document.createElement('div');
+  publication.append(rangeePublication.element, erreurPublication);
   coquille.panneaux.regles.contenu.append(publication);
 
   function rendreLEcriture(bilan: Bilan | null): void {
     publication.hidden = !bilan?.nomsPublies;
+    choixDesNomsPublies = null;
+    erreurPublication.replaceChildren();
     rangeePublication.poser(bilan?.ecriture.signalerNomsPublies ?? false);
     comptePublication.textContent = T.compteNomsPublies(bilan?.nomsPublies?.filter(nom => nom.sorte === 'caracteres').length ?? 0, bilan?.nomsPublies?.filter(nom => nom.sorte === 'forme').length ?? 0, bilan?.nomsPublies?.filter(nom => nom.propose !== undefined).length ?? 0);
     poserLeSpecimen(collections, bilan?.ecriture.collections.convention ? textesDeConvention(bilan.ecriture.collections.convention) : { specimen: TEXTES.nomsUcm, libelle: TEXTES.nomsUcm });
@@ -593,6 +600,11 @@ export function monterRegles(coquille: Coquille): ReglesMontees {
         break;
       case 'erreur':
         if (message.demande === demandeDuDetail) demandeDuDetail = null;
+        // Le choix refusé n'est pas rangé : la case revient au dernier bilan, et le refus se dit sous elle.
+        if (message.demande === choixDesNomsPublies) {
+          rendreLEcriture(coquille.etat().bilan);
+          erreurPublication.replaceChildren(creerErreur(TEXTES.erreur[message.code]));
+        }
         if (message.demande !== enCours) break;
         enCours = null;
         rendre();

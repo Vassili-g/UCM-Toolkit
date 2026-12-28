@@ -17,7 +17,7 @@
  * rend `correction: null` et sa raison (`refus`), sans rien retenir. Un nom admis devient une correction `nom-de-calque`, retenue sous
  * cette clé, de la forme de celles du kit (`cible.layers` : tous les calques de la cible).
  */
-import { correctionDeCouleurDIcone, emplacementDUnC92, lectureComplete, validerUnNomDeCalque, type CibleDeSaisie, type Constat, type Correction, type LayerLu, type RefusDeNom, type ReleveDeComposant } from '@ucm-kit/core/controles';
+import { correctionDeCouleurDIcone, couleurARelire, emplacementDUnC92, lectureComplete, validerUnNomDeCalque, type CibleDeSaisie, type Constat, type Correction, type LayerLu, type RefusDeNom, type ReleveDeComposant } from '@ucm-kit/core/controles';
 
 import { lireLaCleDeCible, type DemandeDeQuestions } from '../messages/questions';
 import { analyseCourante, analyseFinalisee, constatDeLaQuestion, fixerUneCorrection, releveDeLAnalyse } from './analyse';
@@ -112,6 +112,7 @@ function correctionDeLaReponse(constat: Constat, reponse: string, releve: Releve
     cible: { layer: layer.id, champ, ...(indice === undefined ? {} : { indice }), ...(plage ? { plage } : {}), ...(lie ? { variable: lie.variable.cle } : {}) },
     avant: lie?.variable.nom ?? null, apres,
     aRelire: {
+      ...(lie ? {} : couleurARelire(layer, champ, indice, plage)),
       axes: variant.valeurs, regle: valeur !== undefined && constat.faits.proche === 1 ? 'Le designer a choisi un token proche. La valeur change.' : regle,
       avant: lie?.variable.nom ?? null, ...(valeur === undefined ? {} : { valeur }),
     },

@@ -16,7 +16,7 @@ import { gardeLeDessin, memeCouleur } from './gardeDuDessin.js';
 import { contexteEtabli, type ContexteDHote } from './contexteDHote.js';
 import type { CouleurDePieceJugee } from './couleursDesPieces.js';
 import { champSansEffet, epaisseurSeVoit, familleDeChampSansEffet, lecturesDesPeintures } from './liaisonsSansEffet.js';
-import { lectureManquee, peintureVisible, variantsDuReleve, type LayerLu, type LiaisonLue, type PeintureLue, type ReleveDeComposant, type VariantLu } from './releve.js';
+import { couleurARelire, lectureManquee, peintureVisible, variantsDuReleve, type LayerLu, type LiaisonLue, type PeintureLue, type ReleveDeComposant, type VariantLu } from './releve.js';
 
 /**
  * Enrichit les constats avec une correction exacte ou une question non tranchée. C15 et C17 cèdent la place à C22 et C24, qui
@@ -851,7 +851,7 @@ function* corrigerLiaisonManquante(constat: Constat, releve: ReleveDeComposant, 
     id: constat.id, sorte: 'liaison',
     cible: { layer: layer.id, champ, ...(plage ? { plage, ...(constat.faits.occurrence ? { indice: indiceInterne } : indice === undefined ? {} : { indice }) } : { indice: indice ?? 0 }) },
     avant: null, apres: { cle: candidats[0].cle, nom: candidats[0].nom },
-    aRelire: { axes: variant.valeurs, ...(typeof constat.faits.occurrence === 'string' ? { occurrence: constat.faits.occurrence, proprietaire: variant.id } : {}), regle: libre ? 'Le token du composant porte la même couleur que la peinture, dans le mode du calque.' : `Une peinture visible reçoit un token components dont le rôle est ${roles[0]}${roles.length > 1 ? ` ou ${roles.slice(1).join(', ')}` : ''}.`, avant: null },
+    aRelire: { ...couleurARelire(layer, champ, indiceInterne ?? indice, constat.faits.occurrence ? undefined : plage), axes: variant.valeurs, ...(typeof constat.faits.occurrence === 'string' ? { occurrence: constat.faits.occurrence, proprietaire: variant.id } : {}), regle: libre ? 'Le token du composant porte la même couleur que la peinture, dans le mode du calque.' : `Une peinture visible reçoit un token components dont le rôle est ${roles[0]}${roles.length > 1 ? ` ou ${roles.slice(1).join(', ')}` : ''}.`, avant: null },
   } };
 }
 

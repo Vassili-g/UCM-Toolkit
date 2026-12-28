@@ -83,8 +83,9 @@ export function hexaLu(couleur: { readonly r: number; readonly g: number; readon
  * chiffres portent un alpha ; six donnent une couleur opaque.
  */
 export function couleurPourFigma(hexa: string, profil: Profil): { r: number; g: number; b: number; a: number } {
-  const couleur = lireHexa(hexa);
-  if (!couleur) throw new Error(`Couleur illisible : ${hexa}.`);
+  const alpha = hexa.length === 9 ? parseInt(hexa.slice(7), 16) / 255 : 1;
+  const couleur = lireHexa(hexa.length === 9 ? hexa.slice(0, 7) : hexa);
+  if (!couleur || Number.isNaN(alpha)) throw new Error(`Couleur illisible : ${hexa}.`);
   const [r, g, b] = profil === 'DISPLAY_P3' ? rgb8VersP3(couleur) : [couleur[0] / 255, couleur[1] / 255, couleur[2] / 255];
-  return { r, g, b, a: hexa.length === 9 ? parseInt(hexa.slice(7), 16) / 255 : 1 };
+  return { r, g, b, a: alpha };
 }

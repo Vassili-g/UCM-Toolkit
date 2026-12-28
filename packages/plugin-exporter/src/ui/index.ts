@@ -234,7 +234,8 @@ function etatDuPied(): EtatDuPied | null {
 
 /**
  * Le pied du mode Tokens se déduit du contenu construit (5.7), sans analyse : il se grise tant qu'aucun contenu n'attend, quand
- * le choix ou le dépôt n'est pas lu (le téléchargement reste offert), quand le contenu est identique à la dernière publication.
+ * le choix ou le dépôt n'est pas lu (le téléchargement reste offert), quand le contenu est identique à la dernière publication
+ * et qu'aucun fichier pour le code n'est à écrire ni à retirer, comme `publishArtifact` en juge.
  */
 function etatDuPiedDesTokens(ici: { quoi: string; alerte?: string }): EtatDuPied {
   if (relectureDesTokens) return { sorte: 'desactive', ...ici, quoi: TEXTES.publication.lectureEnCours, raison: null, chargement: true };
@@ -248,7 +249,8 @@ function etatDuPiedDesTokens(ici: { quoi: string; alerte?: string }): EtatDuPied
   if (occupee || construit === null) return { sorte: 'desactive', ...ici, raison: null };
   if (construit.erreur !== null) return { sorte: 'desactive', ...ici, quoi: construit.erreur, raison: null };
   if (construit.depot === 'non-lu') return { sorte: 'desactive', ...ici, raison: 'depot-non-lu', telecharger: true };
-  if (construit.verdict?.jumeau) return { sorte: 'desactive', ...ici, raison: 'rien-a-publier' };
+  const fichiersATraiter = construit.sorties?.fichiers.some(({ etat }) => etat !== 'inchange') ?? false;
+  if (construit.verdict?.jumeau && !fichiersATraiter) return { sorte: 'desactive', ...ici, raison: 'rien-a-publier' };
   if (ici.alerte !== undefined) return { sorte: 'alerte', ...ici, alerte: ici.alerte };
   return { sorte: 'pret', ...ici };
 }

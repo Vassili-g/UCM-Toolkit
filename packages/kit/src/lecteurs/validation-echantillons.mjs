@@ -23,7 +23,7 @@
  * ne se joignent plus sont, dans l'immense majorité des cas, deux exports pris à
  * des dates différentes.
  */
-import { compositionsExactesDuVariant, contratDeLaPiece, slotDuProprietaire, vueExacteDuVariant } from "./variant-views.mjs";
+import { compositionsExactesDuVariant, contratDeLaPiece, projectionDeReference, slotAuChemin, slotDuProprietaire, vueExacteDuVariant } from "./variant-views.mjs";
 import { versionAuMoins } from "./validation-contrat.mjs";
 
 /** Vrai pour un objet JSON, mais pas pour un tableau ni `null`. */
@@ -158,13 +158,40 @@ function validerArgs(instance, dependance, ajouter, pose = "Le sample pose") {
 }
 
 /**
- * Le nom du calque que `icons.<clé>.slot` désigne dans la vue de la dépendance. Une icône sans slot, ou dont le slot n'est dans aucune
- * vue, ne se situe pas : le lecteur retombe sur `figmaName`, qui nommait le calque avant que F21 ne lui fasse nommer le glyphe affiché.
+ * Les emplacements d'icône de la dépendance dans chaque vue que `args` permet : une `Map` par vue, du chemin de slot au nom de calque.
+ *
+ * Le calque du maître change avec le variant posé (« circle-info », « circle-check »), alors que `icons.<clé>.slot` reste le même : la vue de
+ * référence ne répond que pour elle. Une vue place l'icône par son `slotPath`, ou par `icons.<clé>.slot` quand elle ne l'écrit pas. Une icône
+ * qu'aucune vue ne situe garde `figmaName`, qui nommait le calque avant que F21 ne lui fasse nommer le glyphe affiché.
  */
-function calqueDeLIcone(dependance, icone) {
-  const slot = estTexte(icone?.slot) ? slotDuProprietaire(dependance, [icone.slot]) : undefined;
-  if (!slot) return undefined;
-  return estTexte(slot.figmaLayer) ? slot.figmaLayer : slot.slot;
+function emplacementsDesIcones(dependance, args) {
+  const icones = Object.entries(estObjet(dependance.icons) ? dependance.icons : {});
+  const situees = new Set();
+  const lire = (structure, posees) => {
+    const places = new Map();
+    for (const [cle, icone] of icones) {
+      const chemin = Array.isArray(posees?.[cle]?.slotPath) ? posees[cle].slotPath : estTexte(icone?.slot) ? [icone.slot] : null;
+      const slot = chemin ? slotAuChemin(structure, chemin) : undefined;
+      if (!slot) continue;
+      situees.add(cle);
+      places.set(`slot:${chemin.join("/")}`, estTexte(slot.figmaLayer) ? slot.figmaLayer : slot.slot);
+    }
+    return places;
+  };
+  const variants = (Array.isArray(dependance.variants) ? dependance.variants : []).filter(estObjet).map((variant) => {
+    const vue = vueExacteDuVariant(dependance, variant);
+    const permis = Object.entries(estObjet(variant.values) ? variant.values : {})
+      .every(([axe, valeur]) => args?.[axe] === undefined || String(args[axe]) === String(valeur));
+    return { permis, places: vue?.structure ? lire(vue.structure, vue.icons) : null };
+  }).filter(({ places }) => places);
+  const reference = lire(projectionDeReference(dependance), undefined);
+  const permises = variants.filter(({ permis }) => permis);
+  const vues = (permises.length ? permises : variants).map(({ places }) => places);
+  if (!vues.length) vues.push(reference);
+  for (const [cle, icone] of icones) {
+    if (!situees.has(cle) && estTexte(icone?.figmaName)) for (const places of vues) places.set(`icone:${cle}`, icone.figmaName);
+  }
+  return vues;
 }
 
 /**
@@ -174,8 +201,8 @@ function calqueDeLIcone(dependance, icone) {
  * l'absence a coûté le plus cher : `swaps` publie un chemin de calques du maître
  * de la dépendance, et le consommateur doit en joindre le dernier segment au
  * calque d'une icône du contrat de cette dépendance pour trouver la prop à
- * renseigner. Ce calque est celui du slot que `icons.<clé>.slot` désigne, non
- * `figmaName` : celui-ci nomme le glyphe que l'icône affiche (F21). Les
+ * renseigner. Ce calque est celui du slot de l'icône dans la vue du variant posé,
+ * non `figmaName` : celui-ci nomme le glyphe que l'icône affiche (F21). Les
  * définitions par glyphe d'un même calque partagent leur slot et comptent pour
  * une seule icône. Zéro ou plusieurs réponses rendent cette prop indécidable
  * sans casser la compilation.
@@ -183,17 +210,17 @@ function calqueDeLIcone(dependance, icone) {
  * Ce que ce contrôle ne dit pas : quelle icône est la bonne.
  */
 function validerRemplacements(instance, dependance, ajouter) {
-  for (const swap of Array.isArray(instance.swaps) ? instance.swaps : []) {
+  if (!Array.isArray(instance.swaps) || !instance.swaps.length) return;
+  const vues = emplacementsDesIcones(dependance, estObjet(instance.args) ? instance.args : undefined);
+  for (const swap of instance.swaps) {
     if (!estObjet(swap) || !Array.isArray(swap.masterPath)) continue;
     const calque = swap.masterPath[swap.masterPath.length - 1];
     if (typeof calque !== "string") continue;
-    const icones = estObjet(dependance.icons) ? Object.values(dependance.icons) : [];
-    const correspondances = icones.filter((icone) => (calqueDeLIcone(dependance, icone) ?? icone?.figmaName) === calque);
-    const calquesDistincts = new Set(correspondances.map((icone, rang) => (estTexte(icone?.slot) && calqueDeLIcone(dependance, icone) !== undefined ? `slot:${icone.slot}` : `icone:${rang}`)));
-    if (calquesDistincts.size === 1) continue;
-    const constat = calquesDistincts.size === 0
+    const jointes = Math.max(...vues.map((places) => [...places.values()].filter((nom) => nom === calque).length));
+    if (jointes === 1) continue;
+    const constat = jointes === 0
       ? "ne joint aucune icône de son contrat"
-      : `joint ${calquesDistincts.size} icônes de son contrat`;
+      : `joint ${jointes} icônes de son contrat`;
     ajouter(
       `Le remplacement « ${calque} » de la dépendance « ${instance.component} » `
         + `${constat}. Le designer doit faire correspondre ce nom de layer à une seule `

@@ -3,7 +3,7 @@
  * dossiers d'un même composant dans une carte, un mode croisé et une question à plus de 12 candidates. Les constats sortent des vrais
  * contrôles du kit, sur des collections et des noms inventés ; l'explorateur reprend les mêmes variables sous les mêmes identifiants.
  */
-const { compiler, constructeur, alias, couleur } = require('../etats/aide.cjs');
+const { correctionsDe, compiler, constructeur, alias, couleur } = require('../etats/aide.cjs');
 
 const { controlerLesAliasAttendus, controlerLesModesCroises, poserLesEffetsDAlias } =
   compiler(require('path').resolve(__dirname, '../../../kit/src/controles/index.ts'), 'galerie-structure-libre');
@@ -81,7 +81,7 @@ function releveLibre(lu = catalogue) {
 }
 
 /** Ce que le sandbox répond : ces constats, et les corrections de chacun. */
-const reponseDe = (constats, plus = {}) => ({ type: 'structure', demande: 1, constats, corrections: constats.flatMap((constat) => constat.corrections ?? []), ignores: { constats: [], roles: [] }, ...plus });
+const reponseDe = (constats, plus = {}) => ({ type: 'structure', demande: 1, constats, corrections: correctionsDe(constats), ignores: { constats: [], roles: [] }, ...plus });
 const reponse = reponseDe(constatsDe(catalogue));
 
 /** Le fichier à composants : `choisis` est la réponse à la question des dossiers, `null` avant elle ; `sans` retire les constats d'un composant déjà répondu. */

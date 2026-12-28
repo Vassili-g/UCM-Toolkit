@@ -1150,6 +1150,19 @@ test('[VAR-13] une reprise telle quelle ne fait pas perdre l’alpha d’une nua
   assert.equal(etat, 'a-jour', 'la reprise telle quelle est annoncée à jour');
 });
 
+test('[VAR-13] une nuance semi-transparente dont la couleur change s’écrit et garde son alpha', async () => {
+  const { figma, collection } = fichierAvecSlate();
+  figma.variable('slate/100').setValueForMode(collection.defaultModeId, composantes(SLATE[1], 0.5));
+  const [source] = await duFichier(figma);
+  const { recette, palette } = await reprendre(figma, source, 'recalculees');
+  const resultat = await ecrireLesVariables(api(figma), { palettes: [palette.id], empreinteLue: empreinte(recette), remettre: [] });
+  assert.doesNotMatch(JSON.stringify(resultat), /Couleur illisible/);
+  const valeur = figma.variable('slate/light/100').valuesByMode[collection.defaultModeId] as { r: number; a: number };
+  assert.ok(Math.abs(valeur.a - 0.5) < 0.01, `alpha après écriture : ${valeur.a}`);
+  assert.notEqual(Math.round(valeur.r * 255), Math.round(composantes(SLATE[1]).r * 255), 'la couleur a changé');
+  assert.equal((await tokens(figma, recette, palette)).etat, 'a-jour');
+});
+
 for (const mode of ['recalculees', 'telles-quelles'] as const) {
   test(`[VAR-13] une nuance d’ancrage semi-transparente laisse la palette se reprendre (${mode})`, async () => {
     const { figma, collection } = fichierAvecSlate();

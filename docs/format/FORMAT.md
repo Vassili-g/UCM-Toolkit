@@ -1456,7 +1456,7 @@ Cinq bornes le tiennent :
 le calque qu'on remplace d'après son nouveau composant, si bien que le chemin lu
 dans l'instance répéterait `component` et ne joindrait plus rien, alors que le
 nom du maître est celui du calque que le contrat de la dépendance place au
-`slot` de `icons.*` (son `figmaLayer`), et non `icons.*.figmaName`, qui nomme le
+`slot` de `icons.*` (son `figmaLayer`) dans la vue du variant posé, et non `icons.*.figmaName`, qui nomme le
 glyphe affiché quand une INSTANCE_SWAP pilote l'icône. Les définitions par glyphe
 d'un même calque partagent leur slot et comptent pour une seule icône. Ce nom
 distinct, et non `figmaPath`, empêche le doute qui a coûté `figmaLayer`.

@@ -626,3 +626,16 @@ export function couvertureDesEmplacements(releve: ReleveDeComposant, maitresProp
   }
   return { etat: nonLues.length > 0 || !lectureComplete(releve) ? 'partielle' : 'complete', nonLues };
 }
+
+/** La couleur d'une peinture lue, telle que `aRelire.couleur` la porte ; rien quand le relevé ne l'a pas. */
+export function couleurAGarder(peinture: PeintureLue | null | undefined): { couleur?: { r: number; g: number; b: number } } {
+  if (!peinture?.couleur) return {};
+  const { r, g, b } = peinture.couleur;
+  return { couleur: { r, g, b } };
+}
+
+/** `couleurAGarder` pour la peinture d'un layer ou d'une plage de son texte. Rien pour un champ qui n'est pas une peinture. */
+export function couleurARelire(layer: LayerLu, champ: string, indice: number | undefined, plage?: { debut: number; fin: number }): ReturnType<typeof couleurAGarder> {
+  const peintures = plage ? layer.texte?.plages.find(({ debut, fin }) => debut === plage.debut && fin === plage.fin)?.peintures : layer.peintures;
+  return couleurAGarder(peintures?.find((peinture) => peinture.champ === champ && peinture.indice === (indice ?? 0)));
+}

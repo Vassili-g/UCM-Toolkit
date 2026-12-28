@@ -117,7 +117,7 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
     },
     {
       motif: "Aide de lecture des layers du relevé, appelée par le catalogue et la prélecture d'Architect.",
-      noms: ["calquesDuReleve", "calquesPropresDuReleve", "etatDeLaPeintureDInstance"],
+      noms: ["calquesDuReleve", "calquesPropresDuReleve", "couleurAGarder", "couleurARelire", "etatDeLaPeintureDInstance"],
     },
     {
       motif: "Index des emplacements peints sous les instances de l'hôte, sorte de leur pièce et couverture de leur lecture, appelés par la Préparation et le retour de préparation d'Architect.",

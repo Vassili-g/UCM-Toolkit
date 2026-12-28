@@ -97,3 +97,13 @@ test('chaque processus compile les fixtures de la galerie dans son propre fichie
   assert.ok(path.basename(fichierDuProcessus('galerie-fixtures-essai')).includes(String(process.pid)));
   assert.equal(fs.existsSync(fichierDuProcessus('galerie-fixtures-essai')), false, 'le fichier propre au processus reste dans dist/');
 });
+
+test('chaque message de structure de la galerie porte les corrections que le sandbox enverrait avec ses constats', () => {
+  const ecarts = TOUS.flatMap(({ id, atteinte }) => ((atteinte ?? []) as readonly { message?: PluginMessage }[]).flatMap(({ message }) => {
+    if (message?.type !== 'structure') return [];
+    const envoyees = new Set(message.corrections.map((correction) => correction.id));
+    return message.constats.flatMap((constat) => (constat.correction ? [constat.correction] : constat.corrections ?? []))
+      .filter((correction) => !envoyees.has(correction.id)).map((correction) => `${id} : ${correction.id}`);
+  }));
+  assert.deepEqual(ecarts, []);
+});

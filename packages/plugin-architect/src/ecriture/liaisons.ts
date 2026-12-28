@@ -9,7 +9,7 @@
  * variant sont celles de `aRelire.axes` (`objet-change`), la liaison du champ
  * porte le nom de `aRelire.avant` et, quand la correction donne `cible.variable`, la clé de cette variable (`fait-faux` : une autre variable
  * de même nom, liée depuis l'analyse, ou une clé qui ne se lit pas, n'est pas celle que l'analyse a lue), un champ numérique garde la
- * valeur de `aRelire.valeur` quand elle est donnée (`fait-faux`), la peinture
+ * valeur de `aRelire.valeur` quand elle est donnée (`fait-faux`), une peinture sans liaison garde la couleur de `aRelire.couleur` (`fait-faux`), la peinture
  * de l'indice existe (`objet-change`) et est unie (`fait-faux`), la variable
  * cible se trouve (`cible-introuvable`). Une écriture de Figma qui lève saute la correction
  * (`erreur`) ; les autres s'écrivent. Une correction d'emplacement d'instance (P31, 3.21) relit aussi `aRelire.occurrence` et `aRelire.proprietaire`
@@ -176,6 +176,20 @@ type Lecture = { readonly cible: Cible } | { readonly saute: 'objet-change' | 'f
 
 const liaisonDeLaPeinture = (peinture: unknown): unknown => (estUnObjet(peinture) && estUnObjet(peinture.boundVariables) ? peinture.boundVariables.color : undefined);
 
+type CouleurLue = { readonly r: number; readonly g: number; readonly b: number };
+
+const couleurDeLaPeinture = (cible: Cible): CouleurLue | null => {
+  const peinture = cible.genre === 'nombre' ? null : cible.peintures[cible.indice];
+  return estUnObjet(peinture) && estUnObjet(peinture.color) ? peinture.color as unknown as CouleurLue : null;
+};
+
+/** Faux quand une peinture sans liaison ne porte plus la couleur `attendue` : le token retenu pour elle changerait un autre rendu. */
+function couleurConforme(cible: Cible, attendue: CouleurLue | null | undefined): boolean {
+  const lue = couleurDeLaPeinture(cible);
+  if (!attendue || !lue || identifiantDeLaLiaison(cible.liaison) !== null) return true;
+  return (['r', 'g', 'b'] as const).every((canal) => Math.abs(lue[canal] - attendue[canal]) < 1e-4);
+}
+
 function lireLaCible(layer: LayerEcrivable, cible: Correction['cible']): Lecture {
   const champ = cible.champ ?? '';
   if (cible.plage) {
@@ -219,6 +233,7 @@ async function relire(
   if ('saute' in lue) return lue.saute;
   // La valeur que l'analyse a lue a changé : lier un token choisi pour elle changerait un autre rendu.
   if (lue.cible.genre === 'nombre' && correction.aRelire.valeur !== undefined && lue.cible.valeur !== correction.aRelire.valeur) return 'fait-faux';
+  if (!couleurConforme(lue.cible, correction.aRelire.couleur)) return 'fait-faux';
   const liee = await variableLiee(api, lue.cible.liaison);
   if (!liaisonConforme(liee, correction)) return 'fait-faux';
   return { layer, cible: lue.cible, liee };
@@ -254,6 +269,7 @@ function relireSansAttendre(api: ApiDeLiaisons, layer: LayerEcrivable, correctio
   if ('saute' in fraiche) return fraiche.saute;
   if (fraiche.cible.genre === 'nombre' && correction.aRelire.valeur !== undefined && fraiche.cible.valeur !== correction.aRelire.valeur) return 'fait-faux';
   if (identifiantDeLaLiaison(fraiche.cible.liaison) !== identifiantDeLaLiaison(lue.liaison)) return 'fait-faux';
+  if (!couleurConforme(fraiche.cible, correction.aRelire.couleur ?? couleurDeLaPeinture(lue))) return 'fait-faux';
   if (!liaisonConforme(liee, correction)) return 'fait-faux';
   return fraiche.cible;
 }

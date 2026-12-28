@@ -198,7 +198,7 @@ function creerLePied(gauche: HTMLElement | null, ...droite: HTMLElement[]): HTML
   return pied;
 }
 
-function creerErreur(texte: string): HTMLElement {
+export function creerErreur(texte: string): HTMLElement {
   const erreur = el('p', 'etat-erreur', texte);
   erreur.setAttribute('role', 'alert');
   return erreur;

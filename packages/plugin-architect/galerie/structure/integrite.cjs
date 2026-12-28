@@ -6,7 +6,7 @@
  * reprend les mêmes variables sous les mêmes identifiants, que les cartes retrouvent par `Noms`.
  */
 const path = require('path');
-const { constructeur, alias, nombre, couleur } = require('../etats/aide.cjs');
+const { correctionsDe, constructeur, alias, nombre, couleur } = require('../etats/aide.cjs');
 
 const KIT = path.resolve(__dirname, '../../../kit').replace(/\\/g, '/');
 // Un fichier par processus : deux suites de tests qui chargent la galerie en même temps ne lisent jamais un fichier à moitié écrit.
@@ -134,7 +134,7 @@ const reponse = (constats, demande = 1, ignores = { constats: [], roles: [] }) =
   type: 'structure',
   demande,
   constats,
-  corrections: constats.flatMap((constat) => (constat.correction ? [constat.correction] : [])),
+  corrections: correctionsDe(constats),
   ignores,
 });
 

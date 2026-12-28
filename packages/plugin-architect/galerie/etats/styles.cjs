@@ -1,6 +1,6 @@
 /** Les écrans C95, C96 et les genres physiques de C63 sur des valeurs inventées, calculés par les contrôles du kit et rendus par les cartes du plugin. */
 const path = require('path');
-const { compiler, constructeur, alias, nombre, couleur, preferences, releve } = require('./aide.cjs');
+const { correctionsDe, compiler, constructeur, alias, nombre, couleur, preferences, releve } = require('./aide.cjs');
 const { messages, bilans } = require('../nomenclature/donnees.cjs');
 const { controlerLesStyles } = compiler(path.resolve(__dirname, '../../../kit/src/controles/styles.ts'), 'galerie-styles');
 const { controlerLesGenresPhysiques } = compiler(path.resolve(__dirname, '../../../kit/src/controles/structure.ts'), 'galerie-genres-physiques');
@@ -147,7 +147,7 @@ function ouvrirUnDossierHorsRegle() {
     preferences(), releve(donneesDuReleve(catalogueDeDossier)),
     { message: { type: 'declaration', architecture: 'absente' } },
     { message: messages.initial(true) }, { message: messages.bilan(1, bilans.rienAFaire) },
-    { message: { type: 'structure', demande: 1, constats, corrections: [], ignores: { constats: [], roles: [] }, reglesDAlias: [REGLE_DE_PAGE] }, attendre: '#panneau-a-appliquer [data-element] .carte-constat' },
+    { message: { type: 'structure', demande: 1, constats, corrections: correctionsDe(constats), ignores: { constats: [], roles: [] }, reglesDAlias: [REGLE_DE_PAGE] }, attendre: '#panneau-a-appliquer [data-element] .carte-constat' },
   ];
 }
 
@@ -172,7 +172,7 @@ function ouvrirDesPaires(choix) {
     preferences(), releve(donneesDuReleve(enHexa(cataloguePaire))),
     { message: { type: 'declaration', architecture: 'absente' } },
     { message: messages.initial(true) }, { message: messages.bilan(1, bilans.rienAFaire) },
-    { message: { type: 'structure', demande: 1, constats, corrections: [], ignores: { constats: [], roles: [] } }, attendre: '#panneau-a-appliquer [data-element] .carte-constat' },
+    { message: { type: 'structure', demande: 1, constats, corrections: correctionsDe(constats), ignores: { constats: [], roles: [] } }, attendre: '#panneau-a-appliquer [data-element] .carte-constat' },
   ];
 }
 
@@ -194,7 +194,7 @@ function ouvrirDesJeux() {
     preferences(), releve(donneesDuReleve(catalogueDeJeux)),
     { message: { type: 'declaration', architecture: 'absente' } },
     { message: messages.initial(true) }, { message: messages.bilan(1, bilans.rienAFaire) },
-    { message: { type: 'structure', demande: 1, constats, corrections: [], ignores: { constats: [], roles: [] } }, attendre: '#panneau-a-appliquer [data-element] .carte-constat' },
+    { message: { type: 'structure', demande: 1, constats, corrections: correctionsDe(constats), ignores: { constats: [], roles: [] } }, attendre: '#panneau-a-appliquer [data-element] .carte-constat' },
   ];
 }
 
@@ -207,7 +207,7 @@ function ouvrirDesEcartsGardes(lu, tous) {
     preferences(), releve(donneesDuReleve(lu)),
     { message: { type: 'declaration', architecture: 'absente' } },
     { message: messages.initial(true) }, { message: messages.bilan(1, bilans.rienAFaire) },
-    { message: { type: 'structure', demande: 1, constats, corrections: [], ignores: { constats: [], roles: [], gardes } }, attendre: '#panneau-a-appliquer [data-element="gardes"]' },
+    { message: { type: 'structure', demande: 1, constats, corrections: correctionsDe(constats), ignores: { constats: [], roles: [], gardes } }, attendre: '#panneau-a-appliquer [data-element="gardes"]' },
   ];
 }
 
@@ -224,7 +224,7 @@ function ouvrir(styles, architecture, declaration = architecture, physiques = fa
     preferences(), releve(donneesDuReleve(lu)),
     { message: { type: 'declaration', architecture: declaration } },
     { message: messages.initial(true) }, { message: messages.bilan(1, bilans.rienAFaire) },
-    { message: { type: 'structure', demande: 1, constats, corrections: constats.flatMap((constat) => (constat.correction ? [constat.correction] : [])), ignores: { constats: [], roles: [] } }, attendre: constats.length > 0 ? '#panneau-a-appliquer [data-element] .carte-constat' : '#panneau-a-appliquer .section-element' },
+    { message: { type: 'structure', demande: 1, constats, corrections: correctionsDe(constats), ignores: { constats: [], roles: [] } }, attendre: constats.length > 0 ? '#panneau-a-appliquer [data-element] .carte-constat' : '#panneau-a-appliquer .section-element' },
   ];
 }
 
@@ -240,7 +240,7 @@ function ouvrirParEcran() {
   const constats = controlerLesStyles({ styles, catalogue: lu, architecture: 'libre', choixDesJeux: { champs: [], espaces: false, exceptions: [] } });
   return [
     preferences(), releve(donneesDuReleve(lu)), { message: { type: 'declaration', architecture: 'libre' } }, { message: messages.initial(true) }, { message: messages.bilan(1, bilans.rienAFaire) },
-    { message: { type: 'structure', demande: 1, constats, corrections: constats.flatMap((constat) => (constat.correction ? [constat.correction] : [])), ignores: { constats: [], roles: [] } }, attendre: '#panneau-a-appliquer [data-element="textes"] .carte-constat' },
+    { message: { type: 'structure', demande: 1, constats, corrections: correctionsDe(constats), ignores: { constats: [], roles: [] } }, attendre: '#panneau-a-appliquer [data-element="textes"] .carte-constat' },
   ];
 }
 
@@ -301,8 +301,8 @@ const ETATS = [
     existe: true, atteinte: ouvrirDesPaires([COMPARER]),
   },
   {
-    id: 't-jeux-de-styles-hors-ucm', titre: 'Jeu de styles et texte avec une espace, à vérifier', quand: 'Style de police est coché pour les jeux de styles, la règle des espaces est cochée ; Tablette/Titre/Grand est en Regular, Bureau et Mobile en Bold ; Contenu/bouton/envoyer finit par une espace en mode Clair.',
-    regarder: 'Textes compte deux cartes à vérifier. La première nomme Tablette / Titre / Grand : « La graisse de ce style est Regular. Les autres styles nommés Titre/Grand ont la graisse Bold. », le geste « Changez la graisse du style dans Figma. Pour conserver cette différence, cliquez sur « Garder cette différence ». » et le seul bouton Garder cette différence. La seconde nomme la variable Contenu / bouton / envoyer : « Le texte de cette variable finit par une espace dans le mode Clair. », le geste « Retirez l’espace dans la fenêtre Variables ou cliquez sur « Garder cette espace » si elle est voulue » et le bouton Garder cette espace, sous « Voir la variable » en tête. Aucune pastille de collection ni de rôle, aucun bouton Ignorer, aucune case.',
+    id: 't-jeux-de-styles-hors-ucm', titre: 'Jeu de styles et texte avec une espace', quand: 'Style de police est coché pour les jeux de styles, la règle des espaces est cochée ; Tablette/Titre/Grand est en Regular, Bureau et Mobile en Bold ; Contenu/bouton/envoyer finit par une espace en mode Clair.',
+    regarder: 'Textes compte deux cartes. L’une nomme Tablette / Titre / Grand, avec une ligne décochée qui passe la graisse de Regular à Bold et le bouton Garder cette différence. L’autre nomme la variable Contenu / bouton / envoyer, avec une ligne cochée pour le mode Clair, le texte avec l’espace puis sans elle, et le bouton Garder cette espace. Aucun bouton Ignorer.',
     existe: true, atteinte: ouvrirDesJeux(),
   },
   {
@@ -321,8 +321,8 @@ const ETATS = [
     existe: true, atteinte: ouvrirDesEcartsGardes(enHexa(cataloguePaire), controlerLesPairesDeGroupes(cataloguePaire, [{ ...COMPARER, exceptions: ['alias:sombre/degrade/debut'] }], { gardes: true })),
   },
   {
-    id: 't-jeux-gardes-hors-ucm', titre: 'Jeu de styles gardé, texte avec une espace à vérifier', quand: 'La graisse de Tablette/Titre/Grand est gardée ; Contenu/bouton/envoyer finit par une espace en mode Clair et reste à vérifier.',
-    regarder: 'Textes compte une carte à vérifier, sur Contenu / bouton / envoyer, avec Garder cette espace en bouton principal et « Voir la variable » en tête. Sous les constats, l’intertitre Gardés tels quels ouvre une carte à tête verte « Gardé tel quel » sur Tablette / Titre / Grand, dont le seul bouton est Ne plus garder.',
+    id: 't-jeux-gardes-hors-ucm', titre: 'Jeu de styles gardé, texte avec une espace à corriger', quand: 'La graisse de Tablette/Titre/Grand est gardée ; Contenu/bouton/envoyer finit par une espace en mode Clair et reste à corriger.',
+    regarder: 'Textes compte une carte sur Contenu / bouton / envoyer, avec une ligne cochée pour le mode Clair et le bouton Garder cette espace. Sous les constats, l’intertitre Gardés tels quels ouvre une carte à tête verte « Gardé tel quel » sur Tablette / Titre / Grand, dont le seul bouton est Ne plus garder.',
     existe: true, atteinte: ouvrirDesEcartsGardes(catalogueDeJeux, [
       ...controlerLesJeuxDeStyles(stylesDuJeu, { ...CHOIX_DES_JEUX, exceptions: [{ style: 'Tablette/Titre/Grand', champ: 'graisse' }] }, 'libre', { gardes: true }),
       ...controlerLesEspaces(catalogueDeJeux, CHOIX_DES_JEUX),

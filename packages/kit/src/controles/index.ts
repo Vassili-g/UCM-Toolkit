@@ -1,6 +1,6 @@
 /** Porte des faits et des résultats portables des contrôles de composants, dont la reconnaissance des tokens en structure libre. */
 export type { CalquesPropres, CauseDeNonLu, CouvertureDesEmplacements, DestinationDEcriture, EmplacementDuReleve, EtatDeCouverture, InstanceNonLue, MaitreDeLEmplacement, NonLuSousInstance, EmplacementInventorie, ReleveDeComposant, VariantLu, LayerLu, PeintureLue, LiaisonLue, WrapperLu, PeintureDInstance, PeintureEtLiaison } from './releve.js';
-export { calquesDuReleve, calquesPropresDuReleve, couvertureDesEmplacements, emplacementsDuReleve, lectureComplete, lectureManquee, layersVisiblesDuVariant, peintureVisible } from './releve.js';
+export { calquesDuReleve, calquesPropresDuReleve, couleurAGarder, couleurARelire, couvertureDesEmplacements, emplacementsDuReleve, lectureComplete, lectureManquee, layersVisiblesDuVariant, peintureVisible } from './releve.js';
 export type { CatalogueDeReference, CollectionDuCatalogue, CouleurDeLaPiece, CouleurResolue, ExclusionsDeLExport, FonctionDuComposant, LibrariesActives, MotsDesVariants, OpaciteDeValeur, ValeurDeMode, VariableDuCatalogue } from './catalogue.js';
 export { variantesLibresAConfigurer } from './nommage.js';
 export type { ChampDeFonction, PiecePlacee } from './fonctionDuComposant.js';
