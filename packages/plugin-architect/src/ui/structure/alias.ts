@@ -489,8 +489,8 @@ export function casesDesAlias(cartes: readonly CarteLue[], noms: Noms): { readon
 export function phraseDUnAliasGarde(constat: Constat): string {
   if (constat.faits.genre === 'dossier-hors-regle') return T.dossier.titre(feuille(fait(constat, 'dossier')), lireLesCiblesDAlias(constat));
   if (estUnLienDeMode(constat)) return titreDesLiens([constat]);
-  const { ailleurs, citees, cibles } = ecartsDe([constat]);
-  return ailleurs.length > 0 && citees.length > 0 ? T.corriger.lieesA(1, estUneCouleur(constat), citees) : T.corriger.sansLien(1, estUneCouleur(constat), cibles);
+  const { saisis, ailleurs, citees, cibles } = ecartsDe([constat]);
+  return ailleurs.length > 0 && saisis.length === 0 && citees.length > 0 ? T.corriger.lieesA(1, estUneCouleur(constat), citees) : T.corriger.sansLien(1, estUneCouleur(constat), cibles);
 }
 
 // ---------- Les données des cartes du socle ----------

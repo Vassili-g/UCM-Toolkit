@@ -169,12 +169,12 @@ test('une library inactive et une cible inaccessible restent sans correction, av
   }
 });
 
-test('un catalogue illisible ou refusé ne rend aucun C63 et garde les constats des styles', async () => {
+test('un catalogue illisible ou refusé ne rend aucun C63, garde les constats des styles et dit son échec', async () => {
   for (const catalogueLibre of [async () => null, async () => { throw new Error('refus'); }] as Acces['catalogueLibre'][]) {
     const message = await lire(acces({ styles: async () => [titre], catalogueLibre }));
     assert.deepEqual(lesC63(message), []);
     assert.equal(message.constats.filter(estUnConstatDeStyle).length, 1);
-    assert.equal(message.echec, undefined);
+    assert.equal(message.echec, 'lecture-levee');
   }
 });
 

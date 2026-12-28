@@ -142,6 +142,8 @@ export interface Acces {
 /** Le refus de Figma de lire les variables locales : `lecture-levee` ne le couvre pas, l'écran dit que Figma a refusé. */
 export class RefusDeFigma extends Error {}
 
+const echecDe = (erreur: unknown): EchecDeLecture => (erreur instanceof RefusDeFigma ? 'refus-de-figma' : 'lecture-levee');
+
 /**
  * Le catalogue par lecture de Figma : les variables locales, chacune relue par identifiant, puis les cibles de leurs alias. Le
  * chemin de `lire-structure` sans acquisition, et la référence à laquelle les tests comparent le catalogue de l'acquisition.
@@ -159,7 +161,7 @@ export async function catalogueParLesLectures(figma: PluginAPI, appels: AppelsDe
 
 /**
  * Les catalogues dont une lecture a été refusée : leur contenu dépend d'un refus que la lecture suivante peut ne plus avoir. Ils
- * s'envoient, mais ne se gardent pas pour Ignorer, qui relit Figma. L'acquisition du relevé n'en retient aucune (`estComplete`).
+ * s'envoient, mais un fichier UCM ne les garde pas pour Ignorer, qui relit Figma ; `lectureLibre` les garde avec leur échec. L'acquisition du relevé n'en retient aucune (`estComplete`).
  */
 const cataloguesAvecUnRefus = new WeakSet<CatalogueDeReference>();
 
@@ -261,7 +263,8 @@ let gardee: LectureGardee | null = null;
 /**
  * La dernière lecture d'un fichier hors UCM, gardée pour répondre à la question d'un `alias-attendu` (5.17) sans relire Figma : son catalogue
  * et ses constats. Elle suit les mêmes règles que `gardee` (une lecture, une écriture ou un Actualiser l'efface, et un autre repère la périme),
- * mais ne sert ni à Ignorer ni aux autres questions, que le catalogue d'un fichier UCM porte.
+ * mais ne sert ni à Ignorer ni aux autres questions, que le catalogue d'un fichier UCM porte. Un catalogue avec un refus se garde, avec son
+ * échec : sans lui, une variable que Figma refuse toujours bloquerait toutes les réponses du fichier.
  */
 let lectureLibre: LectureLibre | null = null;
 
@@ -272,6 +275,8 @@ interface LectureLibre {
   /** Les réponses déjà préparées, par constat : un nouveau jugement de la même lecture les reprend. */
   readonly reponses: ReadonlyMap<string, string>;
   readonly reper: string;
+  /** L'échec de cette lecture, quand Figma a refusé une variable : chaque renvoi le redit. */
+  readonly echec?: EchecDeLecture;
 }
 
 /** Le catalogue de la dernière lecture hors UCM, celui qui a produit les constats affichés ; `null` s'il est absent ou périmé (autre repère). Le rapport s'en sert pour ne pas relire Figma. */
@@ -329,9 +334,15 @@ async function constatsDesStyles(acces: Acces, contexte: Contexte, catalogue: Ca
  * lecture : le jugement reprend sur lui après un choix qui ne change aucune variable. `depuisLeReleve` : la demande suit le relevé, dont le
  * catalogue peut venir.
  */
-async function constatsHorsUcm(numero: number, acces: Acces, contexte: Contexte, { dejaLu = null, depuisLeReleve = false }: { readonly dejaLu?: CatalogueDeReference | null; readonly depuisLeReleve?: boolean } = {}): Promise<{ readonly constats: readonly Constat[]; readonly catalogue: CatalogueDeReference | null; readonly dossiersProposes: readonly DossierDeComposantsPropose[] }> {
+async function constatsHorsUcm(numero: number, acces: Acces, contexte: Contexte, { dejaLu = null, depuisLeReleve = false }: { readonly dejaLu?: CatalogueDeReference | null; readonly depuisLeReleve?: boolean } = {}): Promise<{ readonly constats: readonly Constat[]; readonly catalogue: CatalogueDeReference | null; readonly dossiersProposes: readonly DossierDeComposantsPropose[]; readonly echec?: EchecDeLecture }> {
   let catalogue: CatalogueDeReference | null = dejaLu;
-  if (catalogue === null) { try { catalogue = (await mesurerUnePhaseDeTokens('structure-catalogue', (appels) => acces.catalogueLibre?.(contexte, appels, depuisLeReleve))) ?? null; } catch { catalogue = null; } }
+  let echec: EchecDeLecture | undefined;
+  if (catalogue === null && acces.catalogueLibre) {
+    try {
+      catalogue = (await mesurerUnePhaseDeTokens('structure-catalogue', (appels) => acces.catalogueLibre?.(contexte, appels, depuisLeReleve))) ?? null;
+      echec = catalogue === null ? 'lecture-levee' : cataloguesAvecUnRefus.has(catalogue) ? 'refus-de-figma' : undefined;
+    } catch (erreur) { echec = echecDe(erreur); }
+  }
   let regles: readonly RegleDAlias[] = [];
   try { regles = acces.reglesDAlias?.(contexte) ?? []; } catch { /* des règles illisibles ne jugent rien */ }
   let paires: readonly ChoixDePaire[] = [];
@@ -341,7 +352,7 @@ async function constatsHorsUcm(numero: number, acces: Acces, contexte: Contexte,
   const styles = await mesurerUnePhaseDeTokens('structure-styles', () => lireLesStyles(acces, contexte));
   const controles = acces.controles?.(contexte) ?? creerControlesDistants({ port: null });
   const { constats, dossiersProposes } = await controles.controlerHorsUcm(numero, { catalogue, regles, paires, jeux, styles, dossiers: dossiersChoisis(acces, contexte) ?? [] });
-  return { constats, catalogue, dossiersProposes };
+  return { constats, catalogue, dossiersProposes, ...(echec ? { echec } : {}) };
 }
 
 /** Les dossiers de composants rangés ; `null` sans réponse ou quand ils ne se lisent pas. */
@@ -399,19 +410,19 @@ async function lireLaStructure(numero: number, acces: Acces, contexte: Contexte,
   try { catalogue = await mesurerUnePhaseDeTokens('lire-le-catalogue', (appelsDuCatalogue) => {
     const lecture = acces.catalogue(contexte, appelsDuCatalogue, depuisLeReleve);
     return lecture.finally(() => { for (const [nom, n] of Object.entries(appelsDuCatalogue)) appels[nom] = (appels[nom] ?? 0) + n; });
-  }); } catch (erreur) { catalogue = null; echec = erreur instanceof RefusDeFigma ? 'refus-de-figma' : 'lecture-levee'; }
+  }); } catch (erreur) { catalogue = null; echec = echecDe(erreur); }
   if (!catalogue) {
     let horsUcm = false;
     try { horsUcm = acces.horsUcm?.(contexte) ?? false; } catch { /* une déclaration illisible ne rend pas le fichier hors UCM */ }
     // Hors UCM, le fichier se juge quand même : les styles cherchent leurs variables de même valeur dans les variables du fichier.
-    const libre = horsUcm && echec === undefined ? await constatsHorsUcm(numero, acces, contexte, { depuisLeReleve }) : { constats: [] as readonly Constat[], catalogue: null, dossiersProposes: [] };
+    const libre: Awaited<ReturnType<typeof constatsHorsUcm>> = horsUcm && echec === undefined ? await constatsHorsUcm(numero, acces, contexte, { depuisLeReleve }) : { constats: [], catalogue: null, dossiersProposes: [] };
     if (lecture !== numeroDeLecture) return;
-    if (libre.catalogue && reper === reperDesLectures()) lectureLibre = { catalogue: libre.catalogue, tous: libre.constats, dossiersProposes: libre.dossiersProposes, reponses: new Map(), reper };
+    if (libre.catalogue && reper === reperDesLectures()) lectureLibre = { catalogue: libre.catalogue, tous: libre.constats, dossiersProposes: libre.dossiersProposes, reponses: new Map(), reper, ...(libre.echec ? { echec: libre.echec } : {}) };
     // Hors UCM, seules les clés d'Ignorer se lisent : Garder tel quel y range un alias attendu ; aucun rôle ne s'ignore.
     let cles: readonly string[] = [];
     if (horsUcm && echec === undefined) { try { cles = (await acces.reglages(contexte)).cles; } catch { /* des clés illisibles n'écartent rien */ } }
     if (lecture !== numeroDeLecture) return;
-    rendre(numero, contexte, libre.catalogue, libre.constats, cles, [], echec ?? (horsUcm ? undefined : 'catalogue-absent'), false, libre.catalogue ? { choisis: dossiersChoisis(acces, contexte), proposes: libre.dossiersProposes } : undefined);
+    rendre(numero, contexte, libre.catalogue, libre.constats, cles, [], echec ?? (horsUcm ? libre.echec : 'catalogue-absent'), false, libre.catalogue ? { choisis: dossiersChoisis(acces, contexte), proposes: libre.dossiersProposes } : undefined);
     return;
   }
   if (cataloguesAvecUnRefus.has(catalogue)) echec = 'refus-de-figma';
@@ -459,7 +470,7 @@ async function refiltrerLaLectureGardee(numero: number, acces: Acces, contexte: 
 async function rendreLaLectureLibre(numero: number, acces: Acces, contexte: Contexte, libre: LectureLibre): Promise<void> {
   let cles: readonly string[] = [];
   try { cles = (await acces.reglages(contexte)).cles; } catch { /* des clés illisibles n'écartent rien */ }
-  rendre(numero, contexte, libre.catalogue, libre.tous, cles, [], undefined, false, { choisis: dossiersChoisis(acces, contexte), proposes: libre.dossiersProposes });
+  rendre(numero, contexte, libre.catalogue, libre.tous, cles, [], libre.echec, false, { choisis: dossiersChoisis(acces, contexte), proposes: libre.dossiersProposes });
 }
 
 /**

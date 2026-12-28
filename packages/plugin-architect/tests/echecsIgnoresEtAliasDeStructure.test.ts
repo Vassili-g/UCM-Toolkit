@@ -28,7 +28,7 @@ Object.assign(document, { body: corps, addEventListener() {}, removeEventListene
 import { commencerUneAnalyse, reinitialiserLAnalyse, retenirLesCorrections } from '../src/sandbox/analyse';
 import { traiterAvec as traiterLesCorrectionsAvec, type Ecritures } from '../src/sandbox/corrections';
 import type { Contexte } from '../src/sandbox/contexte';
-import { ACCES_DE_FIGMA, RefusDeFigma, oublierLaLectureGardee, traiterAvec, type Acces } from '../src/sandbox/structure';
+import { ACCES_DE_FIGMA, RefusDeFigma, derniereLectureLibre, oublierLaLectureGardee, traiterAvec, type Acces } from '../src/sandbox/structure';
 import { monterLesCorrections } from '../src/ui/corrections';
 import { cartesDeCorrections, type ContexteDeCartes } from '../src/ui/corrections/modele';
 import { recevoirUneAnalyse } from '../src/ui/composant/analyse';
@@ -89,8 +89,8 @@ test('E4.2 : un catalogue null sur un fichier UCM rend echec catalogue-absent, h
   assert.ok(!('echec' in hors.derniere()));
 });
 
-/** Un Figma dont le fichier déclare UCM et dont les variables suivent `variables`. */
-const figmaUcm = (variables: unknown) => ({ root: { getSharedPluginData: (espace: string, cle: string) => (espace === ESPACE_ARCHITECT && cle === CLE_ARCHITECTURE_DU_FICHIER ? texteDeLArchitectureDuFichier(true) : '') }, variables });
+/** Un Figma dont le fichier déclare UCM, ou la structure libre, et dont les variables suivent `variables`. */
+const figmaUcm = (variables: unknown, ucm = true) => ({ root: { getSharedPluginData: (espace: string, cle: string) => (espace === ESPACE_ARCHITECT && cle === CLE_ARCHITECTURE_DU_FICHIER ? texteDeLArchitectureDuFichier(ucm) : '') }, variables });
 
 test('E4.2 : Figma qui refuse la lecture des variables rend echec refus-de-figma', async () => {
   oublierLaLectureGardee();
@@ -110,6 +110,27 @@ test('E4.2 : une variable que Figma refuse de lire garde les constats lus et ren
   await traiterAvec({ ...ACCES_DE_FIGMA, reglages: async () => ({ ecriture: null, cles: [] }) })({ type: 'lire-structure', demande: 1 }, b.contexte);
   assert.equal(b.derniere().echec, 'refus-de-figma');
   assert.ok(b.derniere().constats.length > 0, 'les constats lus restent');
+});
+
+test('en structure libre, Figma qui refuse la lecture se dit comme dans un fichier UCM (audit architect-gestes-sandbox-018)', async () => {
+  oublierLaLectureGardee();
+  const b = contexteDeTest(figmaUcm({ getLocalVariablesAsync: async () => { throw new Error('Figma refuse'); } }, false));
+  await traiterAvec({ ...ACCES_DE_FIGMA, styles: async () => [], reglages: async () => ({ ecriture: null, cles: [] }) })({ type: 'lire-structure', demande: 1 }, b.contexte);
+  assert.equal(b.derniere().echec, 'refus-de-figma');
+});
+
+test('en structure libre, une variable refusée garde la lecture et son échec, que chaque renvoi redit', async () => {
+  oublierLaLectureGardee();
+  const collections = [collectionFigma('C:1', 'theme', ['light'], ['V:1'])];
+  const locales = [variableFigma('V:1', 'C:1', 'primary/surface/default', 'COLOR', { 'C:1:light': { type: 'VARIABLE_ALIAS', id: 'V:9' } })];
+  const { port } = portDeTest(collections, locales, [], [], { refusees: new Set(['V:9']) });
+  const b = contexteDeTest(figmaUcm(port, false));
+  const traiter = traiterAvec({ ...ACCES_DE_FIGMA, styles: async () => [], reglages: async () => ({ ecriture: null, cles: [] }) });
+  await traiter({ type: 'lire-structure', demande: 1 }, b.contexte);
+  assert.equal(b.derniere().echec, 'refus-de-figma');
+  assert.ok(derniereLectureLibre(), 'les réponses du designer trouvent la lecture');
+  await traiter({ type: 'retablir-constat-de-structure', demande: 2, constat: 'absent' }, b.contexte);
+  assert.equal(b.derniere().echec, 'refus-de-figma');
 });
 
 test('E4.2 : une lecture complète ne porte pas echec', async () => {

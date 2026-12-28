@@ -8,7 +8,7 @@ import test from 'node:test';
 import type { CatalogueDeReference, ChoixDePaire } from '@ucm-kit/core/controles';
 import { aplatirLesMorceaux, erreursDeCarte, type CarteDeConstat } from '@ucm-kit/core/referentiel';
 
-import { ACTIONS_D_ALIAS, carteDeDefaut, carteDuComposant, casesDesAlias, lireLesCartesDAlias, type CarteLue, type DefautLu, type EtatDesCartes } from '../src/ui/structure/alias';
+import { ACTIONS_D_ALIAS, carteDeDefaut, carteDuComposant, casesDesAlias, lireLesCartesDAlias, phraseDUnAliasGarde, type CarteLue, type DefautLu, type EtatDesCartes } from '../src/ui/structure/alias';
 import { brute, catalogueDe, collection, deuxModes, regle, teinte, variable } from './outils/cataloguesDAlias';
 import { constatsDAlias, nomsDuCatalogue } from './outils/ecranDesAlias';
 import { lireLesConstats } from '../src/ui/structure/lecture';
@@ -34,6 +34,14 @@ test('12.4.12 un dossier de même structure dit les deux noms et ce que le renom
   const [lu] = lireLesConstats([c], { nom: () => null, cle: () => null });
   assert.equal(lu.titre, 'Un même dossier a deux noms dans clair et sombre');
   assert.match(JSON.stringify(lu.phrase), /clair dit survol-fermable, sombre dit survol-action/);
+});
+
+test('un écart gardé garde la phrase de sa carte, même saisi dans un mode et lié ailleurs dans un autre (audit constats-d-alias-lisibles-011)', () => {
+  const c: Constat = { id: 'g', code: 'C63', type: 'corriger', famille: 'liaisons', variants: [], layers: [], faits: {
+    genre: 'alias-attendu', variable: 'fond', cle: 'ambiance|fond', collection: 'Ambiance', cibles: 'Teintes', nombreDeCibles: 1, ordreDesModes: 'Jour\nNuit',
+    nombreDeModesDeLaCollection: 2, sorte: 'couleur', modes: 'Jour', nombreDeModes: 1, idsDesModes: 'm1\nm2', modesAilleurs: 'Nuit', nombreAilleurs: 1, collectionsCitees: 'Autre',
+  } };
+  assert.equal(phraseDUnAliasGarde(c), seule(seule(lireLesCartesDAlias([c], [], { nom: () => null, cle: () => null })).defauts).titre);
 });
 
 // ---------- Une correction, une ligne par variable ----------

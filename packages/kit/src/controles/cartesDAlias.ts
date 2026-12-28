@@ -81,10 +81,12 @@ const composantDuConstat = (constat: Constat, dossiers: readonly DossierDeCompos
 const seulDansSonDefaut = (constat: Constat): boolean => constat.question !== undefined || constat.faits.sansListe !== undefined || constat.faits.genre === 'dossier-hors-regle';
 
 /** Pourquoi une variable sans correction n'a pas son lien : le titre et le geste d'une carte ne valent que pour une raison. */
-function raisonDuLienManquant({ faits }: Constat): readonly unknown[] {
+function raisonDuLienManquant(constat: Constat): readonly unknown[] {
+  const { faits } = constat;
   if (faits.genre === 'alias-entre-groupes') return ['lien-autre-groupe', faits.groupe, faits.autreGroupe];
   if (faits.genre === 'mode-croise') return ['lien-autre-mode'];
-  return [typeof faits.modes === 'string' && faits.modes !== '' ? 'valeur-saisie' : 'lien-autre-collection'];
+  // Une variable saisie dans un mode et liée ailleurs dans un autre se décrit par son lien : elle ne rejoint pas une variable sans aucun lien.
+  return [texte(constat, 'modes') !== '', texte(constat, 'modesAilleurs') !== ''];
 }
 
 /** Hors composant, seuls les défauts à confirmer gardent leur règle et leurs modes. */

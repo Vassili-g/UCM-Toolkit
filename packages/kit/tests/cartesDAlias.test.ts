@@ -24,6 +24,11 @@ test('12.1 les absences se rangent par collection, sorte et raison du lien manqu
   assert.deepEqual(forme(constats), [[null, 'corriger 2'], [null, 'corriger 1'], [null, 'corriger 1'], [null, 'corriger 1'], [null, 'corriger 1']]);
 });
 
+test('hors composant, une variable saisie ne partage pas la carte d’une variable qui a aussi un lien (audit constats-d-alias-lisibles-012)', () => {
+  const constats = [attendu('a', { sansCandidate: 'aucune', modesAilleurs: 'Nuit', collectionsCitees: 'Autres' }), attendu('b', { sansCandidate: 'aucune' }), attendu('c', { sansCandidate: 'aucune' })];
+  assert.deepEqual(forme(constats), [[null, 'corriger 1'], [null, 'corriger 2']]);
+});
+
 test('dans un composant, les liens vers deux autres groupes font deux défauts (audit constats-d-alias-lisibles-001)', () => {
   const constats = [entre('nuit/pieces/banniere/fond'), entre('nuit/pieces/banniere/bord', { groupeA: 'contraste', autreGroupe: 'contraste' }), entre('nuit/pieces/banniere/texte')];
   assert.deepEqual(forme(constats), [['banniere', 'question 2', 'question 1']]);
