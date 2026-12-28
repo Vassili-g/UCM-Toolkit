@@ -107,6 +107,7 @@ export function instantaneDeLaLecture(lecture: LectureDesVariables): LectureDesV
     stylesDEffetIllisibles: lecture.stylesDEffetIllisibles,
     stylesDePeintureIllisibles: lecture.stylesDePeintureIllisibles,
     ...(lecture.nomsDeLibrary ? { nomsDeLibrary: copieJson(lecture.nomsDeLibrary) } : {}),
+    ...(lecture.autresCopies ? { autresCopies: copieJson(lecture.autresCopies) } : {}),
   };
 }
 

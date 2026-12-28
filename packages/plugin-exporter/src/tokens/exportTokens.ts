@@ -41,6 +41,7 @@ import {
   prefixeReserveAuxStyles,
   tokenCssVariable,
 } from '@ucm-kit/core/format';
+import { hexaDeFigma } from '@ucm-kit/core/emplois';
 import { cheminDeReference, entreeAliasOpacite, indexerTokensDtcg, refusDesNomsCss, valeurDansLeContexte } from '@ucm-kit/core/lecteurs/navigateur';
 import { famillesDeTokens } from './familles';
 import type { LiaisonsDeTextStyles } from './familles';
@@ -74,6 +75,7 @@ import type { Constat, PointACorriger } from 'ucm-plugin-socle/src/composant/con
 import type { Annonce } from 'ucm-plugin-socle/src/composant/annonce';
 import { BUDGET_DE_COPIE_MS, executerAuPlus } from 'ucm-plugin-socle/src/composant/analyse/limiteur';
 import { creerContexteCooperatif } from 'ucm-plugin-socle/src/composant/contract/porteeDAnalyse';
+import { nommerLAutreCopie, reunirLesCopies } from './copiesDeLibrary';
 import { contexteDeLaFeuille, contexteDuFichier, contextesDuFichierComplet } from './garde';
 
 /** Ce que la commande renvoie à l'UI : le fichier à télécharger + un bilan. */
@@ -115,6 +117,11 @@ export type LectureDesVariables = StylesLocauxCopies & {
   collectionsDistantesIllisibles: ReadonlySet<string>;
   /** Le nom de chaque library citée, par `key` de collection, tel que `figma.teamLibrary` le rend. Absent : la library n'est pas activée dans le fichier. */
   nomsDeLibrary?: Readonly<Record<string, string>>;
+  /**
+   * Chaque copie d'une variable de library que le fichier de tokens ne publie pas, sous l'identifiant de la copie publiée
+   * (`reunirLesCopies`). Un lien vers elle s'écrit par sa valeur : D2. Absent : chaque variable de library n'a qu'une copie.
+   */
+  autresCopies?: Readonly<Record<string, string>>;
 };
 
 /** Erreur « métier » : son message est affiché tel quel à l'utilisateur. */
@@ -160,7 +167,7 @@ export function isUnitless(path: string, scopes: readonly VariableScope[] = []):
 
 const estUnScopeDOpacite = (scope: VariableScope): boolean => scope === 'OPACITY' || String(scope) === 'COLOR_OPACITY';
 
-function groupeSansUnite(path: string, scopes: readonly VariableScope[]): string | undefined {
+export function groupeSansUnite(path: string, scopes: readonly VariableScope[]): string | undefined {
   // Un scope précis fait foi ; `ALL_SCOPES` retombe sur le nom normalisé.
   if (scopes.some((scope) => DIMENSION_SCOPES.has(scope))) return undefined;
   if (scopes.some(estUnScopeDOpacite)) return 'opacity';
@@ -387,7 +394,7 @@ type Chaine = {
 };
 
 /** Une valeur écrite d'une seule façon, quel que soit l'ordre de ses clés. */
-function canonique(valeur: unknown): string {
+export function canonique(valeur: unknown): string {
   if (Array.isArray(valeur)) return `[${valeur.map(canonique).join(',')}]`;
   if (valeur && typeof valeur === 'object') {
     return `{${Object.keys(valeur).sort().map((cle) => `${JSON.stringify(cle)}:${canonique((valeur as Record<string, unknown>)[cle])}`).join(',')}}`;
@@ -1651,13 +1658,13 @@ export async function lireLesVariables(options: OptionsDeLectureDesVariables = {
     });
   }
 
-  return {
+  return reunirLesCopies({
     collections, variables, document, structure,
     liaisonsDesTextStyles: liaisonsDesTextStyles(styles.stylesDeTexte),
     ...styles,
     variablesDistantes, collectionsDistantes, variablesIllisibles, collectionsDistantesIllisibles,
     nomsDeLibrary: await nomsDesLibraries(collectionsDistantes),
-  };
+  });
 }
 
 /**
@@ -2013,7 +2020,6 @@ function cleDeContexte(contexte: Record<string, string>): string {
  * ses lecteurs les parcourent sans les modifier, et le lecteur de l'export filtré a sa propre mémoire.
  */
 type CompletDeLaLecture = {
-  complete: LectureDesVariables;
   complet: Record<string, any>;
   indexComplet: Map<string, FeuilleDeLecture>;
   contextes: Record<string, string>[];
@@ -2056,20 +2062,17 @@ function contextesUtilesDeLaFeuille(memoire: CompletDeLaLecture, chemin: string)
 function completDeLaLecture(lecture: LectureDesVariables): CompletDeLaLecture {
   const connu = completsParLecture.get(lecture);
   if (connu) return connu;
-  const complete = {
-    ...lecture,
-    collections: [...lecture.collections, ...lecture.collectionsDistantes],
-    variables: [...lecture.variables, ...lecture.variablesDistantes],
-    collectionsDistantes: [], variablesDistantes: [],
-  };
   compteursDeLaMemoire.completsConstruits += 1;
-  const complet = JSON.parse(construireSansLesPertes(lecture, undefined, false, true).content);
+  const { sortie, variableByPath } = construire(lecture, undefined, false, true);
+  const complet = JSON.parse(sortie.content);
+  const distantes = new Map(lecture.variablesDistantes.map((variable) => [variable.id, variable]));
   const indexComplet = indexerTokensDtcg(complet) as Map<string, FeuilleDeLecture>;
   const construit = {
-    complete, complet, indexComplet,
+    complet, indexComplet,
     contextes: contextesDuFichierComplet(complet),
     lireComplet: lecteurDeModesPerdus(complet, indexComplet),
-    variablesCompletes: indexVariables(complete.variables, new Map(complete.collections.map((collection) => [collection.id, collection]))).variableByPath,
+    // Une autre copie y porte un nom à elle : les constats nomment la variable de Figma.
+    variablesCompletes: new Map([...variableByPath].map(([chemin, variable]) => [chemin, distantes.get(variable.id) ?? variable])),
     contextesUtiles: new Map<string, Record<string, string>[]>(),
   } satisfies CompletDeLaLecture;
   completsParLecture.set(lecture, construit);
@@ -2156,7 +2159,7 @@ function modesPerdus(
   const pertes = new Map<string, PerteDeModes>();
   if (!choix && lecture.variablesDistantes.length === 0) return pertes;
   const memoire = completDeLaLecture(lecture);
-  const { complete, complet, indexComplet: indexCompletGarde, lireComplet, variablesCompletes } = memoire;
+  const { complet, indexComplet: indexCompletGarde, lireComplet, variablesCompletes } = memoire;
   const reduit = JSON.parse(filtre.content);
   type Feuille = FeuilleDeLecture;
   const axesDe = axesDeDocument;
@@ -2316,17 +2319,32 @@ function constaterLesValeursAbsentes(
 }
 
 /** Un élément par variable, avec les modes et les cibles dont la comparaison prouve la perte. */
-function constaterLesModesPerdus(pertes: ReadonlyMap<string, PerteDeModes>, ctx: ExportContext, warnings: string[]): void {
+function constaterLesModesPerdus(pertes: ReadonlyMap<string, PerteDeModes>, ctx: ExportContext, autresCopies: Readonly<Record<string, string>>, warnings: string[]): void {
   const parNom = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
   const nomVariable = (variable: Variable) => `${ctx.collectionById.get(variable.variableCollectionId)?.name ?? ''} / ${variable.name}`;
   for (const { collection, variables } of [...pertes.values()].sort((a, b) => parNom(a.collection.name, b.collection.name))) {
-    const elements = [...variables]
+    const elementsDe = (perdantes: [Variable, Map<string, Set<Variable>>][]) => perdantes
       .map(([variable, parMode]) => {
         const causes = [...parMode].sort(([a], [b]) => parNom(a, b))
           .flatMap(([mode, cibles]) => [...cibles].map(nomVariable).sort(parNom).map((cible) => `en ${mode}, cite ${cible}`));
         return causes.length > 0 ? `${nomVariable(variable)} : ${causes.join(' ; ')}` : nomVariable(variable);
       })
       .sort(parNom);
+    // Cocher la library ne rend pas ses modes à un lien vers l'autre copie d'une variable : son geste est différent.
+    const citeUneAutreCopie = ([, parMode]: [Variable, Map<string, Set<Variable>>]) => [...parMode.values()].some((cibles) => [...cibles].some(({ id }) => autresCopies[id] !== undefined));
+    const parAutreCopie = [...variables].filter(citeUneAutreCopie);
+    if (parAutreCopie.length > 0) {
+      warnings.push(noterLesParties(warnings, {
+        severite: 'danger',
+        famille: 'fichier',
+        titre: `Des variables utilisent une autre version d’une variable de la collection « ${collection.name} », dont la valeur change selon le mode :`,
+        elements: elementsDe(parAutreCopie),
+        impact: 'Le développeur reçoit la valeur d’un seul mode pour ces variables.',
+        action: 'Dans la fenêtre Variables de Figma, liez à nouveau ces variables à la variable du même nom dans la library. Actualisez ensuite dans le plugin.',
+      }));
+    }
+    const elements = elementsDe([...variables].filter((perdante) => !citeUneAutreCopie(perdante)));
+    if (elements.length === 0) continue;
     warnings.push(noterLesParties(warnings, {
       severite: 'danger',
       famille: 'fichier',
@@ -2414,7 +2432,14 @@ export function versionPrincipale<T extends { nombre: number }>(versions: readon
 }
 
 /** Ce que le fichier publie d'une library cochée : une collection, ses autres versions, et les variables atteintes. */
-type BibliothequePubliee = { cle: string; principale: VariableCollection; versions: VariableCollection[] };
+type BibliothequePubliee = {
+  cle: string;
+  principale: VariableCollection;
+  /** Les versions que les valeurs exportées lisent, celles des copies non publiées comprises : leurs modes doivent se concilier. */
+  versions: VariableCollection[];
+  /** Faux quand les valeurs exportées n'atteignent que des copies non publiées : la library n'écrit alors aucune feuille. */
+  publie: boolean;
+};
 
 type BibliothequesPubliees = {
   /** Les collections que le fichier ajoute aux collections locales : la version principale de chaque library. */
@@ -2438,16 +2463,20 @@ function sousLeNom(collection: VariableCollection, nom: string): VariableCollect
 /**
  * Les variables de library que le fichier publie quand les libraries `cochees` le sont : celles que les valeurs exportées et les styles
  * de la lecture atteignent, directement ou par une chaîne qui traverse des variables exclues, de library décochée ou de library
- * cochée. Seul calcul, pour le nombre que dit la carte d'une library et pour la publication.
+ * cochée. Seul calcul, pour le nombre que dit la carte d'une library et pour la publication. Une copie que le fichier ne publie pas
+ * (`autresCopies`) se traverse comme une variable de library décochée ; `avecLesAutresCopies` la compte comme les autres.
  */
 export function variablesDeLibraryAtteintes(
   lecture: LectureDesVariables,
   cochees: ReadonlySet<string>,
   perimetre: Pick<PerimetreDeLExport, 'collections' | 'variables'>,
+  avecLesAutresCopies = false,
 ): Set<string> {
   const distantes = lecture.collectionsDistantes.filter((collection) => !estUneExtension(collection) && cochees.has(collection.key));
   if (distantes.length === 0) return new Set();
-  const aPublier = new Set(distantes.map(({ id }) => id));
+  const collectionsAPublier = new Set(distantes.map(({ id }) => id));
+  const aPublier = (variable: Variable) => collectionsAPublier.has(variable.variableCollectionId)
+    && (avecLesAutresCopies || lecture.autresCopies?.[variable.id] === undefined);
   const racines = new Map(perimetre.collections.map((collection) => [collection.id, collection]));
   const connues = new Map([...lecture.collections, ...lecture.collectionsDistantes].map((collection) => [collection.id, collection]));
   const variables = new Map([...lecture.variables, ...lecture.variablesDistantes].map((variable) => [variable.id, variable]));
@@ -2456,18 +2485,18 @@ export function variablesDeLibraryAtteintes(
   const atteintes = new Set<string>();
   parcourirLesChaines(
     variableByPath.values(), { racines, connues, variables, axes },
-    (_origine, id, variable) => { if (variable && aPublier.has(variable.variableCollectionId)) atteintes.add(id); },
-    (variable) => aPublier.has(variable.variableCollectionId),
+    (_origine, id, variable) => { if (variable && aPublier(variable)) atteintes.add(id); },
+    aPublier,
   );
   const ciblesDesStyles = aliasDesStyles(lecture).flatMap(({ id }) => {
     const cible = variables.get(id);
-    if (cible && aPublier.has(cible.variableCollectionId)) atteintes.add(id);
+    if (cible && aPublier(cible)) atteintes.add(id);
     return cible ? [cible] : [];
   });
   if (ciblesDesStyles.length) parcourirLesChaines(
     ciblesDesStyles, { racines: connues, connues, variables, axes: axesDesCollections([...connues.values()]).axes },
-    (_origine, id, variable) => { if (variable && aPublier.has(variable.variableCollectionId)) atteintes.add(id); },
-    (variable) => aPublier.has(variable.variableCollectionId),
+    (_origine, id, variable) => { if (variable && aPublier(variable)) atteintes.add(id); },
+    aPublier,
   );
   return atteintes;
 }
@@ -2480,33 +2509,42 @@ function bibliothequesAPublier(
   lecture: LectureDesVariables,
   cochees: ReadonlySet<string>,
   perimetre: PerimetreDeLExport,
+  avecLesAutresCopies = false,
 ): BibliothequesPubliees {
   const distantes = lecture.collectionsDistantes.filter((collection) => !estUneExtension(collection) && cochees.has(collection.key));
   if (distantes.length === 0) return SANS_BIBLIOTHEQUE;
-  const atteintes = variablesDeLibraryAtteintes(lecture, cochees, perimetre);
+  const autresCopies = lecture.autresCopies ?? {};
+  // Une copie non publiée compte dans les versions, pas dans le choix de la principale : le préfixe est le même dans le fichier de référence.
+  const lues = variablesDeLibraryAtteintes(lecture, cochees, perimetre, true);
+  const atteintes = avecLesAutresCopies ? lues : variablesDeLibraryAtteintes(lecture, cochees, perimetre);
   const publiees = lecture.variablesDistantes.filter(({ id }) => atteintes.has(id));
   const nombreParCollection = new Map<string, number>();
-  for (const variable of publiees) nombreParCollection.set(variable.variableCollectionId, (nombreParCollection.get(variable.variableCollectionId) ?? 0) + 1);
+  for (const { id, variableCollectionId } of publiees) {
+    if (autresCopies[id] === undefined) nombreParCollection.set(variableCollectionId, (nombreParCollection.get(variableCollectionId) ?? 0) + 1);
+  }
+  const collectionsLues = new Set(lecture.variablesDistantes.filter(({ id }) => lues.has(id)).map(({ variableCollectionId }) => variableCollectionId));
 
   const parCle = new Map<string, { collection: VariableCollection; nombre: number }[]>();
   for (const collection of distantes) {
-    const nombre = nombreParCollection.get(collection.id) ?? 0;
-    if (nombre === 0) continue;
-    parCle.set(collection.key, [...(parCle.get(collection.key) ?? []), { collection, nombre }]);
+    if (!collectionsLues.has(collection.id)) continue;
+    parCle.set(collection.key, [...(parCle.get(collection.key) ?? []), { collection, nombre: nombreParCollection.get(collection.id) ?? 0 }]);
   }
   const principales: VariableCollection[] = [];
   const secondaires: VariableCollection[] = [];
   const bibliotheques: BibliothequePubliee[] = [];
   for (const [cle, versions] of parCle) {
-    const { collection: principale } = versionPrincipale(versions);
-    principales.push(principale);
-    for (const { collection } of versions) {
-      if (collection === principale) continue;
-      secondaires.push(prefixeDeCollection(collection.name) === prefixeDeCollection(principale.name) ? collection : sousLeNom(collection, principale.name));
+    const { collection: principale, nombre } = versionPrincipale(versions);
+    const publie = nombre > 0;
+    if (publie) {
+      principales.push(principale);
+      for (const { collection } of versions) {
+        if (collection === principale) continue;
+        secondaires.push(prefixeDeCollection(collection.name) === prefixeDeCollection(principale.name) ? collection : sousLeNom(collection, principale.name));
+      }
     }
-    bibliotheques.push({ cle, principale, versions: versions.map(({ collection }) => collection) });
+    bibliotheques.push({ cle, principale, versions: versions.map(({ collection }) => collection), publie });
   }
-  return { principales, secondaires, variables: publiees, parCle: bibliotheques };
+  return { principales, secondaires, variables: publiees.map((variable) => (autresCopies[variable.id] === undefined ? variable : nommerLAutreCopie(variable))), parCle: bibliotheques };
 }
 
 /** Une collection locale ou une library, telle que le designer la voit dans la liste. */
@@ -2533,7 +2571,7 @@ function localesPubliees(collections: readonly VariableCollection[], variables: 
 function conflitsDeLaPublication(locales: readonly VariableCollection[], bibliotheques: readonly BibliothequePubliee[]): ConflitDePublication[] {
   const unites: PorteurDeConflit[] = [
     ...locales.map((collection): PorteurDeConflit => ({ sorte: 'collection', id: collection.id, nom: collection.name })),
-    ...bibliotheques.map(({ cle, principale }): PorteurDeConflit => ({ sorte: 'library', id: cle, nom: principale.name })),
+    ...bibliotheques.filter(({ publie }) => publie).map(({ cle, principale }): PorteurDeConflit => ({ sorte: 'library', id: cle, nom: principale.name })),
   ];
   const parPrefixe = new Map<string, PorteurDeConflit[]>();
   for (const unite of unites) {
@@ -2592,6 +2630,81 @@ function pointsDeCollisionDeChemin(index: VariableIndex, variables: readonly Var
       action: 'Renommez une des deux variables dans Figma. Actualisez ensuite dans le plugin.',
     }];
   });
+}
+
+/** Au-delà, un constat à vérifier compte les éléments qu'il ne nomme pas : la carte l'écrit en une phrase. */
+const ELEMENTS_NOMMES = 12;
+
+/**
+ * Nomme les variables et les styles publiés qui lisent une copie de variable de library que le fichier ne publie pas, alors que la
+ * library est cochée : leur valeur part sans lien. À vérifier, sans bloquer, car la valeur est celle que Figma affiche.
+ */
+function constaterLesAutresCopies(
+  autresCopies: Readonly<Record<string, string>>,
+  styles: LectureDesVariables,
+  collections: readonly VariableCollection[],
+  publiees: Iterable<Variable>,
+  ctx: ExportContext,
+  warnings: string[],
+): void {
+  if (Object.keys(autresCopies).length === 0) return;
+  const parId = new Map(collections.map((collection) => [collection.id, collection]));
+  const ecrire = (id: string, mode: string): string | undefined => {
+    const depart: MaillonDAlias = { couleur: { alias: { type: 'VARIABLE_ALIAS', id } }, opacite: null };
+    if (ctx.variableById.get(id)?.resolvedType === 'COLOR') {
+      const { couleur } = couleurFinale(depart, mode, ctx);
+      return couleur ? hexaDeFigma(couleur, { alpha: true }) : undefined;
+    }
+    const { fin } = suivre(depart, normalizeName(mode), ctx, 'fin');
+    return fin.genre === 'valeur' && ['number', 'string', 'boolean'].includes(typeof fin.brute) ? String(fin.brute) : undefined;
+  };
+  const elements: string[] = [];
+  const noter = (nom: string, departs: readonly { alias: readonly VariableAlias[]; mode: string }[]) => {
+    const vus = new Set<string>();
+    for (const { alias, mode } of departs) {
+      const aLire = alias.map(({ id }) => id);
+      for (const id of aLire) {
+        // Une variable publiée se cite : ce qu'elle lit la concerne, elle.
+        if (vus.has(id) || ctx.pathById.has(id)) continue;
+        vus.add(id);
+        const variable = ctx.variableById.get(id);
+        if (!variable) continue;
+        const publiee = autresCopies[id];
+        if (publiee === undefined || !parId.has(variable.variableCollectionId)) {
+          aLire.push(...aliasCites(valeurDansLeMode(variable, normalizeName(mode), ctx)).map((suivant) => suivant.id));
+          continue;
+        }
+        const [lue, duToken] = [ecrire(id, mode), ecrire(publiee, mode)];
+        elements.push(lue !== undefined && duToken !== undefined && lue !== duToken ? `${nom} (${lue} au lieu de ${duToken})` : nom);
+        return;
+      }
+    }
+  };
+  for (const variable of publiees) {
+    const collection = parId.get(variable.variableCollectionId);
+    if (!collection) continue;
+    const departs = collection.modes.map(({ modeId, name }) => ({ alias: aliasCites(variable.valuesByMode[modeId]), mode: name }));
+    for (const extension of ctx.axes.get(collection.id)?.extensions ?? []) {
+      const parMode = Object.prototype.hasOwnProperty.call(extension.collection.variableOverrides, variable.id) ? extension.collection.variableOverrides[variable.id] : {};
+      for (const [modeId, valeur] of Object.entries(parMode)) departs.push({ alias: aliasCites(valeur), mode: extension.modeRacine.get(modeId) ?? '' });
+    }
+    noter(`${collection.name} / ${variable.name}`, departs);
+  }
+  for (const [sorte, listes] of [['stylesDeTexte', styles.stylesDeTexte], ['stylesDEffet', styles.stylesDEffet], ['stylesDePeinture', styles.stylesDePeinture]] as const) {
+    for (const style of listes) {
+      const alias = aliasDesStyles({ stylesDeTexte: [], stylesDEffet: [], stylesDePeinture: [], [sorte]: [style] });
+      noter(`Style « ${style.name} »`, [{ alias, mode: '' }]);
+    }
+  }
+  if (elements.length === 0) return;
+  const reste = elements.length - ELEMENTS_NOMMES;
+  warnings.push(noterLesParties(warnings, {
+    famille: 'fichier',
+    titre: elements.length === 1 ? 'Une variable ou un style utilise une autre version d’une variable de library :' : 'Des variables ou des styles utilisent une autre version d’une variable de library :',
+    elements: reste > 0 ? [...elements.slice(0, ELEMENTS_NOMMES), `et ${reste} de plus`] : elements,
+    impact: 'Le développeur reçoit la valeur affichée dans Figma, sans lien vers la variable de la library.',
+    action: 'Pour rétablir le lien, choisissez à nouveau la variable de la library dans Figma. Actualisez ensuite dans le plugin.',
+  }));
 }
 
 /** Dit chaque conflit de publication en point bloquant : le fichier se lirait sans ambiguïté seulement après la correction du designer. */
@@ -2741,7 +2854,7 @@ function constaterLesScopesDOpacite(opacites: ReadonlySet<string>, ctx: ExportCo
 }
 
 /** D2 reste la seule résolution des liaisons de styles, y compris quand une collection n'est pas publiée. */
-function resoudreLeChampDeStyle(alias: VariableAlias, ctx: ExportContext, types: ReadonlyMap<string, string>, reference: ReferenceDesStyles, filtre: ReferenceDesStyles, convertir: (valeur: unknown) => unknown = (v) => v): ChampDeStyleResolu {
+function resoudreLeChampDeStyle(alias: VariableAlias, ctx: ExportContext, types: ReadonlyMap<string, string>, reference: ReferenceDesStyles, filtre: Omit<ReferenceDesStyles, 'chemins'>, convertir: (valeur: unknown) => unknown = (v) => v): ChampDeStyleResolu {
   const cible = ctx.variableById.get(alias.id);
   const collection = cible && ctx.collectionById.get(cible.variableCollectionId);
   const defaut = collection?.modes.find(({ modeId }) => modeId === collection.defaultModeId)?.name ?? '';
@@ -2774,7 +2887,8 @@ function resoudreLeChampDeStyle(alias: VariableAlias, ctx: ExportContext, types:
   let conservable = valeurs.every(({ valeur, reference }) => premiere.reference
     ? reference === premiere.reference
     : reference === undefined && canonique(valeur) === canonique(premiere.valeur));
-  const chemin = ctx.cheminsConnus?.get(alias.id);
+  // Le chemin du fichier de référence : une version de library y prend le préfixe de la principale, et une autre copie un nom à elle.
+  const chemin = reference.chemins.get(alias.id) ?? ctx.cheminsConnus?.get(alias.id);
   if (chemin) {
     const brut = (valeur: unknown): unknown => {
       if (valeur && typeof valeur === 'object' && 'unit' in valeur && 'value' in valeur) return valeur.value;
@@ -2800,14 +2914,15 @@ function resoudreLeChampDeStyle(alias: VariableAlias, ctx: ExportContext, types:
   return { valeur: premiere.valeur, reference: premiere.reference, type: premiere.id ? types.get(ctx.pathById.get(premiere.id)!) : undefined, nom: premiere.id ? ctx.variableById.get(premiere.id)?.name : undefined, constante, conservable };
 }
 
-type ReferenceDesStyles = { document: Record<string, any>; lire: ReturnType<typeof lecteurDeModesPerdus> };
+type ReferenceDesStyles = { document: Record<string, any>; chemins: ReadonlyMap<string, string>; lire: ReturnType<typeof lecteurDeModesPerdus> };
 const referencesDesStyles = new WeakMap<LectureDesVariables, ReferenceDesStyles>();
 /** La référence sans composés évite de relancer leur construction pendant la résolution d'un champ. */
 function referenceDesStyles(lecture: LectureDesVariables): ReferenceDesStyles {
   const connue = referencesDesStyles.get(lecture);
   if (connue) return connue;
-  const document = JSON.parse(construireSansLesPertes(lecture, undefined, false, true, false).content);
-  const reference = { document, lire: lecteurDeModesPerdus(document, indexerTokensDtcg(document) as Map<string, FeuilleDeLecture>) };
+  const { sortie, pathById: chemins } = construire(lecture, undefined, false, true, false);
+  const document = JSON.parse(sortie.content);
+  const reference = { document, chemins, lire: lecteurDeModesPerdus(document, indexerTokensDtcg(document) as Map<string, FeuilleDeLecture>) };
   referencesDesStyles.set(lecture, reference);
   return reference;
 }
@@ -2817,6 +2932,11 @@ function referenceDesStyles(lecture: LectureDesVariables): ReferenceDesStyles {
  * que le choix coche publient leurs variables.
  */
 export function construireSansLesPertes(lecture: LectureDesVariables, choix?: EtatDuChoix, verifierLesPertes = false, toutesLesLibraries = false, avecStyles = true): TokensExport {
+  return construire(lecture, choix, verifierLesPertes, toutesLesLibraries, avecStyles).sortie;
+}
+
+/** L'export et l'index de ses variables. Le fichier de référence publie aussi les autres copies d'une variable de library, sous un nom à elles. */
+function construire(lecture: LectureDesVariables, choix: EtatDuChoix | undefined, verifierLesPertes: boolean, toutesLesLibraries: boolean, avecStyles = true): { sortie: TokensExport } & Pick<VariableIndex, 'pathById' | 'variableByPath'> {
   const { document } = lecture;
 
   const styles = stylesChoisis(lecture, choix);
@@ -2831,7 +2951,7 @@ export function construireSansLesPertes(lecture: LectureDesVariables, choix?: Et
 
   // Les variables que le fichier publie : les locales du choix, et celles des libraries cochées que leurs valeurs atteignent.
   const bibliotheques = bibliothequesAPublier(
-    styles, toutesLesLibraries ? new Set(lecture.collectionsDistantes.map(({ key }) => key)) : librariesCochees(choix), perimetre,
+    styles, toutesLesLibraries ? new Set(lecture.collectionsDistantes.map(({ key }) => key)) : librariesCochees(choix), perimetre, toutesLesLibraries,
   );
   const collections = [...perimetre.collections, ...bibliotheques.principales, ...bibliotheques.secondaires];
   const variables = [...perimetre.variables, ...bibliotheques.variables];
@@ -2880,7 +3000,9 @@ export function construireSansLesPertes(lecture: LectureDesVariables, choix?: Et
   // library dont la collection ne se lit pas n'en fait pas partie : sa valeur ne s'écrirait pas.
   const cheminsDeLibrary = new Map(lecture.variablesDistantes.flatMap((variable): [string, string][] => {
     const proprietaire = collectionConnueById.get(variable.variableCollectionId);
-    return proprietaire ? [[variable.id, joinTokenPath(proprietaire.name, variable.name)]] : [];
+    if (!proprietaire) return [];
+    const { name } = lecture.autresCopies?.[variable.id] === undefined ? variable : nommerLAutreCopie(variable);
+    return [[variable.id, joinTokenPath(proprietaire.name, name)]];
   }));
   const cheminsConnus = new Map([...pathById, ...perimetre.cheminsEcartes, ...cheminsDeLibrary]);
   // Une variable de library publiée garde le chemin que le fichier lui donne, sous le préfixe de sa collection principale.
@@ -2920,6 +3042,7 @@ export function construireSansLesPertes(lecture: LectureDesVariables, choix?: Et
     opacites: opacitesDuGraphe(graphe),
   };
   constaterLesScopesDOpacite(ctx.opacites!, ctx, warnings);
+  constaterLesAutresCopies(lecture.autresCopies ?? {}, styles, collections, variableByPath.values(), ctx, warnings);
   // Les variables que la chaîne lit sans les publier : écartées par le choix, ou de library lisible.
   const resolubles = [
     ...lecture.variables.filter(({ id }) => perimetre.cheminsEcartes.has(id)),
@@ -2958,7 +3081,7 @@ export function construireSansLesPertes(lecture: LectureDesVariables, choix?: Et
   constaterLesValeursAbsentes(tree, variableByPath, collectionById, warnings);
   const documentDesVariables = { $extensions: { [EXTENSION_VERSION_TOKENS]: TOKENS_FORMAT_VERSION,
     [EXTENSION_AXES_TOKENS]: declarationDesAxes(collections, axes, feuillesAModes) }, ...tree };
-  let referenceFiltree: ReferenceDesStyles | undefined;
+  let referenceFiltree: Omit<ReferenceDesStyles, 'chemins'> | undefined;
   if (avecStyles) construireLesStyles(styles, {
     resoudre: (alias, convertir) => {
       referenceFiltree ??= { document: documentDesVariables, lire: lecteurDeModesPerdus(documentDesVariables, indexerTokensDtcg(documentDesVariables) as Map<string, FeuilleDeLecture>) };
@@ -2992,12 +3115,12 @@ export function construireSansLesPertes(lecture: LectureDesVariables, choix?: Et
   };
   if (verifierLesPertes) {
     const pertes = modesPerdus(lecture, choix, sortie, ctx);
-    constaterLesModesPerdus(pertes, ctx, warnings);
+    constaterLesModesPerdus(pertes, ctx, lecture.autresCopies ?? {}, warnings);
     if (pertes.size > 0) sortie.clesAuxModesPerdus = new Set([...pertes.values()].flatMap(({ variables }) => [...variables.keys()].map(({ key }) => key)));
     sortie.warningCount = warnings.length;
     sortie.parties = partiesDe(warnings);
   }
-  return sortie;
+  return { sortie, pathById, variableByPath };
 }
 
 export default handleExportTokens;

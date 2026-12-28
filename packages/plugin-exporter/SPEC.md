@@ -1022,6 +1022,19 @@ de versions de library aux modes inconciliables : l'une a plusieurs modes, et
 leurs modes diffèrent. Deux collections locales de même préfixe gardent les
 constats des axes et des collisions de chemin.
 
+**Un fichier peut tenir deux copies d'une même variable de library.** Figma
+garde pour chaque lien la version de la variable que ce lien a reçue. L'API rend
+alors deux variables de même `key`, dont les identifiants finissent autrement
+(`VariableID:<key>/726:179` et `VariableID:<key>/551:2`), parfois dans la même
+collection et avec des valeurs différentes. Une variable supprimée puis recréée
+dans la library donne deux `key` pour un même nom, que Figma refuse à deux
+variables vivantes d'une collection. Le designer ne peut renommer aucune des
+deux : le fichier publie une copie, et un lien vers l'autre s'écrit par sa
+valeur, comme un lien vers une library décochée (D2). L'API ne dit pas quelle
+copie est la plus récente ; la plus citée se publie, pour garder le plus de
+liens. Une valeur qui change selon le mode ne tient pas dans un littéral, donc
+l'export reste bloqué.
+
 **La liste montre une carte par library.** `lireLesVariables` relève le nom de
 chaque library citée par `figma.teamLibrary` (permission `teamlibrary`), rapproché
 par `key` de collection ; sans entrée, ou sur erreur de l'API, la carte porte le
