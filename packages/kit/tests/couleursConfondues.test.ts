@@ -87,3 +87,16 @@ test('garder un mode laisse les autres à vérifier, et se défait', () => {
   assert.equal(new Set(constats.map(({ id }) => id)).size, 2);
   assert.deepEqual(faits(lu, retirerUneExceptionDeJeu(choix, exception)), faits(lu));
 });
+
+// Régression de l'audit controles-couleurs-et-mapping-009 : la borne compte les combinaisons énumérées, pas le produit des modes.
+test('deux collections de 17 modes de même nom donnent 17 combinaisons : le dossier se juge', () => {
+  const modes = Array.from({ length: 17 }, (_, rang) => `mode${rang}`);
+  const parMode = (valeur: (rang: number) => ValeurDeMode) => Object.fromEntries(modes.map((mode, rang) => [mode, valeur(rang)]));
+  const lu = catalogue([collection('Source', ...modes), collection('Base', ...modes)], [
+    variable('Source', 'bandeau/fond', parMode((rang) => ({ alias: 'Base/fond' }))),
+    variable('Source', 'bandeau/texte', parMode((rang) => ({ alias: 'Base/texte' }))),
+    variable('Base', 'fond', parMode(() => BLANC), { distante: true }),
+    variable('Base', 'texte', parMode((rang) => (rang === 0 ? BLANC : NOIR)), { distante: true }),
+  ]);
+  assert.deepEqual(faits(lu).map(({ combinaisons }) => combinaisons), ['mode0']);
+});

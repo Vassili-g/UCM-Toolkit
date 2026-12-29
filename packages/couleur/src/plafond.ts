@@ -44,8 +44,8 @@ export function plafond(L: number, H: number, gamut: Gamut = 'srgb'): number {
   return bas;
 }
 
-/** Sous ce plafond (cran presque blanc ou presque noir), la part se mesure contre lui. */
-const PLAFOND_MINIMAL = 1e-4;
+/** Sous ce plafond (cran presque blanc ou presque noir), la part se mesure contre lui, ou la rampe reprend celle du cran voisin. */
+export const PLAFOND_MINIMAL = 1e-4;
 
 /** La part du plafond que la chroma d'une couleur occupe ; elle passe 1 quand la chroma dépasse le plafond. */
 export function partDuPlafond({ L, C, H }: { readonly L: number; readonly C: number; readonly H: number }, gamut: Gamut = 'srgb'): number {

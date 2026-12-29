@@ -1067,3 +1067,15 @@ test('quinze clés plus-tard périmées ne font pas afficher plus de dix questio
   assert.deepEqual(bilan.plusTard, [], 'aucune question détectée n’est mise de côté');
   assert.ok(bilan.questions.length <= 10, `questions affichées : ${bilan.questions.length}`);
 });
+
+// Régression de l'audit architect-nomenclature-007.
+test('structure libre sans écriture choisie : une règle de collection rangée sous UCM ne renomme aucune collection', async () => {
+  for (const [ucm, attendu] of [[true, ['Theme']], [false, []]] as const) {
+    const b = banc({ collections: [['c2', 'Thème']], variables: [['v1', 'fond/principal', 'c2']] });
+    b.stock.set('architecture', JSON.stringify({ version: 1, ucm }));
+    b.stock.set('collection:["collection","c2"]', JSON.stringify({ version: 1, cible: 'theme' }));
+    await b.envoyer({ type: 'noms-analyser' });
+    const nouveaux = b.dernierBilan().groupes.flatMap((g) => g.apercu).filter((l) => l.ancien === 'Thème').map((l) => l.nouveau);
+    assert.deepEqual(nouveaux, attendu, ucm ? 'structure UCM' : 'structure libre');
+  }
+});

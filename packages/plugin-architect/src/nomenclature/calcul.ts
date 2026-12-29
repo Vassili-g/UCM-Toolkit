@@ -149,6 +149,8 @@ const nomDeCollection = (canonique: string): string =>
  * autre pouvait viser : le calcul recommence jusqu'à ce qu'aucune collision ne reste.
  */
 function avecLesCollectionsRenommees(lexique: Lexique, brut: ResultatDuLexique, regles: ReglesDuFichier): ResultatDuLexique {
+  // Hors UCM, aucune collection ne prend un nom UCM (invariants/nomenclature.md, structure libre).
+  if (estHorsUcm(regles.architecture)) return brut;
   const renommees = Object.entries(regles.collectionsRenommees).filter(([id]) => lexique.noms.get(id)?.categorie === 'collections');
   if (renommees.length === 0) return brut;
   const parId = new Map(brut.renommages.map((renommage) => [renommage.id, renommage] as const));

@@ -120,7 +120,7 @@ function ouvrirUneRegle(lu, regles = [REGLE]) {
     preferences(), releve(donneesDuReleve(enHexa(lu))),
     { message: { type: 'declaration', architecture: 'absente' } },
     { message: messages.initial(true) }, { message: messages.bilan(1, bilans.rienAFaire) },
-    { message: { type: 'structure', demande: 1, constats, corrections, ignores: { constats: [], roles: [] } }, attendre: '#panneau-a-appliquer [data-element] .carte-constat' },
+    { message: { type: 'structure', demande: 1, constats, corrections, ignores: { constats: [], roles: [] }, reglesDAlias: regles }, attendre: '#panneau-a-appliquer [data-element] .carte-constat' },
   ];
 }
 

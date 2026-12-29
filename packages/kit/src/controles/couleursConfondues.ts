@@ -15,7 +15,7 @@ import { hexaDeFigma, versRgb8 } from '../emplois/couleur.js';
 import { collectionParCle, variableParCle, type CatalogueDeReference, type CollectionDuCatalogue, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat } from './constat.js';
 import { SANS_CHOIX_DE_JEUX, type ChoixDesJeux } from './jeuxDeStyles.js';
-import { collectionsAtteintes, contextesDuMode, dossiersDeCouleurs, estLisible, lecteurDeCouleurs, opaque, sensDeLaPaire, type ContexteNomme } from './lisibilite.js';
+import { collectionsAtteintes, contextesDuMode, dossiersDeCouleurs, estLisible, lecteurDeCouleurs, nombreDeContextesDuMode, opaque, sensDeLaPaire, type ContexteNomme } from './lisibilite.js';
 import { cheminDe, FAIT_GARDE } from './pairesDeGroupes.js';
 
 /** Au-delà, le dossier n'est pas jugé : chaque combinaison lit toutes ses couleurs. */
@@ -30,7 +30,8 @@ interface DossierConfondu {
 
 /** Toutes les combinaisons de modes que les couleurs du dossier atteignent ; `null` quand elles sont trop nombreuses. */
 function combinaisons(collection: CollectionDuCatalogue, atteintes: readonly CollectionDuCatalogue[]): ContexteNomme[] | null {
-  if (atteintes.reduce((produit, { modes }) => produit * Math.max(1, modes.length), 1) > COMBINAISONS_AU_PLUS) return null;
+  // Les modes de même nom s'associent : seules les combinaisons énumérées comptent, pas le produit des modes.
+  if (collection.modes.reduce((somme, mode) => somme + nombreDeContextesDuMode(collection, mode, atteintes), 0) > COMBINAISONS_AU_PLUS) return null;
   return collection.modes.flatMap((mode) => contextesDuMode(collection, mode, atteintes));
 }
 

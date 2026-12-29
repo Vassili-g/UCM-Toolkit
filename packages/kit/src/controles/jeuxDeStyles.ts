@@ -221,7 +221,18 @@ function valeursDuJeu(jeu: JeuDeStyles, cle: ChampDeJeu): ValeurDeChamp[] | null
   return valeurs.every((valeur): valeur is ValeurDeChamp => valeur !== null) ? valeurs : null;
 }
 
-const tousPareils = (valeurs: readonly ValeurDeChamp[]): boolean => valeurs.every((valeur) => memeValeur(valeur, valeurs[0]));
+/** Chaque paire se compare : l'égalité d'un pourcentage et de pixels n'est pas transitive, et l'ordre des styles ne change pas le verdict. */
+const tousPareils = (valeurs: readonly ValeurDeChamp[]): boolean => valeurs.every((valeur, rang) => valeurs.slice(rang + 1).every((autre) => memeValeur(valeur, autre)));
+
+/**
+ * Les rangs du seul groupe de styles égaux deux à deux qui couvre plus de la moitié du jeu ; `null` sans groupe, ou avec deux groupes
+ * concurrents (des pixels égaux à deux pourcentages qui diffèrent) : aucun côté n'est alors juste.
+ */
+function groupeMajoritaire(valeurs: readonly ValeurDeChamp[]): Set<number> | null {
+  const groupes = valeurs.map((valeur) => valeurs.flatMap((autre, place) => (memeValeur(autre, valeur) ? [place] : [])))
+    .filter((places) => places.length * 2 > valeurs.length && tousPareils(places.map((place) => valeurs[place]!)));
+  return new Set(groupes.map((places) => places.join(','))).size === 1 ? new Set(groupes[0]) : null;
+}
 
 export function compterLesChamps(jeux: readonly JeuDeStyles[]): CompteDeChamp[] {
   return CHAMPS_DE_JEU.map(({ cle }) => {
@@ -320,13 +331,13 @@ export function controlerLesJeuxDeStyles(styles: readonly StyleLocalLu[], choix:
     for (const { cle } of CHAMPS_DE_JEU.filter((champ) => choix.champs.includes(champ.cle) || dOffice.includes(champ.cle))) {
       const valeurs = valeursDuJeu(jeu, cle);
       if (valeurs === null || tousPareils(valeurs) || (dOffice.includes(cle) && rangDuStyleIsole(valeurs) === -1)) continue;
-      const majorite = valeurs.find((valeur) => valeurs.filter((autre) => memeValeur(autre, valeur)).length * 2 > valeurs.length);
+      const majorite = groupeMajoritaire(valeurs);
       jeu.styles.forEach((style, rang) => {
-        if (majorite !== undefined && memeValeur(valeurs[rang], majorite)) return;
+        if (majorite?.has(rang)) return;
         const gardee = estGardee(choix, style.nom, cle);
         if (gardee && options.gardes !== true) return;
         const autres = valeurs.filter((_, place) => place !== rang);
-        const dAccord = autres.every((valeur) => memeValeur(valeur, autres[0]));
+        const dAccord = tousPareils(autres);
         constats.push({
           id: `C63:${style.id}:style-hors-du-jeu:${cle}`, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
           faits: {
@@ -405,7 +416,10 @@ export function controlerLesEspaces(catalogue: CatalogueDeReference, choix: Choi
 
 // ---------- Le rangement ----------
 
-const cleDeLException = (exception: ExceptionDeJeu): string => ('transparente' in exception ? `transparente:${exception.transparente}` : 'confondues' in exception ? `confondues:${exception.confondues}:${exception.mode}` : estUneException(exception) ? `style:${exception.style}:${exception.champ}` : `variable:${exception.variable}:${exception.mode}`);
+/** La clé d'une exception, en tableau JSON : un nom qui contient « : » ne rejoint pas la clé d'une autre exception. */
+const cleDeLException = (exception: ExceptionDeJeu): string => JSON.stringify('transparente' in exception ? ['transparente', exception.transparente]
+  : 'confondues' in exception ? ['confondues', exception.confondues, exception.mode]
+    : estUneException(exception) ? ['style', exception.style, exception.champ] : ['variable', exception.variable, exception.mode]);
 
 /** Lit un choix rangé en JSON : une forme invalide est écartée, les champs gardent l'ordre de l'écran, les exceptions sont uniques et triées. */
 export function lireLeChoixDesJeux(brut: unknown): ChoixDesJeux {

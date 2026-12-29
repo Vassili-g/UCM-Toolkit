@@ -24,7 +24,7 @@ function publication(nom: string, modes: Record<string, Valeur>, type = 'number'
   } as unknown as DocumentDeTokens;
 }
 
-/** Chaque ligne de la feuille que la bande ouvre : son mode et ses deux valeurs, « — » pour une valeur absente. */
+/** Chaque ligne de la feuille que la bande ouvre, avec son mode et ses deux valeurs. Une valeur absente s'écrit par un tiret long. */
 function lignes(avant: DocumentDeTokens, apres: DocumentDeTokens): string[] {
   monter();
   const ui = createBandeDesChangements({ onActualiser() {} });

@@ -107,3 +107,12 @@ test('chaque message de structure de la galerie porte les corrections que le san
   }));
   assert.deepEqual(ecarts, []);
 });
+
+// Régression de l'audit galerie-architect-005 : sans `reglesDAlias`, l'interface masque la règle et son bouton Modifier.
+test('chaque état d’une règle d’alias envoie ses règles avec le message de structure', () => {
+  const sansRegle = TOUS.filter(({ id }) => id.startsWith('t-regle-d-alias-')).flatMap(({ id, atteinte }) => {
+    const structure = ((atteinte ?? []) as readonly { message?: PluginMessage }[]).map(({ message }) => message).find((message) => message?.type === 'structure');
+    return structure?.type === 'structure' && (structure.reglesDAlias?.length ?? 0) > 0 ? [] : [id];
+  });
+  assert.deepEqual(sansRegle, []);
+});

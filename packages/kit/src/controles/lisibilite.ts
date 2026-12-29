@@ -126,13 +126,24 @@ export function collectionsAtteintes(catalogue: CatalogueDeReference, variables:
   return [...collections.values()];
 }
 
+const autresQuiChangent = (collection: CollectionDuCatalogue, autres: readonly CollectionDuCatalogue[]): CollectionDuCatalogue[] =>
+  autres.filter((autre) => autre.cle !== collection.cle && autre.modes.length >= 2);
+
+/** Les modes qu'une autre collection prend face à `mode` : celui de même identifiant ou de même nom, sinon chacun des siens. */
+function prisesDuMode(autre: CollectionDuCatalogue, mode: { id: string; nom: string }): { meme: CollectionDuCatalogue['modes'][number] | undefined; prises: CollectionDuCatalogue['modes'] } {
+  const meme = autre.modes.find(({ id }) => id === mode.id) ?? modeDuDossier(autre.modes, mode.nom);
+  return { meme, prises: meme ? [meme] : autre.modes };
+}
+
+/** Le nombre de contextes que `contextesDuMode` rendrait, sans les construire. */
+export const nombreDeContextesDuMode = (collection: CollectionDuCatalogue, mode: { id: string; nom: string }, autres: readonly CollectionDuCatalogue[]): number =>
+  autresQuiChangent(collection, autres).reduce((produit, autre) => produit * prisesDuMode(autre, mode).prises.length, 1);
+
 /** Un contexte par combinaison de modes : la collection de la variable prend `mode`, les autres le mode de même nom, sinon chacun des leurs. */
 export function contextesDuMode(collection: CollectionDuCatalogue, mode: { id: string; nom: string }, autres: readonly CollectionDuCatalogue[]): { contexte: Contexte; etiquette: string }[] {
   let contextes: { modes: [string, string][]; noms: string[] }[] = [{ modes: [[collection.cle, mode.id]], noms: [mode.nom] }];
-  for (const autre of autres) {
-    if (autre.cle === collection.cle || autre.modes.length < 2) continue;
-    const meme = autre.modes.find(({ id }) => id === mode.id) ?? modeDuDossier(autre.modes, mode.nom);
-    const prises = meme ? [meme] : autre.modes;
+  for (const autre of autresQuiChangent(collection, autres)) {
+    const { meme, prises } = prisesDuMode(autre, mode);
     contextes = contextes.flatMap(({ modes, noms }) => prises.map((pris) => ({ modes: [...modes, [autre.cle, pris.id] as [string, string]], noms: meme ? noms : [...noms, pris.nom] })));
   }
   return contextes.map(({ modes, noms }) => ({ contexte: new Map(modes), etiquette: noms.join(', ') }));

@@ -346,3 +346,23 @@ test('retirer une exception la retire du choix, et la carte revient', () => {
   assert.deepEqual(retirerUneExceptionDeJeu(apres, { variable: 'Textes/a', mode: 'Clair' }).exceptions, []);
   assert.deepEqual(retirerUneExceptionDeJeu(base, { style: 'Inconnu/Style', champ: 'graisse' }), lireLeChoixDesJeux(base));
 });
+
+// Régression de l'audit controles-nommage-et-styles-011 : deux exceptions dont les noms contiennent « : » ne se confondent pas.
+test('deux exceptions d’espace aux clés proches restent distinctes, et retirer l’une garde l’autre', () => {
+  const premiere = { variable: 'Textes/a:B', mode: 'Clair' };
+  const seconde = { variable: 'Textes/a', mode: 'B:Clair' };
+  assert.equal(ajouterUneExceptionDeJeu(ajouterUneExceptionDeJeu(choix({ espaces: true }), premiere), seconde).exceptions.length, 2);
+  assert.deepEqual(retirerUneExceptionDeJeu(lireLeChoixDesJeux({ espaces: true, exceptions: [premiere] }), seconde).exceptions, [premiere]);
+  assert.deepEqual(retirerUneExceptionDeJeu(lireLeChoixDesJeux({ espaces: true, exceptions: [premiere, seconde] }), premiere).exceptions, [seconde]);
+});
+
+// Régression de l'audit controles-nommage-et-styles-012 : l'ordre des styles ne change pas le verdict d'un jeu.
+test('-2 % et -1 % diffèrent quel que soit le style compté en premier', () => {
+  const bureau = style('Bureau/Titre', { taille: 16, espacement: { unite: 'PIXELS', valeur: -0.8 } });
+  const tablette = style('Tablette/Titre', { taille: 40, espacement: { unite: 'PERCENT', valeur: -2 } });
+  const mobile = style('Mobile/Titre', { taille: 80, espacement: { unite: 'PERCENT', valeur: -1 } });
+  for (const ordre of [[tablette, mobile, bureau], [bureau, tablette, mobile]]) {
+    assert.equal(compterLesChamps(jeuxDeStyles(ordre)).find(({ cle }) => cle === 'espacement')!.differents, 1, ordre[0]!.nom);
+    assert.ok(controlerLesJeuxDeStyles(ordre, choix({ champs: ['espacement'] })).length > 0, ordre[0]!.nom);
+  }
+});

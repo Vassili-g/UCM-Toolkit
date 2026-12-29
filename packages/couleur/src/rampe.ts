@@ -14,7 +14,7 @@ import {
   type Rgb8,
   type Triplet,
 } from './conversions';
-import { plafond, type Gamut } from './plafond';
+import { PLAFOND_MINIMAL, plafond, type Gamut } from './plafond';
 import { INTENSITE_UNIQUE, MODES as MODES_DU_REFERENTIEL, PROFILS as PROFILS_DU_REFERENTIEL } from '@ucm-kit/core/referentiel';
 
 export type Profil = (typeof PROFILS_DU_REFERENTIEL)[number];
@@ -334,7 +334,7 @@ export function viseesDeLaRampe(parametres: ParametresRampe): ViseeDeCran[] {
   });
   const partsDeChroma = parametres.numeros ? crans.map((cran) => {
     const maximum = plafond(cran.L, cran.H, gamut);
-    return maximum > 1e-4 ? cran.C / maximum : undefined;
+    return maximum > PLAFOND_MINIMAL ? cran.C / maximum : undefined;
   }) : [];
   for (let rang = partsDeChroma.length - 2; rang >= 0; rang -= 1) partsDeChroma[rang] ??= partsDeChroma[rang + 1];
   return crans.map((cran, rang) => {
