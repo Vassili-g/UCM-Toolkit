@@ -37,7 +37,7 @@ import { poserLesProprietesDesPieces } from '../contract/proprietesDesPieces';
 import type { LiaisonsDesPieces } from '../contract/proprietesDesPieces';
 import type { RenvoiDePiece } from '../contract/renvoisDesPieces';
 import { collidingVariantAxes, extractContractPropertyModel, normalizePropKey, propByName } from '../contract/parsers';
-import { lesValeursDeVariantConfondues, pointDesValeursConfondues, poserLesReglagesDesDefauts } from './proprietesEtEtats';
+import { axeDEtatsDeclare, lesValeursDeVariantConfondues, pointDesValeursConfondues, poserLesReglagesDesDefauts } from './proprietesEtEtats';
 import type { ContractPropertyModel, ValeursConfondues } from './proprietesEtEtats';
 import {
   buildContractPropertySurface,
@@ -60,7 +60,7 @@ import { extractPropertyBindingsParEtapes } from '../contract/propertyBindings';
 import type { AppliedPropertyValues, PropertyBindingScan } from '../contract/propertyBindings';
 import { mergeIconRules, nouveauSuivi } from '../contract/mergeIconRules';
 import type { SuiviDesIcones } from '../contract/mergeIconRules';
-import { nomsDesDependancesLues, releverLesIconesEn15, sansIcones } from '../contract/iconesDesDependances';
+import { avecLesDependancesHomonymes, nomsDesDependancesLues, releverLesIconesEn15, sansIcones } from '../contract/iconesDesDependances';
 import type { IconesEn15 } from '../contract/iconesDesDependances';
 import type { IconRule } from '../contract/rulesModel';
 import { mergePropDescriptions } from '../contract/mergePropDescriptions';
@@ -823,6 +823,8 @@ async function calculerUnProprietaire(
     matrix.variants.map((entry) => entry.values),
     warnings,
     stateNotices,
+    // Le budget a pu retirer les variants qui désignent l'axe d'états : les props l'ont choisi sur toutes les valeurs déclarées.
+    axeDEtatsDeclare(definitions),
   );
 
   const propertySurface = buildContractPropertySurface(
@@ -1038,11 +1040,13 @@ async function calculerUnProprietaire(
       warningCursor = warnings.length;
       // Une règle dont le calque vit sous une pièce ne manque pas à ce propriétaire : il ne décrit pas ce calque.
       const sousLesPieces = await nomsDesCalquesSousLesPieces(matrix.variants, composed, rules.iconRules);
-      const calquesLus = new Set(extracted.iconLayers.map(({ figmaLayer }) => figmaLayer));
+      // Un calque ordinaire dans un variant et dépendance de même nom dans un autre : un seul résumé, que les deux passes lisent.
+      const calquesDIcone = await avecLesDependancesHomonymes(extracted.iconLayers, matrix, avecArretAuxPieces(composed), extracted.cheminsParVariant, mainByInstanceId);
+      const calquesLus = new Set(calquesDIcone.map(({ figmaLayer }) => figmaLayer));
       // Une règle qui nomme une dépendance relevée en seconde passe n'y manque pas non plus.
       const dependancesLues = nomsDesDependancesLues(matrix, new Set(rules.iconRules.map(({ iconName }) => iconName)), avecArretAuxPieces(composed));
       const suiviDesIcones = nouveauSuivi();
-      const icons = mergeIconRules(props, extracted.iconLayers,
+      const icons = mergeIconRules(props, calquesDIcone,
         rules.iconRules.filter(({ iconName }) => calquesLus.has(iconName) || !(sousLesPieces.has(iconName) || dependancesLues.has(iconName))), warnings, suiviDesIcones);
       // Les règles qui nomment une dépendance et celles que l'exposant prête à la pièce se relèvent séparément.
       const iconesEn15 = await releverLesIconesEn15({
@@ -1051,7 +1055,7 @@ async function calculerUnProprietaire(
         chemins: extracted.cheminsParVariant,
         maitres: mainByInstanceId,
         props,
-        calquesOrdinaires: extracted.iconLayers,
+        calquesOrdinaires: calquesDIcone,
         propres: rules.iconRules,
         empruntees,
         decrites: new Set(Object.keys(icons)),
@@ -1082,7 +1086,7 @@ async function calculerUnProprietaire(
           await respirerSiBesoin();
           // `figmaName` nomme le glyphe affiché ; le calque que la règle désigne se lit dans le suivi.
           const nomDuCalque = suiviDesIcones.calques.get(key) ?? definition.figmaName;
-          const exactLayer = extracted.iconLayers.find(
+          const exactLayer = calquesDIcone.find(
             (layer) => layer.figmaLayer === nomDuCalque,
           );
           // Les coordonnées d'axes ne suffisent pas quand deux variants se

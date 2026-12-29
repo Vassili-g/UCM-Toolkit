@@ -269,3 +269,17 @@ test('[PLA-26] un nom que Figma refuse de lire rend un cadre possédé illisible
   assert.deepEqual(planche.cadres.map(({ cadre }) => cadre), [ambre.id]);
   assert.deepEqual(planche.manquants, [{ palette: BLEU.id, cadre: bleu.id, raison: 'illisible' }]);
 });
+
+// Régression de l'audit palettes-lecture-edition-016.
+test('[REC-08] l’import annonce les cadres à jour que ses palettes reprennent par nom sous d’autres identifiants', async () => {
+  const figma = new FauxFigma();
+  await dessinerLaPlanche(figma.api(), { recette: RECETTE, profil: 'SRGB', palettes: [BLEU, AMBRE, VERT] });
+  const planche = await lireLaPlanche(figma.api());
+  assert.deepEqual(fraicheurDeLaPlanche(RECETTE, 'SRGB', planche).palettes.map(({ etat }) => etat), ['a-jour', 'a-jour', 'a-jour']);
+  const ids = ['p-1111111a', 'p-1111111b', 'p-1111111c'];
+  const importee: Recette = { ...RECETTE, palettes: [BLEU, AMBRE, VERT].map((palette, rang) => ({ ...palette, id: ids[rang]!, ...(rang === 0 ? { reference: '#2563EB' } : {}) })) };
+  const apres = fraicheurDeLaPlanche(importee, 'SRGB', planche);
+  assert.deepEqual(apres.palettes.map(({ etat }) => etat), ['perimee', 'perimee', 'perimee']);
+  assert.equal(apres.orphelins.length, 0);
+  assert.deepEqual(consequenceDeLImport(RECETTE, importee, 'SRGB', planche).aMettreAJour.map(({ nom }) => nom), ['Bleu', 'Ambre', 'Vert']);
+});

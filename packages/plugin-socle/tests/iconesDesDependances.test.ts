@@ -4,7 +4,7 @@ import test from 'node:test';
 import { extractDependencyIconLayers, releverLesIconesEn15 } from '../src/composant/contract/iconesDesDependances';
 import { analyserLeDessin } from './generateur/analyse';
 import { ajouterUneRegleIcone, dessinerLaboratoire } from './generateur/dessinsLaboratoires';
-import { calqueDe } from './generateur/capacites';
+import { calqueDe, echanger, idDeCopie, instancier } from './generateur/capacites';
 
 test('une règle empruntée décrit le glyphe échangé et sa prop dans la pièce', async () => {
   await analyserLeDessin(dessinerLaboratoire('icones-bouton'), async ({ interne }) => {
@@ -97,5 +97,45 @@ test('une règle au nom introuvable garde son avertissement « aucun layer de ce
     const textes = JSON.stringify(contrat.meta?.diagnostics ?? []);
     assert.ok(textes.includes('aucun layer de ce nom'), textes);
     assert.ok(textes.includes('icone-fantome'), textes);
+  });
+});
+
+// Régression de l'audit contrat-pieces-et-echantillons-016 : la passe des dépendances ne reprend pas les clés de la première passe.
+test('deux calques aux mêmes glyphes, l’un ordinaire et l’autre dépendance, gardent chacun leurs définitions', async () => {
+  const doc = dessinerLaboratoire('icone-hote');
+  const prop = 'Ordinaire#990:1';
+  calqueDe(doc, 'jeu').props.componentPropertyDefinitions[prop] = { type: 'INSTANCE_SWAP', defaultValue: 'etoile-maitre', preferredValues: [] };
+  for (const [variant, maitre] of [['v', 'etoile-maitre'], ['v-bis', 'lune-maitre']]) {
+    const node = instancier(doc, { id: `ordinaire-${variant}`, parent: variant, maitre, name: 'icone-ordinaire' });
+    node.props.componentPropertyReferences = { mainComponent: prop };
+  }
+  echanger(doc, idDeCopie('icone-v-bis', 'glyphe-0'), 'lune-maitre');
+  ajouterUneRegleIcone(doc, 'Lanternon', 'icone-ordinaire');
+  await analyserLeDessin(doc, async ({ contrat }) => {
+    const icones = Object.values(contrat.icons ?? {}) as Array<{ figmaName: string; slot?: string }>;
+    assert.equal(icones.length, 4, `définitions publiées : ${JSON.stringify(contrat.icons)}`);
+    assert.deepEqual(icones.filter(({ slot }) => slot === 'icon').map(({ figmaName }) => figmaName).sort(), ['Etoile', 'Lune']);
+    assert.deepEqual(icones.filter(({ slot }) => slot === 'icone-gauche').map(({ figmaName }) => figmaName).sort(), ['Etoile', 'Lune']);
+  });
+});
+
+// Régression de l'audit contrat-pieces-et-echantillons-017 : un calque ordinaire en A et dépendance de même nom en B forment un seul résumé.
+test('la vue B publie le glyphe que sa dépendance affiche quand le même calque est une instance ordinaire en A', async () => {
+  const doc = dessinerLaboratoire('icone-hote');
+  echanger(doc, 'icone-v', 'etoile-maitre');
+  const prop = 'Glyphe#990:2';
+  calqueDe(doc, 'jeu').props.componentPropertyDefinitions[prop] = { type: 'INSTANCE_SWAP', defaultValue: 'etoile-maitre', preferredValues: [] };
+  calqueDe(doc, 'icone-v').props.componentPropertyReferences.mainComponent = prop;
+  echanger(doc, idDeCopie('icone-v-bis', 'glyphe-0'), 'lune-maitre');
+  await analyserLeDessin(doc, async ({ contrat }) => {
+    const placements = (nodeId: string) => {
+      const variante = contrat.variants.find((candidate: { nodeId: string }) => candidate.nodeId === nodeId);
+      const vue = contrat.variantViews[variante.view];
+      const icones = (vue.icons ? contrat.viewIcons[vue.icons] : {}) as Record<string, { figmaName: string; slotPath: string[] }>;
+      return Object.values(icones).map(({ figmaName, slotPath }) => `${figmaName} @ ${slotPath.join('/')}`);
+    };
+    // En A, l'instance ordinaire se publie sous le slot `icon` ; en B, la dépendance garde son propre chemin.
+    assert.deepEqual(placements('v'), ['Etoile @ icon']);
+    assert.deepEqual(placements('v-bis'), ['Lune @ icone-gauche']);
   });
 });

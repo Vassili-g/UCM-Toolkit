@@ -101,9 +101,10 @@ export function consequenceDeLImport(
 ): { readonly aMettreAJour: readonly Palette[]; readonly orphelins: readonly Palette[] } {
   const avant = fraicheurDeLaPlanche(actuelle, profil, planche);
   const apres = fraicheurDeLaPlanche(importee, profil, planche);
-  const aJour = new Set(avant.palettes.filter(({ etat }) => etat === 'a-jour').map(({ palette }) => palette));
+  // Le cadre compte, pas l'identifiant : une palette importée reprend par son nom le cadre d'une palette d'un autre identifiant.
+  const cadresAJour = new Set(avant.palettes.flatMap(({ etat, cadre }) => (etat === 'a-jour' && cadre !== null ? [cadre] : [])));
   const dejaOrphelins = new Set(avant.orphelins.map(({ cadre }) => cadre));
-  const perimees = new Set(apres.palettes.filter(({ palette, etat }) => etat === 'perimee' && aJour.has(palette)).map(({ palette }) => palette));
+  const perimees = new Set(apres.palettes.filter(({ etat, cadre }) => etat === 'perimee' && cadre !== null && cadresAJour.has(cadre)).map(({ palette }) => palette));
   const orphelins = new Set(apres.orphelins.filter(({ cadre }) => !dejaOrphelins.has(cadre)).map(({ palette }) => palette));
   return {
     aMettreAJour: importee.palettes.filter(({ id }) => perimees.has(id)),

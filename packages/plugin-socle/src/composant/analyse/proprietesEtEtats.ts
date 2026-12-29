@@ -255,6 +255,15 @@ function lAxeDEtatsRetenu(axes: ReadonlyArray<{ readonly cle: string; readonly v
   return (candidats.find(({ valeurs }) => valeurs.some(estUneValeurDesactivee)) ?? candidats[0])?.cle;
 }
 
+/**
+ * L'axe d'états lu sur toutes les valeurs que le jeu déclare. Une analyse que le budget borne le passe au modèle d'états, qui ne voit
+ * que les variants gardés : sans lui, il retiendrait un autre axe que les props.
+ */
+export function axeDEtatsDeclare(definitions: DefinitionsDeProprietes): string | undefined {
+  return lAxeDEtatsRetenu(Object.entries(definitions).flatMap(([propertyName, definition]) =>
+    definition.type === 'VARIANT' ? [{ cle: normalizePropKey(propertyName), valeurs: definition.variantOptions ?? [] }] : []));
+}
+
 /** Le modèle d'un jeu : ses props publiques et les correspondances de clés. */
 export type ContractPropertyModel = {
   props: Record<string, ContractProp>;
@@ -298,8 +307,7 @@ export function lireLeModeleDeProprietes(
   // La convention State/Status possède une priorité sémantique : son variant
   // Disable décrit l'état interactif du composant. Réserver cette prop avant
   // de parcourir les BOOLEAN rend la sortie indépendante de leur ordre Figma.
-  const axeDEtats = lAxeDEtatsRetenu(Object.entries(definitions).flatMap(([propertyName, definition]) =>
-    definition.type === 'VARIANT' ? [{ cle: normalizePropKey(propertyName), valeurs: definition.variantOptions ?? [] }] : []));
+  const axeDEtats = axeDEtatsDeclare(definitions);
   const disabledState = Object.entries(definitions).find(([propertyName, definition]) =>
     definition.type === 'VARIANT' &&
     normalizePropKey(propertyName) === axeDEtats &&
@@ -483,8 +491,12 @@ export function lireLeModeleDeProprietes(
 export function lireLeModeleDEtats(
   axes: readonly string[],
   variantValues: ReadonlyArray<Readonly<Record<string, string>>>,
+  /** L'axe que les props ont réservé (`axeDEtatsDeclare`) ; sans lui, l'axe se lit sur `variantValues`. */
+  axeRetenu?: string,
 ): { modele: StateModel | null; points: readonly PointDEtat[] } {
-  const axis = lAxeDEtatsRetenu(axes.map((cle) => ({ cle, valeurs: variantValues.map((entry) => entry[cle]) })));
+  const axis = axeRetenu !== undefined && axes.includes(axeRetenu)
+    ? axeRetenu
+    : lAxeDEtatsRetenu(axes.map((cle) => ({ cle, valeurs: variantValues.map((entry) => entry[cle]) })));
   if (!axis) return { modele: null, points: [] };
 
   const points: PointDEtat[] = [];
@@ -595,9 +607,10 @@ export function buildStateModel(
   variantValues: Array<Record<string, string>>,
   warnings: string[],
   notices: string[] = warnings,
+  axeRetenu?: string,
 ): StateModel | null {
   if (remplacantes.modeleDEtats) return remplacantes.modeleDEtats(axes, variantValues, warnings, notices);
-  const { modele, points } = lireLeModeleDEtats(axes, variantValues);
+  const { modele, points } = lireLeModeleDEtats(axes, variantValues, axeRetenu);
   for (const point of points) {
     pousserSansNode(point.canal === 'notices' ? notices : warnings, point.sujet, point.constat);
   }

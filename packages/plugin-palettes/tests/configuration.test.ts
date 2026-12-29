@@ -17,7 +17,8 @@ import {
   valeurDe,
   type CarteDesReglages,
 } from '../src/configuration';
-import { ajouter, nouvellePalette } from '../src/edition';
+import { ajouter, nouvellePalette, passerEnLibre } from '../src/edition';
+import { empreinteDuModele } from '../src/planche/modele';
 import { constatDeGarantie as constatEn } from '../src/i18n/en';
 import { constatDeGarantie, palettesConcernees, resumeDesEcarts, resumeDesMinimums } from '../src/i18n/fr';
 import { TRAME_DU_TRACE, geometrieDesCourbes } from '../src/ui/traceDesCourbes';
@@ -54,7 +55,8 @@ test('[ENT-07] une courbe touche toutes les palettes, une part épargne les part
   recette = ajouter(recette, nouvellePalette(recette, 'p-0000000c', '#6B7280', 2)!);
   assert.equal(recette.palettes[2].parts, undefined);
   const groupes = ['courbes', 'parts', 'fonds', 'contraste', 'profilsConfondus', 'palettesProches'] as const;
-  assert.deepEqual(groupes.map((groupe) => palettesModifiees(recette, groupe)), [3, 2, 3, 3, 2, 3]);
+  // La grise #6B7280 n'entre pas dans la comparaison des palettes proches, réservée aux palettes colorées.
+  assert.deepEqual(groupes.map((groupe) => palettesModifiees(recette, groupe)), [3, 2, 3, 3, 2, 2]);
   const seule = ajouter(DEFAUT, nouvellePalette(DEFAUT, 'p-0000000a', '#1E6FD9', 2)!);
   assert.equal(palettesModifiees(seule, 'palettesProches'), 0, 'une palette seule n’a aucune voisine');
   // Une palette à une intensité n'a qu'un profil : le seuil des profils confondus ne la touche pas (revue G0.1).
@@ -191,7 +193,8 @@ test('[REC-12] une recette migrée du format 10 est « par défaut » pour la ca
   const lue = classerRecette(temoinDeRecette('format-10'));
   assert.ok(lue.etat === 'courante');
   assert.equal(estParDefaut(lue.recette, 'parts'), true);
-  assert.equal(palettesModifiees(lue.recette, 'parts'), lue.recette.palettes.filter((palette) => !palette.parts && palette.intensites !== 1).length);
+  // Jaune porte ses parts, Ardoise et Rouge repris sont figées : seule Bleu marque change.
+  assert.equal(palettesModifiees(lue.recette, 'parts'), 1);
 });
 
 test('V9.5 : les courbes par défaut ne se rétablissent pas sur une autre liste de nuances', () => {
@@ -327,4 +330,21 @@ test('[ENT-10] la garantie des courbes rend le message du texte des boutons pour
   assert.match(constat.quoi, /^Le texte blanc des boutons n’atteint pas le contraste minimum de 4,5:1 pour toutes les teintes\. Le contraste descend à \d,\d\d:1 pour une teinte de \d+°\.$/);
   assert.equal(constat.geste, 'Baissez la luminosité de la 700 dans « Luminosité des nuances ».');
   assert.deepEqual(garantieDesCourbes(DEFAUT), [], 'les courbes par défaut tiennent');
+});
+
+// Régression de l'audit palettes-lecture-edition-017 : le compte d'un groupe est celui des palettes dont le cadre change.
+test('[ENT-07] une palette figée n’est comptée ni par les courbes, ni par les parts, ni par les fonds sombres', () => {
+  const lue = classerRecette(temoinDeRecette('format-10'));
+  assert.ok(lue.etat === 'courante');
+  for (const [groupe, champ, valeur] of [['courbes', { courbe: 'light', rang: 0 }, 0.98], ['parts', { part: 'soft' }, 0.35], ['fondsSombres', { fondsSombres: true }, 0.7]] as const) {
+    const suivante = poserValeur(lue.recette, champ, valeur);
+    const changees: number = lue.recette.palettes.filter((palette) => empreinteDuModele(suivante, palette, 'SRGB') !== empreinteDuModele(lue.recette, palette, 'SRGB')).length;
+    assert.equal(palettesModifiees(lue.recette, groupe), changees, groupe);
+  }
+});
+
+test('[ENT-07] le seuil des palettes proches ne compte rien sans deux palettes comparables', () => {
+  const bleu = nouvellePalette(DEFAUT, 'p-0000000a', '#1E6FD9', 2)!;
+  const libre = passerEnLibre(DEFAUT, nouvellePalette(DEFAUT, 'p-0000000b', '#16A34A', 2)!);
+  assert.equal(palettesModifiees([bleu, libre].reduce(ajouter, DEFAUT), 'palettesProches'), 0);
 });

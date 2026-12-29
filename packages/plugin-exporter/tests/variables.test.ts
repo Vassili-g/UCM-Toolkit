@@ -356,3 +356,28 @@ test('chaque refus du résolveur qui nomme un layer mène à ce layer', async ()
     }
   }
 });
+
+// Régression de l'audit analyse-du-composant-socle-014 : l'index ne tient que les variables locales.
+test('une variable de library au chemin d’une locale, ou de l’un de ses groupes, ne reçoit aucun token', async () => {
+  const locale = variable('locale', 'surface/default', 'c-locale');
+  const meme = variable('VariableID:cle/1', 'surface/default', 'c-distante');
+  const groupe = variable('VariableID:cle/2', 'surface/default/hover', 'c-distante');
+  const libre = variable('VariableID:cle/3', 'surface/raised', 'c-distante');
+  const collections = [collection('c-locale', 'Brand'), collection('c-distante', 'Brand')];
+  const figmaStub = stubFigma([locale, meme, groupe, libre], collections);
+  try {
+    const index = indexVariables([locale], new Map([['c-locale', collections[0]]]));
+    const warnings: string[] = [];
+    const resolver = new VariableNameResolver({ index, warnings });
+    const resoudre = (id: string) => resolver.resolve({ type: 'VARIABLE_ALIAS', id } as VariableAlias, { nodeName: 'Fond', field: 'fills' });
+    assert.equal(await resoudre(meme.id), null);
+    assert.match(warnings[0], /même token « brand\.surface\.default » que la variable « surface\/default »/);
+    assert.equal(await resoudre(groupe.id), null);
+    assert.match(warnings[1], /l'un sert de groupe/);
+    assert.equal(await resoudre(libre.id), 'brand.surface.raised');
+    assert.equal(await resoudre(locale.id), 'brand.surface.default');
+    assert.equal(warnings.length, 2);
+  } finally {
+    figmaStub.restaurer();
+  }
+});

@@ -303,6 +303,23 @@ export function collisionWarnings(index: VariableIndex): PointACorriger[] {
   });
 }
 
+/**
+ * La collision d'une variable absente de l'index avec une variable indexée :
+ * même chemin, ou l'un des deux chemins sert de groupe à l'autre. Le résolveur
+ * ne l'appelle qu'une fois par variable de library, grâce à son cache.
+ */
+function collisionAvecLIndex(index: VariableIndex, variableId: string, nom: string, chemin: string): AmbiguousVariable | null {
+  const meme = index.variableByPath.get(chemin);
+  if (meme && meme.id !== variableId) return { name: nom, owner: meme.name, path: chemin, ownerPath: chemin, kind: 'same-path' };
+  for (const [cheminIndexe, proprietaire] of index.variableByPath) {
+    if (proprietaire.id === variableId) continue;
+    if (chemin.startsWith(`${cheminIndexe}.`) || cheminIndexe.startsWith(`${chemin}.`)) {
+      return { name: nom, owner: proprietaire.name, path: chemin, ownerPath: cheminIndexe, kind: 'leaf-group' };
+    }
+  }
+  return null;
+}
+
 /** Ce dont le résolveur a besoin pour ne jamais écrire une référence trompeuse. */
 export type ResolverOptions = {
   /** Index des variables locales. Absent, le résolveur interroge l'API pour tout. */
@@ -323,7 +340,8 @@ export type ResolverOptions = {
  * déjà à une autre : écrire `{brand.foo-bar}` pour un calque lié à la variable
  * écartée désignerait la valeur de sa rivale, et la couleur fausse traverserait
  * tous les garde-fous, le token existant bien. Les variables d'une bibliothèque
- * partagée ne sont pas dans l'index et restent résolues par l'API.
+ * partagée ne sont pas dans l'index et restent résolues par l'API ; celle qui
+ * tombe sur le chemin d'une locale, ou sur un de ses groupes, est refusée.
  */
 export class VariableNameResolver {
   private readonly namesByVariableId = new Map<string, Promise<string | null>>();
@@ -365,24 +383,7 @@ export class VariableNameResolver {
 
     const ambiguous = index?.ambiguous.get(variableId);
     if (ambiguous) {
-      if (warnings) {
-        pousserVersLeCalque(pointDe(`Variable « ${ambiguous.name} »`, ambiguous.kind === 'same-path'
-          ? {
-            famille: 'fichier',
-            manque: `son nom donne le même token « ${ambiguous.path} » que la variable `
-              + `« ${ambiguous.owner} ».`,
-            impact: `Le développeur n'aura pas cette valeur${location}.`,
-            action: `Renommez l'une des deux, puis réexportez.`,
-          }
-          : {
-            famille: 'fichier',
-            manque: `son token « ${ambiguous.path} » et le token « ${ambiguous.ownerPath} » de la `
-              + `variable « ${ambiguous.owner} » ne peuvent pas coexister : l'un sert de groupe `
-              + `à l'autre.`,
-            impact: `Le développeur n'aura pas cette valeur${location}.`,
-            action: `Dans la fenêtre Variables de Figma, renommez une des deux variables ou déplacez-la dans un autre dossier. Actualisez ensuite dans le plugin.`,
-          }), usage, warnings);
-      }
+      this.signalerLaCollision(ambiguous, location, usage);
       return null;
     }
 
@@ -422,7 +423,39 @@ export class VariableNameResolver {
       }
       return null;
     }
-    return this.tokenPourLeContrat(variableName, joinTokenPath(collectionName, variableName), usage);
+    const chemin = joinTokenPath(collectionName, variableName);
+    // L'index ne tient que les variables locales : une variable de library qui
+    // tombe sur un chemin local citerait la valeur de la locale. Un token d'un
+    // seul mot garde son propre point, que rend `tokenPourLeContrat`.
+    const collision = index && !constatDuTokenDUnSeulMot(variableName, chemin)
+      ? collisionAvecLIndex(index, variableId, variableName, chemin)
+      : null;
+    if (collision) {
+      this.signalerLaCollision(collision, location, usage);
+      return null;
+    }
+    return this.tokenPourLeContrat(variableName, chemin, usage);
+  }
+
+  private signalerLaCollision(ambiguous: AmbiguousVariable, location: string, usage?: TokenUsage): void {
+    const { warnings } = this.options;
+    if (!warnings) return;
+    pousserVersLeCalque(pointDe(`Variable « ${ambiguous.name} »`, ambiguous.kind === 'same-path'
+      ? {
+        famille: 'fichier',
+        manque: `son nom donne le même token « ${ambiguous.path} » que la variable `
+          + `« ${ambiguous.owner} ».`,
+        impact: `Le développeur n'aura pas cette valeur${location}.`,
+        action: `Renommez l'une des deux, puis réexportez.`,
+      }
+      : {
+        famille: 'fichier',
+        manque: `son token « ${ambiguous.path} » et le token « ${ambiguous.ownerPath} » de la `
+          + `variable « ${ambiguous.owner} » ne peuvent pas coexister : l'un sert de groupe `
+          + `à l'autre.`,
+        impact: `Le développeur n'aura pas cette valeur${location}.`,
+        action: `Dans la fenêtre Variables de Figma, renommez une des deux variables ou déplacez-la dans un autre dossier. Actualisez ensuite dans le plugin.`,
+      }), usage, warnings);
   }
 
   /** Le chemin, ou null avec un point quand un contrat ne peut pas le citer. */

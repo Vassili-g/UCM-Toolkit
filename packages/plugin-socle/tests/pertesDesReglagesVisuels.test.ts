@@ -156,3 +156,19 @@ test('un miroir hérité de la pièce que la mise en page déplace dans l’occu
   assert.deepEqual(await pertes(miroir(20), miroir(32)), memePosition);
   assert.equal((await pertes([[1, 0, 0], [0, 1, 0]], miroir(20))).length, 1);
 });
+
+// Régression de l'audit contrat-proprietes-variants-024 : la valeur comparée à la variante citée ne lit que les peintures du panneau.
+test('changer l’image d’une peinture d’opacité nulle ne change pas la valeur de fills.IMAGE comparée au maître', () => {
+  const calque = (hashTransparent: string) => {
+    const doc = dessinerLaboratoire('contours');
+    poserUnCalque(doc, 'v', { id: 'peinture', name: 'Image', type: 'RECTANGLE', props: { fills: [
+      { type: 'IMAGE', imageHash: 'visible', scaleMode: 'FILL', opacity: 1 },
+      { type: 'IMAGE', imageHash: hashTransparent, scaleMode: 'FILL', opacity: 0 },
+    ] } });
+    return doubleDuDocument(doc).calque('peinture') as never;
+  };
+  const valeurImage = (noeud: never) => reglagesVisuelsNonPortes(noeud).find(({ propriete }) => propriete === 'fills.IMAGE')?.valeur;
+  assert.ok(!unsupportedPropertyWarnings(calque('b')).some(({ propriete }) => propriete === 'fills.IMAGE.opacity'), 'le panneau écarte la peinture transparente');
+  assert.deepEqual(valeurImage(calque('b')), ['visible']);
+  assert.deepEqual(valeurImage(calque('c')), ['visible']);
+});

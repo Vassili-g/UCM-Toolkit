@@ -126,6 +126,53 @@ export async function extractDependencyIconLayers(
   ));
 }
 
+const unionDe = <T>(a: readonly T[], b: readonly T[]): T[] => [...new Set([...a, ...b])];
+
+/** Le résumé d'un calque ordinaire et celui de la dépendance homonyme, en un seul, dans l'ordre des variants de la matrice. */
+function reunirLesResumes(ordinaire: IconLayerSummary, dependance: IconLayerSummary, rangs: ReadonlyMap<string, number>): IconLayerSummary {
+  const presences = (resume: IconLayerSummary) => resume.variantNodeIds.map((nodeId, i) => ({ nodeId, variant: resume.variants[i], glyphe: resume.glyphes?.[i] }));
+  const partages = ordinaire.variantNodeIds.some((nodeId) => dependance.variantNodeIds.includes(nodeId));
+  const vus = new Set<string>();
+  const toutes = [...presences(ordinaire), ...presences(dependance)]
+    .filter(({ nodeId }) => !vus.has(nodeId) && Boolean(vus.add(nodeId)))
+    .sort((a, b) => (rangs.get(a.nodeId) ?? 0) - (rangs.get(b.nodeId) ?? 0));
+  return {
+    figmaLayer: ordinaire.figmaLayer,
+    visibilityProps: unionDe(ordinaire.visibilityProps, dependance.visibilityProps),
+    swapProps: unionDe(ordinaire.swapProps, dependance.swapProps),
+    // Deux calques de ce nom dans un même variant : la règle les refuse, comme deux calques ordinaires homonymes.
+    maximumOccurrences: Math.max(ordinaire.maximumOccurrences, dependance.maximumOccurrences, partages ? 2 : 0),
+    slots: unionDe(ordinaire.slots, dependance.slots),
+    chemins: unionDe(ordinaire.chemins ?? ordinaire.slots, dependance.chemins ?? dependance.slots),
+    sizes: unionDe(ordinaire.sizes, dependance.sizes),
+    variants: toutes.map(({ variant }) => variant),
+    variantNodeIds: toutes.map(({ nodeId }) => nodeId),
+    totalVariants: ordinaire.totalVariants,
+    ...(ordinaire.glyphes && dependance.glyphes ? { glyphes: toutes.map(({ glyphe }) => glyphe as string) } : {}),
+  };
+}
+
+/**
+ * Les calques ordinaires, chacun réuni à la dépendance de même nom que d'autres variants portent : sa règle décrit alors le calque à
+ * travers toute la matrice, et chaque vue publie le glyphe qu'elle affiche (FORMAT.md, occurrences homonymes).
+ */
+export async function avecLesDependancesHomonymes(
+  ordinaires: IconLayerSummary[],
+  matrix: VariantMatrix,
+  composed: ComposedInstances,
+  chemins: ReadonlyMap<ComponentNode, PublishedNodePaths>,
+  maitres: ReadonlyMap<string, ComponentNode>,
+): Promise<IconLayerSummary[]> {
+  const homonymes = nomsDesDependancesLues(matrix, new Set(ordinaires.map(({ figmaLayer }) => figmaLayer)), composed);
+  if (homonymes.size === 0) return ordinaires;
+  const dependances = new Map((await extractDependencyIconLayers(matrix, homonymes, composed, chemins, maitres)).map((resume) => [resume.figmaLayer, resume]));
+  const rangs = new Map(matrix.variants.map(({ component }, rang) => [component.id, rang]));
+  return ordinaires.map((ordinaire) => {
+    const dependance = dependances.get(ordinaire.figmaLayer);
+    return dependance ? reunirLesResumes(ordinaire, dependance, rangs) : ordinaire;
+  });
+}
+
 /**
  * Les définitions et les props des règles du bloc qui nomment une dépendance, et de celles que
  * l'hôte prête (`empruntees`), pour un calque ordinaire comme pour une dépendance. Une règle déjà décrite par `icons` n'est pas relue.
@@ -158,7 +205,8 @@ export async function releverLesIconesEn15(entrees: {
   // Les messages de ces règles appartiennent au relevé des icônes ou à un autre propriétaire. Cette lecture n'en émet aucun.
   const props = { ...entrees.props };
   const suivi: SuiviDesIcones = nouveauSuivi();
-  const icons = mergeIconRules(props, calques, regles.map(({ regle }) => regle), [], suivi);
+  // Les clés de la première passe restent prises : deux calques qui affichent les mêmes glyphes publient chacun les siens.
+  const icons = mergeIconRules(props, calques, regles.map(({ regle }) => regle), [], suivi, entrees.decrites);
   const sortie = sansIcones();
   // Une règle donne une définition, ou une par glyphe quand le glyphe change selon le variant : chacune garde le nom du calque de sa règle.
   for (const [cle, definition] of Object.entries(icons)) {

@@ -16,11 +16,13 @@ import {
   aDesProfilsTernes,
   aUneIntensite,
   ecrireHexa,
+  estFigee,
   grilleAuPrereglage,
   grilleDe,
   intensitesDe,
   lireHexa,
   nombreDeNuancesDe,
+  nuancesDeProximite,
   rampeDe,
   rampesDe,
   courbesParDefaut,
@@ -101,22 +103,28 @@ export function poserPartie(recette: Recette, partie: keyof ContenuDesPlanches, 
 }
 
 /**
- * Le nombre de palettes qu'un groupe de champs modifie ([ENT-07]). Courbes,
- * fonds, fonds du thème Dark, seuils de contraste et contenu des planches les
- * modifient toutes. Une part de profil épargne les palettes qui portent leurs
- * parts propres et celles à une intensité, qui prennent la part de leur
- * référence ([ENT-14]). Le seuil des profils
- * confondus épargne les palettes à une intensité, qui n'ont qu'un profil, et
- * celles aux profils ternes (`aDesProfilsTernes`), pour lesquelles l'alerte se
- * tait. Le seuil des palettes proches compare deux
- * palettes : seul, une palette n'en a aucune à comparer.
+ * Le nombre de palettes qu'un groupe de champs modifie ([ENT-07]). Fonds, seuils
+ * de contraste et contenu des planches les modifient toutes. Une palette figée
+ * rend ses couleurs lues : courbes, parts, fonds du thème Dark et seuil des
+ * profils confondus l'épargnent. Une part de profil épargne aussi les palettes
+ * qui portent leurs parts propres et celles à une intensité, qui prennent la
+ * part de leur référence ([ENT-14]). Le seuil des profils confondus épargne les
+ * palettes à une intensité, qui n'ont qu'un profil, et celles aux profils ternes
+ * (`aDesProfilsTernes`), pour lesquelles l'alerte se tait. Le seuil des palettes
+ * proches ne compte que les palettes que `nuancesDeProximite` compare, et
+ * seulement à partir de deux.
  */
 export function palettesModifiees(recette: Recette, groupe: GroupeDeConfiguration): number {
   const { palettes } = recette;
   switch (groupe) {
-    case 'parts': return palettes.filter((palette) => !palette.parts && !aUneIntensite(palette)).length;
-    case 'profilsConfondus': return palettes.filter((palette) => !aUneIntensite(palette) && !aDesProfilsTernes(recette, palette)).length;
-    case 'palettesProches': return palettes.length < 2 ? 0 : palettes.length;
+    case 'courbes':
+    case 'fondsSombres': return palettes.filter((palette) => !estFigee(palette)).length;
+    case 'parts': return palettes.filter((palette) => !estFigee(palette) && !palette.parts && !aUneIntensite(palette)).length;
+    case 'profilsConfondus': return palettes.filter((palette) => !estFigee(palette) && !aUneIntensite(palette) && !aDesProfilsTernes(recette, palette)).length;
+    case 'palettesProches': {
+      const comparees = palettes.filter((palette) => nuancesDeProximite(recette, palette) !== null).length;
+      return comparees < 2 ? 0 : comparees;
+    }
     default: return palettes.length;
   }
 }

@@ -230,13 +230,14 @@ function variant(valeur: string) {
   });
 }
 
-function monterFigma() {
-  const variants = OPTIONS.map(variant);
+/** Le jeu Pastille par défaut ; un test peut poser ses propres variants et définitions. */
+function monterFigma(
+  variants: ReturnType<typeof node>[] = OPTIONS.map(variant),
+  componentPropertyDefinitions: Record<string, unknown> = { Variant: { type: 'VARIANT', variantOptions: OPTIONS, defaultValue: 'A' } },
+) {
   const componentSet = node('COMPONENT_SET', 'Pastille', variants, {
     key: 'cle-pastille',
-    componentPropertyDefinitions: {
-      Variant: { type: 'VARIANT', variantOptions: OPTIONS, defaultValue: 'A' },
-    },
+    componentPropertyDefinitions,
     defaultVariant: variants[0],
   });
   const page = node('PAGE', 'Composants', [componentSet]);
@@ -637,3 +638,29 @@ test('le moteur annule pendant son index des variables locales', async () => {
     assert.equal(lectures, 25);
   } finally { restaurer(); }
 });
+
+// Régression de l'audit analyse-du-composant-socle-013 : avec un budget qui coupe la matrice, le modèle d'états garde l'axe que le
+// modèle de propriétés a réservé sur toutes les valeurs déclarées.
+for (const budget of [undefined, 1] as const) {
+  test(`budget ${budget ?? 'absent'} : props et stateModel lisent le même axe d'états`, async () => {
+    const variantDEtats = (state: string, etat: string) => node('COMPONENT', `State=${state}, Etat=${etat}`, [], {
+      layoutMode: 'HORIZONTAL', primaryAxisAlignItems: 'MIN', counterAxisAlignItems: 'CENTER', variantProperties: { State: state, Etat: etat },
+    });
+    const restaurer = monterFigma([variantDEtats('Default', 'Normal'), variantDEtats('Hover', 'Normal'), variantDEtats('Default', 'Disabled')], {
+      State: { type: 'VARIANT', variantOptions: ['Default', 'Hover'], defaultValue: 'Default' },
+      Etat: { type: 'VARIANT', variantOptions: ['Normal', 'Disabled'], defaultValue: 'Normal' },
+    });
+    oublierLIndexDuDocument();
+    try {
+      const resultat = await analyserLeComposant(() => {}, { budgetDeLayers: budget, publier: false });
+      assert.equal(resultat.etat, 'calculee');
+      if (resultat.etat !== 'calculee') return;
+      const interne = resultat.interne as unknown as { couverture: { etat: string }; props: Record<string, { type: string } | undefined>; stateModel?: { axis: string } | null };
+      if (budget === 1) assert.equal(interne.couverture.etat, 'partielle');
+      // Etat porte la valeur désactivée : les props le réservent et publient State en enum, le modèle d'états lit le même axe.
+      assert.equal(interne.props.state?.type, 'enum');
+      assert.equal(interne.props.etat, undefined);
+      assert.equal(interne.stateModel?.axis, 'etat');
+    } finally { restaurer(); oublierLIndexDuDocument(); }
+  });
+}

@@ -169,6 +169,8 @@ export function mergeIconRules(
   rules: IconRule[],
   warnings: string[],
   suivi: SuiviDesIcones = nouveauSuivi(),
+  /** Les clés qu'une passe précédente a déjà publiées : la seconde passe, celle des dépendances, ne doit pas les reprendre. */
+  clesPubliees: ReadonlySet<string> = new Set(),
 ): Record<string, IconDefinition> {
   // Les clés viennent du nom Figma du calque d'icône. Une `Map` n'a aucune clé
   // héritée, là où un objet littéral rendrait `Object` pour une icône nommée
@@ -176,7 +178,7 @@ export function mergeIconRules(
   // qui désigne une autre règle inexistante.
   const icons = new Map<string, IconDefinition>();
   // Les clés que les définitions par glyphe ne prennent pas : celles des règles, et celles déjà publiées.
-  const prises = new Set(rules.map(({ iconName }) => normalizePropKey(iconName)));
+  const prises = new Set([...rules.map(({ iconName }) => normalizePropKey(iconName)), ...clesPubliees]);
   // Les règles déjà décrites : une règle à glyphes multiples n'a aucune définition à sa propre clé.
   const reglesDecrites = new Set<string>();
   // Les props runtime que cette fonction a posées, et l'icône qui les a demandées : Figma n'en déclare aucune.
