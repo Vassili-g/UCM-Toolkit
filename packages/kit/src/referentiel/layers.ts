@@ -91,6 +91,8 @@ interface ArbreDesLayers<T> {
   readonly nombre: number;
   readonly parId: ReadonlyMap<string, T>;
   readonly enfantsDe: ReadonlyMap<string, readonly T[]>;
+  /** Le verdict de `estUnDessin` par lecture d'auto layout et par conteneur : les tracés d'un même dessin le partagent. */
+  readonly dessins: WeakMap<(layer: T) => boolean, Map<string, boolean>>;
 }
 
 const arbresMemorises = new WeakMap<readonly LayerPourLeDessin[], ArbreDesLayers<LayerPourLeDessin>>();
@@ -105,7 +107,7 @@ function arbreDe<T extends LayerPourLeDessin>(layers: readonly T[]): ArbreDesLay
     const freres = enfantsDe.get(layer.parent);
     if (freres) freres.push(layer); else enfantsDe.set(layer.parent, [layer]);
   }
-  const arbre = { nombre: layers.length, parId: new Map(layers.map((layer) => [layer.id, layer])), enfantsDe };
+  const arbre = { nombre: layers.length, parId: new Map(layers.map((layer) => [layer.id, layer])), enfantsDe, dessins: new WeakMap<(layer: T) => boolean, Map<string, boolean>>() };
   arbresMemorises.set(layers, arbre);
   return arbre;
 }
@@ -120,12 +122,16 @@ export function estUnTraceDeDessin<T extends LayerPourLeDessin>(
   avecAutoLayout: (layer: T) => boolean,
 ): boolean {
   if (!TRACES.has(layer.type)) return false;
-  const { parId, enfantsDe } = arbreDe(layers);
+  const { parId, enfantsDe, dessins } = arbreDe(layers);
+  const juges = dessins.get(avecAutoLayout) ?? new Map<string, boolean>();
+  dessins.set(avecAutoLayout, juges);
   const vus = new Set<string>();
   for (let ancetre = layer.parent === null ? undefined : parId.get(layer.parent); ancetre !== undefined && !vus.has(ancetre.id); ancetre = ancetre.parent === null ? undefined : parId.get(ancetre.parent)) {
     vus.add(ancetre.id);
     if (ancetre.parent === null || !parId.has(ancetre.parent)) break;
-    if (estUnDessin(ancetre, enfantsDe, avecAutoLayout)) return true;
+    const dessin = juges.get(ancetre.id) ?? estUnDessin(ancetre, enfantsDe, avecAutoLayout);
+    juges.set(ancetre.id, dessin);
+    if (dessin) return true;
   }
   return false;
 }

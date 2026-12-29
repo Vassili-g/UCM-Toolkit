@@ -13,11 +13,14 @@
  * toutes publiées, et une pièce publie les siennes, que l'hôte les pose ou non.
  * La perte se range alors dans `warnings` et `projectionWarnings` de l'analyse : l'interface la montre, et le contrat la publie.
  */
+import { peintureVisible } from '@ucm-kit/core/controles';
 import type { ResultatInterne } from '../analyse/resultat';
 import { avecArretAuxPieces, getAllNodes, isStaticallyHidden, sansLArretDe } from './exportableNodes';
 import { variantesAtteintes } from './jugementDesCouleurs';
 import { localisationsDe, partiesDe, phraseDe, pointDe, pousserLocalise, sujetSansNode } from './localisation';
 import type { PointACorriger } from './localisation';
+import type { PeintureLue } from '../analyse/faits';
+import { opacitesDesVariables, sansLOpaciteDeLaVariable } from './opacitesDesVariables';
 import { enfantsDe, champDuNoeud, respirerSiBesoin, ressourcesDesVariables } from './porteeDAnalyse';
 import { lireUneFoisParIdentifiant, type LectureNative } from '../analyse/ressources';
 import { calqueDeLaVariante, type PerteDeValeur, type RenvoiDePiece } from './renvoisDesPieces';
@@ -41,10 +44,11 @@ function variablesLieesDans(valeur: unknown): string[] {
 
 /**
  * Les identifiants de variable que ce calque lie : ses liaisons, celles de ses peintures et de ses effets visibles. Une peinture ou un effet
- * masqué ne rend rien. Figma répète leurs liaisons dans celles du calque, sans dire laquelle est masquée : cette copie se lit seulement
- * quand la liste elle-même ne se lit pas (texte aux couleurs mélangées).
+ * masqué ne rend rien, ni une peinture que le designer a mise à 0 %. Figma répète leurs liaisons dans celles du calque, sans dire laquelle
+ * est masquée : cette copie se lit seulement quand la liste elle-même ne se lit pas (texte aux couleurs mélangées) ou, comme dans
+ * `lirePeintures`, quand elle porte plus de liaisons que les peintures.
  */
-function variablesLiees(noeud: SceneNode): string[] {
+async function variablesLiees(noeud: SceneNode): Promise<string[]> {
   const ids: string[] = [];
   const lire = (valeur: unknown) => ids.push(...variablesLieesDans(valeur));
   const champ = (nom: string): unknown => { try { return champDuNoeud(noeud, nom); } catch { return undefined; } };
@@ -53,10 +57,13 @@ function variablesLiees(noeud: SceneNode): string[] {
   for (const nom of ['fills', 'strokes', 'effects']) {
     const elements = champ(nom);
     if (!Array.isArray(elements)) continue;
+    const lus = (elements as readonly unknown[]).filter((element): element is PeintureLue => element !== null && typeof element === 'object');
+    if (nom !== 'effects' && variablesLieesDans(lus.map((element) => element.boundVariables)).length < variablesLieesDans(duCalque[nom]).length) continue;
     delete duCalque[nom];
     if (nom === 'fills') delete duCalque.textRangeFills;
-    for (const element of elements as readonly { boundVariables?: unknown; visible?: unknown }[]) {
-      if (element && typeof element === 'object' && element.visible !== false) lire(element.boundVariables);
+    const opacites = nom === 'effects' ? null : await opacitesDesVariables(noeud, lus);
+    for (const element of lus) {
+      if (opacites ? peintureVisible(sansLOpaciteDeLaVariable(element, opacites)) : element.visible !== false) lire(element.boundVariables);
     }
   }
   lire(duCalque);
@@ -125,7 +132,7 @@ async function collectionsLieesSous(
   while (pile.length > 0) {
     await respirerSiBesoin();
     const noeud = pile.pop() as SceneNode;
-    for (const id of variablesLiees(noeud)) {
+    for (const id of await variablesLiees(noeud)) {
       const modes = { ...champDuNoeud<Modes | undefined>(noeud, 'resolvedVariableModes'), ...imposes };
       for (const collection of await collectionDe(id, modes)) collections.add(collection);
     }

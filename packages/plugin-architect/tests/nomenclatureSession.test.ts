@@ -8,6 +8,8 @@ import { creerSession, employe, fichierDejaAnalyse, motsDe, motsDuTermeUcm } fro
 import { commencerLexique, type Lexique } from '@ucm-kit/core/referentiel';
 import { mener } from '../src/nomenclature/tranches';
 import { oublierLesPassagesDuModeTokens, passagesDuModeTokens } from '../src/lecture';
+import { ecrituresDuGeste } from '../src/nomenclature/gestes';
+import { reglesVides } from '../src/nomenclature/regles';
 
 // Les tranches
 
@@ -410,4 +412,19 @@ test('noms-analyser range un passage rafraichir avec les lectures du port, sans 
   assert.equal(passages.length, 1);
   assert.deepEqual(passages[0]!.appels, { collections: 1, variables: 1 });
   oublierLesPassagesDuModeTokens();
+});
+
+// Régression de l'audit architect-ui-nomenclature-gestes-013 : remplacer un terme sans règle par lui-même n'écrit aucune règle.
+
+test('ecrituresDuGeste : remplacer quux par quux (ou Quux) n\'écrit aucune règle', () => {
+  assert.deepEqual(ecrituresDuGeste({ type: 'remplacer-par', terme: 'quux', par: 'quux' }, reglesVides, new Map()), []);
+  assert.deepEqual(ecrituresDuGeste({ type: 'remplacer-par', terme: 'quux', par: 'Quux' }, reglesVides, new Map()), []);
+});
+
+test('session : le geste envoyé par la fiche (terme sans règle remplacé par lui-même) ne laisse pas de règle terme:quux', async () => {
+  const ecriture = JSON.stringify({ version: 1, groupes: { casse: 'minuscules', separateur: 'tiret' }, variables: { casse: 'minuscules', separateur: 'tiret' } });
+  const b = banc([['v1', 'tile/quux/fill'], ['v2', 'tile/quux/fg'], ['v3', 'tile/quuxed/text']], { ecriture });
+  await b.envoyer({ type: 'noms-analyser' });
+  await b.regle({ type: 'remplacer-par', terme: 'quux', par: 'quux' });
+  assert.equal(b.stock.get('terme:quux'), undefined, `règle écrite : ${b.stock.get('terme:quux')}`);
 });

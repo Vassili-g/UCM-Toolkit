@@ -12,3 +12,6 @@ export const CODE_SELECTION_NON_UNIQUE = 'UCM_PIECE_SELECTION_NON_UNIQUE';
 
 /** Un écart du renvoi traverse deux calques frères de même nom : l'appariement n'est pas certain. */
 export const CODE_APPARIEMENT_AMBIGU = 'UCM_PIECE_APPARIEMENT_AMBIGU';
+
+/** Une perte de projection portable, publiée avec `coverage.portable` à `partial` : le moteur l'écrit, le rapport de CI et la validation la lisent. */
+export const CODE_PERTE_PORTABLE = 'UCM_PORTABLE_PROJECTION_WARNING';

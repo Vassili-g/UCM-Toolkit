@@ -1,5 +1,13 @@
 import { codeIdentifier } from "@ucm-kit/core/format";
 
+/** Vrai d'une prop enum non vide à valeurs textuelles : elle seule donne une union. */
+export function donneUneUnion(prop) {
+  return prop?.type === "enum"
+    && Array.isArray(prop.values)
+    && prop.values.length > 0
+    && prop.values.every((valeur) => typeof valeur === "string");
+}
+
 /** Un axe à plusieurs valeurs sans défaut impose un choix à l'écran. */
 export function axeSansDefaut(prop) {
   return prop?.type === "enum" && Array.isArray(prop.values) && prop.values.length > 1 && prop.default === undefined;
@@ -54,8 +62,7 @@ export function nomLibre(nom, pris) {
 function typeDeLaProp(composant, nom, prop, nomsTypes) {
   if (prop?.type === "boolean") return "boolean";
   if (prop?.type === "string" || prop?.type === "icon") return "string";
-  if (prop?.type === "enum" && Array.isArray(prop.values) && prop.values.length > 0
-    && prop.values.every((valeur) => typeof valeur === "string")) {
+  if (donneUneUnion(prop)) {
     return nomsTypes.get(nom) ?? codeIdentifier(`${composant} ${nom}`);
   }
   return "unknown";

@@ -680,7 +680,7 @@ test('socle et Architect classent les mêmes instances avec le même prédicat',
       assert.equal(issue.statut, 'lu');
       if (issue.statut !== 'lu') continue;
       const composed = regles ? new Map([[instance.id, { component: nom, figmaLayer: instance.name }]]) : new Map();
-      const { faits } = await releverLesFaitsDUnImbrique(instance as unknown as InstanceNode, [], composed);
+      const { faits } = await releverLesFaitsDUnImbrique(instance as unknown as InstanceNode, composed);
       assert.equal(issue.releve.variants[0].layers.find(({ id }) => id === instance.id)?.sorte, sorteDeLImbrique(faits), nom);
     }
   }

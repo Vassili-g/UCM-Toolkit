@@ -1937,17 +1937,6 @@ export function etatDeLaFicheEcrit(etat: EtatDeLaFiche): string {
   }[etat];
 }
 
-/** Le compte des palettes d'un état, dans le bilan du bloc « Connexion à Figma » ([UI-24]). */
-export function bilanDeLEtat(etat: EtatDeLaFiche, nombre: number): string {
-  const pluriel = nombre > 1;
-  return {
-    modifiee: `${nombre} ${pluriel ? 'modifiées' : 'modifiée'} dans Figma`,
-    'a-mettre-a-jour': `${nombre} à mettre à jour`,
-    'pas-encore': `${nombre} pas encore sur Figma`,
-    synchronisee: `${nombre} ${pluriel ? 'synchronisées' : 'synchronisée'}`,
-  }[etat];
-}
-
 /** Le temps écoulé depuis le dernier état lu dans le fichier ([UI-24]). */
 export function synchroniseIlYA(secondes: number): string {
   if (secondes < 60) return 'Synchronisé à l’instant';

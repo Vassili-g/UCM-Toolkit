@@ -171,6 +171,11 @@ export interface VariablesOrphelines {
   readonly chemin: string;
 }
 
+/** Les variables du fichier qu'une palette de la recette remplacera : la carte d'une palette supprimée ne les compte pas, et son retrait les laisse. */
+export function variablesARemplacer(recette: Recette, fichier: VariablesDuFichier, tokens?: ReadonlyMap<string, TokensDUnePalette>): ReadonlySet<string> {
+  return new Set(recette.palettes.flatMap((palette) => (tokens?.get(palette.id) ?? tokensDeLaPalette(recette, palette, fichier)).variablesExistantes));
+}
+
 /**
  * Les palettes que le suivi garde et que la recette ne porte plus, quand
  * leurs variables sont encore dans le fichier. Une palette reprise du
@@ -181,7 +186,7 @@ export interface VariablesOrphelines {
 export function variablesDesPalettesSupprimees(recette: Recette, fichier: VariablesDuFichier, tokens?: ReadonlyMap<string, TokensDUnePalette>): VariablesOrphelines[] {
   const presentes = new Set(recette.palettes.map((palette) => palette.id));
   const lues = new Map(fichier.variables.map((variable) => [variable.id, variable]));
-  const aRemplacer = new Set(recette.palettes.flatMap((palette) => (tokens?.get(palette.id) ?? tokensDeLaPalette(recette, palette, fichier)).variablesExistantes));
+  const aRemplacer = variablesARemplacer(recette, fichier, tokens);
   const orphelines: VariablesOrphelines[] = [];
   for (const [palette, suivie] of Object.entries(fichier.suivi.palettes)) {
     if (presentes.has(palette) || suivie.liaison !== 'destination') continue;

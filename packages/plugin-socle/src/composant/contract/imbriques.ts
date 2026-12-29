@@ -14,7 +14,7 @@
  */
 import { sorteDeLImbrique } from '@ucm-kit/core/referentiel';
 import { conseilPourLesReglesDeplacees } from './extractRules';
-import { estContracte } from './composedComponents';
+import { componentOwner, estContracte } from './composedComponents';
 import { getAllNodes } from './exportableNodes';
 import type { ComposedInstances } from './exportableNodes';
 import { noter, pousserNote } from './localisation';
@@ -59,20 +59,6 @@ export type ReleveDesImbriques = {
  */
 export function estUnePieceInterne(nom: string): boolean {
   return sorteDeLImbrique({ nom, reglesTrouvees: false }) === 'piece-interne';
-}
-
-/**
- * Le composant nommé dont une instance est une occurrence : son component set
- * quand elle en a un, son maître sinon.
- *
- * Le set porte le nom que le designer lit, alors que le variant porte
- * « Size=Small », et Figma refuse `componentPropertyDefinitions` sur un variant.
- */
-function porteurDuMaitre(main: ComponentNode): ComponentNode | ComponentSetNode | null {
-  try {
-    const parent = champDuNoeud<BaseNode | null>(main, 'parent');
-    return parent?.type === 'COMPONENT_SET' ? parent : main;
-  } catch { return null; }
 }
 
 /**
@@ -257,7 +243,7 @@ export function releverLesImbriques(sources: SourcesDuReleve): ReleveDesImbrique
   const porteurs = new Map<string, ComponentNode | ComponentSetNode>();
   for (const instance of instances) {
     const main = maitres.get(instance.id);
-    const porteur = main && porteurDuMaitre(main);
+    const porteur = main && componentOwner(main);
     if (porteur) porteurs.set(instance.id, porteur);
   }
 

@@ -94,7 +94,6 @@ test('le relevé des faits donne le nom du set et l’absence de règles', async
   const maitre = { id: 'm1', name: 'Size=Small', parent: set };
   const releve = await releverLesFaitsDUnImbrique(
     instance('wrapper', maitre, { itemSpacing: alias('gap'), paddingLeft: alias('px'), paddingRight: alias('px') }),
-    [],
     new Map(),
   );
   assert.deepEqual(releve.faits, { nom: '.sizeWrapperButton', reglesTrouvees: false });
@@ -103,7 +102,7 @@ test('le relevé des faits donne le nom du set et l’absence de règles', async
 
 test('le relevé d’une dépendance donne le nom du propriétaire et les règles trouvées', async () => {
   const dependance = instance('Action', { id: 'm2', name: 'Button', parent: null }, { itemSpacing: alias('gap') });
-  const releve = await releverLesFaitsDUnImbrique(dependance, [], new Map([[dependance.id, { component: 'Button', figmaLayer: 'Action' }]]));
+  const releve = await releverLesFaitsDUnImbrique(dependance, new Map([[dependance.id, { component: 'Button', figmaLayer: 'Action' }]]));
   assert.deepEqual(releve.faits, { nom: 'Button', reglesTrouvees: true });
   assert.equal(releve.maitre?.name, 'Button');
 });
@@ -121,7 +120,7 @@ test('les pièces exposées, répétées ou documentées gardent la sorte du kit
       const posee = instance(`Pose${rang}`, { id: `maitre-${rang}`, name: 'Size=Small', parent: set }, { itemSpacing: alias('gap') });
       Object.assign(posee, { isExposedInstance: cas.expose });
       const composed = cas.regles ? new Map([[posee.id, { component: cas.nom, figmaLayer: posee.name }]]) : new Map();
-      const { faits } = await releverLesFaitsDUnImbrique(posee, [], composed);
+      const { faits } = await releverLesFaitsDUnImbrique(posee, composed);
       assert.equal(sorteDeLImbrique(faits), cas.sorte, `${cas.nom}, pose ${rang}`);
     }
   }
@@ -131,7 +130,7 @@ test('une dépendance connue garde sa sorte si le parent du maître ne se lit pl
   const maitre = { id: 'perdu', get parent(): never { throw new Error('retiré'); } };
   const posee = instance('Action', maitre);
   const composed = new Map([[posee.id, { component: 'Signe', figmaLayer: posee.name }]]);
-  const { faits } = await releverLesFaitsDUnImbrique(posee, [], composed);
+  const { faits } = await releverLesFaitsDUnImbrique(posee, composed);
   assert.deepEqual(faits, { nom: 'Signe', reglesTrouvees: true });
   assert.equal(sorteDeLImbrique(faits), 'dependance');
 });

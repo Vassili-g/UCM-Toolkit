@@ -27,6 +27,9 @@ import type { ContractProp } from '@ucm-kit/core/format';
 import * as commandeComposant from 'ucm-plugin-socle/src/composant/contract/exportComponent';
 import { monterUnHoteAvecPieces } from './aides/figmaFaux';
 
+/** Le refus que l'Exporter applique à la sélection avant son analyse. */
+const refuserLaSelection = () => commandeComposant.refuserLaPieceSeule(commandeComposant.getSelectedComponent());
+
 test('P22 5.7 deux propriétaires de pièces de même identifiant refusent l’export en nommant les deux', async () => {
   const dessin = monterUnHoteAvecPieces({ ordre: ['A', 'B'] });
   try {
@@ -85,8 +88,7 @@ for (const prefixe of ['.', '_']) {
         cible.name = `${prefixe}Piece`;
         cible.componentPropertyDefinitions ??= {};
         (globalThis as any).figma.currentPage.selection = [cible];
-        const exporter = commandeComposant.exporterLeContratSelectionne ?? exporterCible;
-        await assert.rejects(() => exporter(), (erreur: any) => {
+        assert.throws(() => refuserLaSelection(), (erreur: any) => {
           assert.equal(erreur.name, 'ComponentExportError');
           assert.match(erreur.message, /« [._]Piece » est un composant interne/);
           assert.match(erreur.message, new RegExp(prefixe === '.' ? 'Son nom commence par un point\\.' : 'Son nom commence par un tiret bas\\.'));
@@ -109,7 +111,7 @@ test('P22 10.4e la porte Exporter refuse une variante d’un jeu `.Piece` sélec
     assert.equal(variante.parent, fichier.componentSet);
     assert.doesNotMatch(variante.name, /^[._]/);
     (globalThis as any).figma.currentPage.selection = [variante];
-    await assert.rejects(() => commandeComposant.exporterLeContratSelectionne(), (erreur: any) => {
+    assert.throws(() => refuserLaSelection(), (erreur: any) => {
       assert.equal(erreur.name, 'ComponentExportError');
       assert.match(erreur.message, /« \.Piece » est un composant interne/);
       return true;
@@ -124,13 +126,13 @@ test('P22 10.4e une sélection de l’hôte et d’une pièce refuse l’export 
     piece.name = '.Piece';
     const hote = (globalThis as any).figma.currentPage.selection[0];
     (globalThis as any).figma.currentPage.selection = [hote, piece];
-    await assert.rejects(() => commandeComposant.exporterLeContratSelectionne(), (erreur: any) => {
+    assert.throws(() => refuserLaSelection(), (erreur: any) => {
       assert.equal(erreur.name, 'ComponentExportError');
       assert.match(erreur.message, /Sélectionnez un seul composant/);
       return true;
     });
     (globalThis as any).figma.currentPage.selection = [piece];
-    await assert.rejects(() => commandeComposant.exporterLeContratSelectionne(), /« \.Piece » est un composant interne/);
+    assert.throws(() => refuserLaSelection(), /« \.Piece » est un composant interne/);
   } finally { dessin.restaurer(); }
 });
 

@@ -22,9 +22,9 @@ import { TERMES_GITLAB } from './termes';
  */
 const FORMES_AUTOLIEES = new RegExp(
   '(^|[^\\w`])('
-    + '[\\w.-]+(?:/[\\w.-]+)*[#!$~%&]\\d+'
+    + '[\\w.-]+(?:/[\\w.-]+)*[#!$~%&]\\d+(?!\\w)'
     + '|@[A-Za-z0-9](?:[\\w.-]*[\\w-])?'
-    + '|[#!$&]\\d+'
+    + '|[#!$&]\\d+(?!\\w)'
     + '|[~%](?:"[^"\\n]+"|[A-Za-z0-9_](?:[\\w.-]*[\\w-])?)'
     + ')',
   'g',
@@ -81,7 +81,7 @@ export function forgeGitlab(config: ConfigurationDeForge): Forge {
         },
       });
     } catch {
-      throw new ErreurDeForge('Impossible de joindre gitlab.com.');
+      throw new ErreurDeForge('Impossible de joindre gitlab.com.', null, null, true);
     }
 
     if (allowNotFound && response.status === 404) return null;

@@ -17,7 +17,7 @@
  * jeu, n'est donc pas sous la racine du parcours.
  */
 import {
-  CHAMPS_DE_MISE_EN_PAGE_HACHES, CHAMPS_DE_POSITION, CHAMPS_DE_SEGMENT_HACHES, CHAMPS_OBJETS_DE_TOUT_CALQUE, CHAMPS_SCALAIRES_DE_TOUT_CALQUE,
+  CHAMPS_DE_MISE_EN_PAGE_HACHES, CHAMPS_DE_POSITION, CHAMPS_DE_SEGMENT_HACHES, CHAMPS_DE_TAILLE, CHAMPS_OBJETS_DE_TOUT_CALQUE, CHAMPS_SCALAIRES_DE_TOUT_CALQUE,
   champsDeLaFamille, familleDeCalque,
   type CalqueProjete, type ChampIllisible, type CorpsDeComposant, type DefinitionDeProprieteProjetee, type InstanceProjetee, type JeuProjete,
   type LiaisonsProjetees, type PeintureProjetee, type PeinturesProjetees, type ProjectionDuComposant, type ProprieteDInstanceProjetee,
@@ -168,13 +168,15 @@ function positionSignificative(noeud: object, parent: object | null): boolean {
   return valeurDeLEtat(lireUnChamp(noeud, 'layoutPositioning')) === 'ABSOLUTE';
 }
 
+const estUnChampDeTaille = (champ: string): champ is (typeof CHAMPS_DE_TAILLE)[number] => (CHAMPS_DE_TAILLE as readonly string[]).includes(champ);
+
 /** `width` et `height` comptent quand la taille est fixe : un calque `HUG` ou `FILL`, ou un texte en taille automatique, la tient de son contenu. */
-function taillesFixes(noeud: object): { largeur: boolean; hauteur: boolean } {
+function taillesFixes(noeud: object): Record<(typeof CHAMPS_DE_TAILLE)[number], boolean> {
   const suit = (champ: string) => ['HUG', 'FILL'].includes(String(valeurDeLEtat(lireUnChamp(noeud, champ))));
   const redimensionnement = valeurDeLEtat(lireUnChamp(noeud, 'textAutoResize'));
   return {
-    largeur: !suit('layoutSizingHorizontal') && redimensionnement !== 'WIDTH_AND_HEIGHT',
-    hauteur: !suit('layoutSizingVertical') && redimensionnement !== 'WIDTH_AND_HEIGHT' && redimensionnement !== 'HEIGHT',
+    width: !suit('layoutSizingHorizontal') && redimensionnement !== 'WIDTH_AND_HEIGHT',
+    height: !suit('layoutSizingVertical') && redimensionnement !== 'WIDTH_AND_HEIGHT' && redimensionnement !== 'HEIGHT',
   };
 }
 
@@ -207,8 +209,7 @@ function lesChamps(noeud: object, famille: ReturnType<typeof familleDeCalque>, p
   }
   if (!estUneVariante && positionSignificative(noeud, parent)) scalaires(noeud, CHAMPS_DE_POSITION, champs);
   const fixes = taillesFixes(noeud);
-  if (fixes.largeur) scalaires(noeud, ['width'], champs);
-  if (fixes.hauteur) scalaires(noeud, ['height'], champs);
+  scalaires(noeud, CHAMPS_DE_TAILLE.filter((champ) => fixes[champ]), champs);
   return champs;
 }
 
@@ -278,7 +279,7 @@ async function surcharge(instance: object, id: string, champsSurcharges: readonl
     else if (champ === 'strokes') strokes = await peintures(cible, 'strokes', ctx);
     else if (['boundVariables', 'id', 'pluginData', 'resolvedVariableModes', 'absoluteTransform', 'absoluteBoundingBox', 'absoluteRenderBounds', 'relativeTransform'].includes(champ)) continue;
     else if (champ === 'x' || champ === 'y') { if (positionSignificative(cible, parent)) scalaires(cible, [champ], champs); }
-    else if (champ === 'width' || champ === 'height') { if (champ === 'width' ? fixes.largeur : fixes.hauteur) scalaires(cible, [champ], champs); }
+    else if (estUnChampDeTaille(champ)) { if (fixes[champ]) scalaires(cible, [champ], champs); }
     else if (champ === 'componentPropertyReferences') {
       const lue = champObjet(cible, champ);
       if (estUnObjet(lue)) references = Object.fromEntries(Object.entries(lue).filter((entree): entree is [string, string] => typeof entree[1] === 'string'));

@@ -1917,16 +1917,6 @@ export function etatDeLaFicheEcrit(etat: EtatDeLaFiche): string {
   }[etat];
 }
 
-/** Le compte des palettes d'un état, dans le bilan du bloc « Connexion à Figma » ([UI-24]). */
-export function bilanDeLEtat(etat: EtatDeLaFiche, nombre: number): string {
-  return {
-    modifiee: `${nombre} edited in Figma`,
-    'a-mettre-a-jour': `${nombre} to update`,
-    'pas-encore': `${nombre} not yet in Figma`,
-    synchronisee: `${nombre} in sync`,
-  }[etat];
-}
-
 /** Le temps écoulé depuis le dernier état lu dans le fichier ([UI-24]). */
 export function synchroniseIlYA(secondes: number): string {
   if (secondes < 60) return "Synced just now";

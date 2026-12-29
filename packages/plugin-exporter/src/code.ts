@@ -11,10 +11,9 @@ import { MARQUEUR_A_COMPLETER } from '@ucm-kit/core/referentiel';
 import { conteneurSansAttendre, extractRules, hasUsableRules } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { ExtractedRules, ReleveDeSource } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import { estUnePieceInterne } from 'ucm-plugin-socle/src/composant/contract/imbriques';
-import { ETAPES_DE_L_ANALYSE, analyserLeComposant, getSelectedComponent, refusDuComposantSupprime } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
+import { ETAPES_DE_L_ANALYSE, analyserLeComposant, getSelectedComponent, refusDuComposantSupprime, refuserLaPieceSeule } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
 import type { ResultatDAnalyse } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
 import { creerInventairesDeLaDemande, type InventairesDeLaDemande } from 'ucm-plugin-socle/src/composant/analyse/inventaires';
-import { refusDePieceSeule } from 'ucm-plugin-socle/src/composant/contract/refusDePublication';
 import {
   abandonnerLaMesure, avancementCourant, avancer, compter, etape, fermerLaMesure, ouvrirLaMesure,
   retenirLeMaximum,
@@ -1358,8 +1357,7 @@ async function analyserComposant(
     etape('sujet');
     await sujetLu;
     verifierAnnulation();
-    const refus = refusDePieceSeule(sujet.composant.name);
-    if (refus) throw new Error(refus);
+    refuserLaPieceSeule(sujet.composant);
     const analyse = await analyserLeComposant(annoncer, { ...options, ...sujet, inventaires });
     verifierAnnulation();
     if (analyse.etat === 'annulee') throw new ExportAnnule();
@@ -1601,6 +1599,11 @@ async function publier(operation: number, composantId?: string): Promise<void> {
     return;
   }
   const analyse = analysesGardees.get('component');
+  // Une retouche a effacé l'analyse et la relance déjà : le refus le dit, comme celui du sceau sur un dessin changé.
+  if (!analyse && selectionEnAttente?.retouche && (composantId === undefined || selectionEnAttente.composant.id === composantId)) {
+    postStatus('error', TEXTES.publication.composantModifie, { operation });
+    return;
+  }
   if (!analyse || (composantId !== undefined && analyse.composantId !== composantId)) {
     postStatus('error', 'Aucune analyse disponible. Relancez l’analyse avant de publier.', { operation });
     return;
@@ -1694,6 +1697,7 @@ async function signalerEchecDePublication(
   const message = error instanceof Error ? error.message : 'Erreur inconnue.';
   const statut = error instanceof ErreurDeForge ? error.status : null;
   const brancheIntrouvable = error instanceof ErreurDeForge ? error.brancheIntrouvable ?? null : null;
+  const horsLigne = error instanceof ErreurDeForge && error.horsLigne;
   // La réponse de la forge est un fait de publication ; le verdict dit ce que le
   // designer a entre les mains.
   const textes = termes ? textesDePublication(termes) : null;
@@ -1714,9 +1718,9 @@ async function signalerEchecDePublication(
   const sansFichier = fichier.content === null;
   postStatus('error', textes?.echec ?? (sansFichier ? ECHEC_GENERIQUE : 'Échec de la publication. Le fichier a été téléchargé sur votre poste.'), provenance);
   const geste = termes
-    ? gesteApresEchecDePublication(statut, termes, message, brancheIntrouvable)
+    ? gesteApresEchecDePublication(statut, termes, message, brancheIntrouvable, horsLigne)
     : 'La demande n’a pas abouti. Réessayez ; si l’erreur persiste, relancez le plugin.';
-  versUi({ type: 'echec-publication', cause: termes && statut !== null
+  versUi({ type: 'echec-publication', cause: termes && (statut !== null || horsLigne)
     ? etatDeConnexion(
       brancheIntrouvable !== null ? 'branche-introuvable' : causeDepuisStatut(statut),
       { statut, termes, ...(brancheIntrouvable !== null ? { branche: brancheIntrouvable } : {}) },
@@ -1909,22 +1913,6 @@ async function publierLesTokens(operation: number, empreinte: string | null, tel
 }
 
 /**
- * Le seul geste du plugin qui écrive dans le document.
- *
- * Il ne lit aucun dépôt et ne publie rien : le contrat sert de modèle, jamais
- * d'artefact. Ses messages ne portent donc pas de destination, et l'interface
- * les accepte sans elle.
- *
- * L'annulation ne l'atteint pas. Elle a été écrite pour une analyse, qu'un
- * changement de sélection rend caduque ; ici, elle laisserait un conteneur à
- * moitié posé sur un geste que le designer n'a pas demandé. Le retour arrière
- * de la création, c'est Ctrl+Z, qui la défait d'un coup.
- *
- * Le geste pose le bloc du composant, puis celui de chaque composant interne qui
- * laisse un choix et n'a pas encore son bloc, chacun sur la page de son maître :
- * `piecesAPoser` les désigne, et le template les écrit en une seule fois.
- */
-/**
  * Les clés publiques que le composant sélectionné déclare lui-même. Ce qu'une
  * pièce interne lui prête s'y ajoute plus tard, à l'appel.
  *
@@ -1949,6 +1937,22 @@ function clesDeclareesPar(
   }
 }
 
+/**
+ * Le seul geste du plugin qui écrive dans le document.
+ *
+ * Il ne lit aucun dépôt et ne publie rien : le contrat sert de modèle, jamais
+ * d'artefact. Ses messages ne portent donc pas de destination, et l'interface
+ * les accepte sans elle.
+ *
+ * L'annulation ne l'atteint pas. Elle a été écrite pour une analyse, qu'un
+ * changement de sélection rend caduque ; ici, elle laisserait un conteneur à
+ * moitié posé sur un geste que le designer n'a pas demandé. Le retour arrière
+ * de la création, c'est Ctrl+Z, qui la défait d'un coup.
+ *
+ * Le geste pose le bloc du composant, puis celui de chaque composant interne qui
+ * laisse un choix et n'a pas encore son bloc, chacun sur la page de son maître :
+ * `piecesAPoser` les désigne, et le template les écrit en une seule fois.
+ */
 async function creerRegles(operation: number): Promise<void> {
   if (operationEnCours !== null) {
     postStatus('error', OPERATION_DEJA_EN_COURS, { operation });
@@ -1985,8 +1989,8 @@ async function creerRegles(operation: number): Promise<void> {
     // le modèle se lit dessus, jamais sur les propriétés Figma brutes, qui
     // ignorent la couche sémantique.
     const analyse = await analyserLeComposant(annoncer, { composant, page });
-    // Sans jeton, l'analyse ne s'annule pas, et l'export rend toujours son résultat interne.
-    if (analyse.etat === 'annulee' || !analyse.interne) throw new Error(ECHEC_GENERIQUE);
+    // Sans jeton, l'analyse ne s'annule pas.
+    if (analyse.etat === 'annulee') throw new Error(ECHEC_GENERIQUE);
     const contrat = JSON.parse(analyse.export.content) as ContratLu;
     const clesDuParent = clesDeclareesPar(composant);
     // Ce que le contrat publie sans que le parent le déclare vient d'un
@@ -2058,7 +2062,6 @@ async function creerRegles(operation: number): Promise<void> {
   }
 }
 
-// Routeur des demandes de l'UI vers le bon handler.
 /**
  * Montre les calques dont un avertissement parle : sélection, puis cadrage.
  *
@@ -2092,6 +2095,7 @@ async function montrerLesCalques(nodeIds: readonly string[]): Promise<void> {
   figma.viewport.scrollAndZoomIntoView(cibles);
 }
 
+/** Routeur des demandes de l'UI vers le bon handler. */
 async function traiterMessage(message: UiRequest): Promise<void> {
   if ('operation' in message) derniereOperation = Math.max(derniereOperation, message.operation);
   if (message.type === 'mode') {

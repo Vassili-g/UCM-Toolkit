@@ -16,11 +16,11 @@ import type { VariantMatrix } from './componentTree';
 import { estUnArret, getAllNodes } from './exportableNodes';
 import type { ComposedInstances } from './exportableNodes';
 import type { PublishedNodePaths } from './extractLayout';
-import { glypheDeLInstance } from './extractIconLayers';
+import { conditionDuVariant, glypheDeLInstance } from './extractIconLayers';
 import type { IconLayerSummary } from './extractIconLayers';
 import { mergeIconRules, nouveauSuivi } from './mergeIconRules';
 import type { SuiviDesIcones } from './mergeIconRules';
-import { normalizePropKey, normalizePropValue } from './parsers';
+import { normalizePropKey } from './parsers';
 import { enfantsDe, champDuNoeud, respirerSiBesoin } from './porteeDAnalyse';
 import type { IconRule } from './rulesModel';
 
@@ -115,7 +115,7 @@ export async function extractDependencyIconLayers(
     for (const [nom, compte] of occurrences) {
       const resume = resumes.get(nom) as IconLayerSummary & { glyphesLus: Array<string | null> };
       resume.maximumOccurrences = Math.max(resume.maximumOccurrences, compte);
-      resume.variants.push(matrix.axes.length > 0 ? { ...entree.values } : { variant: normalizePropValue(entree.component.name) });
+      resume.variants.push(conditionDuVariant(matrix, entree));
       resume.variantNodeIds.push(entree.component.id);
       resume.glyphesLus.push(glyphesDeLEntree.get(nom) ?? null);
     }

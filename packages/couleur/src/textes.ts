@@ -13,7 +13,7 @@
  */
 import { GARANTIES, TABLE_DES_DOSSIERS, atteintLeSeuil, contraste, garantieJugeable, sensDuTheme } from '@ucm-kit/core/emplois';
 
-import { plafond } from './plafond';
+import { partDuPlafond, plafond } from './plafond';
 import { cranDeLaVisee, type Cran, type Mode } from './rampe';
 import type { Recette } from './recette';
 
@@ -98,7 +98,7 @@ export function corrigerLesTextes(
     if (rang === rangDeLaReference) { rendre('reference', 0, avant); continue; }
     // Sans voisin, la clarté s'arrête au noir ou au blanc.
     const limite = courante[rang + 1]?.L ?? (sens < 0 ? 0 : 1);
-    const part = Math.min(1, avant.C / Math.max(plafond(avant.L, avant.H, recette.gamut), 1e-4));
+    const part = Math.min(1, partDuPlafond(avant, recette.gamut));
     let etat: EtatDeLaCorrection = 'voisin';
     let pas = 0;
     let apres = avant;

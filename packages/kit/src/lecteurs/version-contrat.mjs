@@ -40,9 +40,9 @@ function comparerVersions(gauche, droite) {
  * seule sa mineure diffère. Une version illisible est traitée comme ancienne :
  * c'est le seul cas qu'un ré-export peut effectivement corriger.
  *
- * @example verdictDeVersion('4.2') // → 'ok'
- * @example verdictDeVersion('4.1') // → 'ancien'
- * @example verdictDeVersion('4.10') // → 'recent'
+ * @example verdictDeVersion('4.2', { minimum: '4.2', maximum: '4.2' }) // → 'ok'
+ * @example verdictDeVersion('4.1', { minimum: '4.2', maximum: '4.2' }) // → 'ancien'
+ * @example verdictDeVersion('4.10', { minimum: '4.2', maximum: '4.2' }) // → 'recent'
  */
 export function verdictDeVersion(
   version,

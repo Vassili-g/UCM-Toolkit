@@ -12,7 +12,7 @@
  * appartiennent à leur propre contrat.
  */
 import type { TokenResolver } from '../variables';
-import type { VariantMatrix } from './componentTree';
+import type { VariantEntry, VariantMatrix } from './componentTree';
 import { getAllNodes } from './exportableNodes';
 import type { ComposedInstances } from './exportableNodes';
 import { ownerComponentName } from './composedComponents';
@@ -101,6 +101,10 @@ function newAccumulator(): IconLayerAccumulator {
   };
 }
 
+/** La condition qu'une icône cite pour ce variant. Un Component Set sans axe déclaré laisse `values` vide : le nom du variant reste la seule condition citable. */
+export const conditionDuVariant = (matrix: VariantMatrix, entry: VariantEntry): Record<string, string> =>
+  (matrix.axes.length > 0 ? { ...entry.values } : { variant: normalizePropValue(entry.component.name) });
+
 /**
  * Résume les calques dont le nom est demandé par les règles, sur tous les
  * variants. La correspondance reste strictement nominale : aucune position ni
@@ -176,12 +180,7 @@ export async function extractIconLayers(
       const summary = summaries.get(name);
       if (!summary) continue;
       summary.maximumOccurrences = Math.max(summary.maximumOccurrences, count);
-      // Un Component Set sans axe déclaré laisse `values` vide : le nom du
-      // variant reste la seule condition citable.
-      const values = matrix.axes.length > 0
-        ? entry.values
-        : { variant: normalizePropValue(entry.component.name) };
-      summary.variants.push({ ...values });
+      summary.variants.push(conditionDuVariant(matrix, entry));
       summary.variantNodeIds.push(entry.component.id);
       summary.glyphes.push(glyphesDeLEntree.get(name) ?? null);
     }

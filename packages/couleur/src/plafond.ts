@@ -44,6 +44,14 @@ export function plafond(L: number, H: number, gamut: Gamut = 'srgb'): number {
   return bas;
 }
 
+/** Sous ce plafond (cran presque blanc ou presque noir), la part se mesure contre lui. */
+const PLAFOND_MINIMAL = 1e-4;
+
+/** La part du plafond que la chroma d'une couleur occupe ; elle passe 1 quand la chroma dépasse le plafond. */
+export function partDuPlafond({ L, C, H }: { readonly L: number; readonly C: number; readonly H: number }, gamut: Gamut = 'srgb'): number {
+  return C / Math.max(plafond(L, H, gamut), PLAFOND_MINIMAL);
+}
+
 /** Le nombre d'entrées mémorisées, pour vérifier la borne de [MOT-07]. */
 export function tailleMemoirePlafond(): number {
   return memoire.size;

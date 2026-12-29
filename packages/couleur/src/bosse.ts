@@ -4,12 +4,12 @@
  * montent vers elle. `palette.ts` la garde contre les promesses.
  */
 import type { Oklch } from './conversions';
-import type { Mode, ViseeDeCran } from './rampe';
+import { CLAIRS_NUL, CLAIRS_PLEIN, type Mode, type ViseeDeCran } from './rampe';
 
 /** L'écart type de la bosse, en clarté. */
 const LARGEUR_DE_LA_BOSSE = 0.1;
 /** Les clartés de courbe où la zone des fonds commence à se fermer et où elle l'est entièrement, par mode. */
-const ZONE_DES_FONDS = { light: { debut: 0.88, pleine: 0.78 }, dark: { debut: 0.5, pleine: 0.56 } } as const;
+const ZONE_DES_FONDS = { light: { debut: CLAIRS_PLEIN, pleine: CLAIRS_NUL }, dark: { debut: 0.5, pleine: 0.56 } } as const;
 
 const lisse = (x: number): number => {
   const t = Math.min(1, Math.max(0, x));

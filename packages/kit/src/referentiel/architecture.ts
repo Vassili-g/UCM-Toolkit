@@ -3,7 +3,7 @@
  *
  * Après une modification : relancer `npm test`, régénérer la vue illustrée (`generer-donnees-referentiel.ts`) (elle en tire les collections et leurs cibles), et changer la version du kit.
  */
-import { NIVEAUX_D_ELEVATION_DU_THEME, VARIABLES_DE_PALETTE, VARIABLES_DU_NEUTRE, VARIABLES_GLOBALES } from '../emplois/dossiers.js';
+import { NIVEAUX_D_ELEVATION_DU_THEME, VARIABLES_DE_PALETTE, VARIABLES_DU_NEUTRE, VARIABLES_DU_THEME, VARIABLES_GLOBALES } from '../emplois/dossiers.js';
 import type { Registre } from './termes.js';
 import { NUMEROS_DE_PALETTE, PROFILS, REGISTRE_COTES, REGISTRE_CRANS, REGISTRE_ETATS, REGISTRE_MODES, REGISTRE_PROFILS, REGISTRE_ROLES, REGISTRE_STATUTS, REGISTRE_TAILLES } from './vocabulaire.js';
 
@@ -139,7 +139,7 @@ export const REGISTRE_VALEURS_TYPOGRAPHIQUES = registre('valeurs-typographiques'
 export const REGISTRE_PROPRIETES_TYPOGRAPHIQUES = registre('proprietes-typographiques', false, PROPRIETES_DE_TEXTE);
 export const REGISTRE_COULEURS_ABSOLUES = registre('couleurs-absolues', false, ['white', 'black']);
 export const REGISTRE_ELEVATIONS = registre('elevations', false, NIVEAUX_D_ELEVATION_DU_THEME);
-export const REGISTRE_DOSSIERS_THEME = registre('dossiers-theme', false, ['solid', 'surface', 'page', 'ring', 'scale', 'disabled', 'elevation']);
+export const REGISTRE_DOSSIERS_THEME = registre('dossiers-theme', false, [...new Set(VARIABLES_DU_THEME.map((variable) => variable.split('/')[0]!))]);
 export const REGISTRE_VALEURS_THEME = registre('valeurs-theme', false, [
   ...new Set([...VARIABLES_DE_PALETTE, ...VARIABLES_DU_NEUTRE, ...VARIABLES_GLOBALES].flatMap((variable) => variable.split('/').slice(1))),
 ]);
@@ -324,7 +324,7 @@ export const FORMES_DES_CHEMINS: Readonly<Record<Collection, readonly FormeDeChe
     forme('primitives', [colors, palette, profil, numeroDePalette], 'modes'),
     forme('primitives', [colors, palette, couleurAbsolue]),
     forme('primitives', [position(FAMILLES_PRIMITIVES, 'famille', ['dimension']), position(REGISTRE_VALEURS_DIMENSIONNELLES, 'valeur')]),
-    forme('primitives', [position(FAMILLES_PRIMITIVES, 'famille', ['font-family', 'font-weight', 'font-size', 'line-height', 'letter-spacing']), position(REGISTRE_VALEURS_TYPOGRAPHIQUES, 'valeur')]),
+    forme('primitives', [position(FAMILLES_PRIMITIVES, 'famille', REGISTRE_PROPRIETES_TYPOGRAPHIQUES.termes.map((terme) => terme.id)), position(REGISTRE_VALEURS_TYPOGRAPHIQUES, 'valeur')]),
   ],
   layout: [
     forme('layout', [position(FAMILLES_LAYOUT, 'famille', ['icon']), position(REGISTRE_TAILLES, 'taille')]),

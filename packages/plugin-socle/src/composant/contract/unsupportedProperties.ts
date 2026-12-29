@@ -225,6 +225,20 @@ function reglagesDesPeinturesNonPortees(
   }));
 }
 
+/** Ce qu'un réglage de `REGLAGES_SANS_CHAMP` dit en plus du texte tiré de son `manque`. */
+const PRECISIONS_SANS_CHAMP: Readonly<Record<string, Partial<TexteDePerte>>> = {
+  clipsContent: {
+    texteDePerte: 'Le contrat omet le découpage du contenu qui dépasse du cadre ou de ses coins arrondis. Signalez cette limite au mainteneur du plugin.',
+    coinsArrondis: {
+      manque: 'le découpage des enfants de ce layer par ses coins arrondis',
+      geste: 'Donnez aux layers placés dans ces coins le même corner radius que ce layer, ou signalez cette limite au mainteneur du plugin',
+    },
+  },
+  vectorPaths: {
+    manque: 'les tracés du dessin, ou le placement du texte sur son tracé',
+  },
+};
+
 /** Les textes du panneau et de la perte publiée, par réglage omis. */
 export const REGISTRE_DES_PERTES: Readonly<Record<string, TexteDePerte>> = {
   // TODO(texte) Valider la perte d'un ring que l'auto layout compte dans la mise en page.
@@ -234,15 +248,7 @@ export const REGISTRE_DES_PERTES: Readonly<Record<string, TexteDePerte>> = {
     texteDePerte: 'Le contrat omet le décalage du contenu que ce ring produit dans Figma. Excluez ce stroke de la mise en page dans les réglages de l’auto layout, puis réexportez.',
   },
   ...PERTES_DE_PEINTURE,
-  ...Object.fromEntries(REGLAGES_SANS_CHAMP.map(({ propriete, manque }) => [propriete, textesSansChamp(manque)])),
-  clipsContent: {
-    ...textesSansChamp('le découpage du contenu qui dépasse du cadre'),
-    texteDePerte: 'Le contrat omet le découpage du contenu qui dépasse du cadre ou de ses coins arrondis. Signalez cette limite au mainteneur du plugin.',
-    coinsArrondis: {
-      manque: 'le découpage des enfants de ce layer par ses coins arrondis',
-      geste: 'Donnez aux layers placés dans ces coins le même corner radius que ce layer, ou signalez cette limite au mainteneur du plugin',
-    },
-  },
+  ...Object.fromEntries(REGLAGES_SANS_CHAMP.map(({ propriete, manque }) => [propriete, { ...textesSansChamp(manque), ...PRECISIONS_SANS_CHAMP[propriete] }])),
   isMask: textesSansChamp('le découpage du masque'),
   openTypeFeatures: textesSansChamp('les fonctionnalités OpenType du texte'),
   listSpacing: textesSansChamp('l’espacement des éléments de liste'),
@@ -350,11 +356,6 @@ export const REGISTRE_DES_PERTES: Readonly<Record<string, TexteDePerte>> = {
     manque: 'les proportions de sa contrainte « Scale » : le contrat ne publie que les distances aux bords, en pixels',
     geste: 'Choisissez une autre contrainte si les proportions peuvent s’en passer',
     texteDePerte: 'Le contrat omet les proportions de la contrainte « Scale » de ce layer : il ne publie que ses distances aux bords, en pixels. Choisissez une autre contrainte si les proportions peuvent s’en passer, puis réexportez.',
-  },
-  vectorPaths: {
-    manque: 'les tracés du dessin, ou le placement du texte sur son tracé',
-    geste: 'Signalez cette limite au mainteneur du plugin',
-    texteDePerte: 'Le contrat omet les tracés du dessin. Signalez cette limite au mainteneur du plugin.',
   },
   // TODO(texte) Valider le diagnostic du point de départ d'un texte sur tracé.
   textPathStartData: textesSansChamp('le point de départ du texte sur son tracé'),

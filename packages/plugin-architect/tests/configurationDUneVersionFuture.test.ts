@@ -1,6 +1,6 @@
 /**
  * Ce qu'une version plus récente d'Architect a rangé dans le document survit à une écriture de celle-ci : règles d'alias, choix de paires, dossiers
- * de composants, choix des jeux, constats ignorés et leurs notes (audit architect-ecriture-018 et 019). Noms inventés.
+ * de composants, choix des jeux, constats ignorés et leurs notes (audit architect-ecriture-018, 019, 021 à 023). Noms inventés.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -8,7 +8,7 @@ import test from 'node:test';
 import { choisirPourUnePaire, choisirUnDossier, cocherLesEspaces } from '@ucm-kit/core/controles';
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
 
-import { lireLeChoixDesJeuxRange, lireLesChoixDePairesRanges, lireLesReglesRangees, rangerLeChoixDesJeux, rangerLesChoixDePaires, rangerLesDossiersDeComposants, rangerLesRegles } from '../src/ecriture/configuration';
+import { lireLeChoixDesJeuxRange, lireLesChoixDePairesRanges, lireLesReglesRangees, rangerLeChoixDesJeux, rangerLeChoixDuComposant, rangerLesChoixDePaires, rangerLesDossiersDeComposants, rangerLesRegles } from '../src/ecriture/configuration';
 import { ignorerUnRole } from '../src/ecriture/ignores';
 import { atelierDEcriture } from './figmaDeTest';
 
@@ -66,4 +66,32 @@ test('ignorer un rôle garde l’entrée et la note qu’Architect ne lit pas', 
   assert.equal(resultat.ecrit, true);
   assert.deepEqual(lire(), ['C1:a', 'role-ucm:surface/subtle', { id: 'C2:b' }]);
   assert.deepEqual((lire('justificationsDesIgnores') as Record<string, unknown>)['C2:b'], { texte: 'Futur.', date: 1767225600000 });
+});
+
+test('cocher les espaces garde une association de mode inconnue et les champs inconnus d’une association lue', () => {
+  const inconnue = { dossier: 'jour', collection: 'Teintes', mode: { id: 'm1' } };
+  const lue = { dossier: 'nuit', collection: 'Teintes', mode: 'Sombre', futur: 1 };
+  const { api, lire } = banc('jeuxDeStyles', { champs: ['taille'], espaces: false, exceptions: [{ style: 'Titre', champ: 'taille', note: 'x' }], modesDesDossiers: [inconnue, lue] });
+  assert.equal(rangerLeChoixDesJeux(api, cocherLesEspaces(lireLeChoixDesJeuxRange(api), true)), true);
+  assert.deepEqual(lire(), { champs: ['taille'], espaces: true, exceptions: [{ style: 'Titre', champ: 'taille', note: 'x' }], modesDesDossiers: [lue, inconnue] });
+  const avant = lire();
+  assert.equal(rangerLeChoixDesJeux(api, { ...lireLeChoixDesJeuxRange(api), modesDesDossiers: [{ dossier: 'jour', collection: 'Teintes', mode: 'Clair' }] }), false);
+  assert.deepEqual(lire(), avant);
+});
+
+test('changer les collections d’un composant garde les champs inconnus de sa fonction, de ses mots et de ses mots décoratifs', () => {
+  const fonction = { interactif: true, navigation: { cible: 'page' } };
+  const { api, lire } = banc('collectionsParComposant', [{ cle: 'b', nom: 'Bouton', unites: ['a'], mots: { Taille: { petit: 'small', grand: { mot: 'large' } }, Futur: 1 }, decoratifs: ['ombre', { mot: 'halo' }], fonction }]);
+  assert.equal(rangerLeChoixDuComposant(api, 'b', { nom: 'Bouton', unites: ['z'], mots: { Taille: { petit: 'sm' } } }), true);
+  assert.deepEqual(lire(), [{ cle: 'b', nom: 'Bouton', unites: ['z'], mots: { Taille: { petit: 'sm', grand: { mot: 'large' } }, Futur: 1 }, decoratifs: ['ombre', { mot: 'halo' }], fonction }]);
+  assert.equal(rangerLeChoixDuComposant(api, 'b', { nom: 'Bouton', unites: ['z'], fonction: { interactif: false } }), true);
+  assert.deepEqual((lire() as { fonction: unknown }[])[0].fonction, { interactif: false, navigation: { cible: 'page' } });
+});
+
+test('ignorer un rôle garde les champs inconnus de la note d’un autre constat', () => {
+  const { api, lire, poser } = banc('ignorer', ['C1:a']);
+  const note = { texte: 'Choix.', date: '2026-12-01T00:00:00.000Z', auteur: { id: 'd1' } };
+  poser('justificationsDesIgnores', { 'C1:a': note });
+  assert.equal(ignorerUnRole(api, 'surface/subtle', 'Raison.').ecrit, true);
+  assert.deepEqual((lire('justificationsDesIgnores') as Record<string, unknown>)['C1:a'], note);
 });

@@ -4,7 +4,7 @@
  * n'empêche rien ; elle porte la mesure, le seuil et ce qu'ils visent, et
  * l'interface les met en mots.
  */
-import { VARIABLES_DE_PALETTE, cranDeLaVariable, rangDuCranLeger, sensDuTheme } from '@ucm-kit/core/emplois';
+import { cranDeLaVariable, rangDuCranLeger, sensDuTheme } from '@ucm-kit/core/emplois';
 
 import { lireHexa, rgb8VersOklch, type Rgb8 } from './conversions';
 import { distanceOk } from './contraste';
@@ -29,28 +29,6 @@ export type Alerte =
 
 /** La tolérance sur la clarté d'un fond : `#121212` vaut 0,1822 contre une courbe à 0,18 ([ENT-06]). */
 export const TOLERANCE_FOND = 0.005;
-
-/**
- * Les rangs des crans que les variables de palette visent dans `crans`, dans
- * le sens de chaque mode de la recette, les deux modes réunis ([VER-11]).
- * `solid/foreground` n'en vise aucun : il vaut le texte des boutons. Le 50 est
- * visé par `surface/subtle`, le 400 et le 950 par les surfaces du Dark : aucun
- * cran de la liste commune n'échappe aux variables. Un numéro que la liste de
- * la recette ne porte pas n'a pas de rang.
- */
-export function rangsDesVariables(recette: Recette): number[] {
-  const rangs = new Set<number>();
-  for (const mode of MODES) {
-    const sens = sensDuTheme(mode, recette.texteDesBoutons[mode]);
-    for (const variable of VARIABLES_DE_PALETTE) {
-      if (variable === 'solid/foreground') continue;
-      const cran = cranDeLaVariable(variable, mode, sens);
-      const rang = typeof cran === 'number' ? recette.crans.indexOf(cran) : -1;
-      if (rang >= 0) rangs.add(rang);
-    }
-  }
-  return [...rangs].sort((a, b) => a - b);
-}
 
 /**
  * Vrai quand les deux profils d'une palette sont ternes par construction

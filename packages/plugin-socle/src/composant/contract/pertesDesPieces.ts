@@ -26,7 +26,7 @@
  * les seules couleurs publiées de chaque propriétaire.
  */
 import { aplatir, sansI } from './renvoisDesPieces';
-import { CODE_APPARIEMENT_AMBIGU, CODE_SELECTION_NON_UNIQUE } from '@ucm-kit/core/format';
+import { CODE_APPARIEMENT_AMBIGU, CODE_PERTE_PORTABLE as PERTE, CODE_SELECTION_NON_UNIQUE } from '@ucm-kit/core/format';
 import type { ChildStructure, Contract, ContractDiagnostic, ContractProp, ContractVariant, PieceReference } from '@ucm-kit/core/format';
 import { pertesDEtatAttendues, variantesDeLaPerteRegroupee } from '@ucm-kit/core/lecteurs/navigateur';
 import type { ResultatInterne } from '../analyse/resultat';
@@ -42,7 +42,6 @@ import type { RenvoiDePiece } from './renvoisDesPieces';
 
 type Analyse = ResultatInterne;
 
-const PERTE = 'UCM_PORTABLE_PROJECTION_WARNING';
 const NOTE = 'UCM_EXPORT_NOTICE';
 
 const CODE_CONTENU_DE_PIECE = 'contenu-de-piece';

@@ -256,9 +256,9 @@ export interface ParametresRampe {
   readonly rangDeLaReference?: number;
 }
 
-/** Les clartés de courbe sous lesquelles `clairs` n'agit plus, et au-dessus desquelles il agit en entier. */
-const CLAIRS_PLEIN = 0.88;
-const CLAIRS_NUL = 0.78;
+/** Les clartés de courbe sous lesquelles `clairs` n'agit plus, et au-dessus desquelles il agit en entier ; la bosse de chroma ferme sa zone Light aux mêmes (`bosse.ts`). */
+export const CLAIRS_PLEIN = 0.88;
+export const CLAIRS_NUL = 0.78;
 
 const borner = (x: number): number => Math.min(1, Math.max(0, x));
 
@@ -406,8 +406,10 @@ export function rampeDe(rampes: Rampes, intensite: Intensite): RampeParMode {
 
 /**
  * Fabrique les quatre rampes communes des deux profils : la référence fixe le
- * pivot de la teinte, et chaque cran suit sa courbe. `rampesDe` (palette.ts) y
- * ancre ensuite les octets exacts de la référence ([MOT-17]).
+ * pivot de la teinte, et chaque cran suit sa courbe. Ni enveloppe de chroma,
+ * ni atténuation des clairs, ni clarté commune des crans 50 à 400 : ce ne sont
+ * pas les rampes publiées. `rampesDe` (palette.ts) ne l'appelle pas ; seuls les
+ * tests de base de `fabriquerRampe` et les scripts de mesure s'en servent.
  */
 export function fabriquerPalette(entrees: EntreesPalette): RampesDesProfils {
   const reference = rgb8VersOklch(entrees.reference);

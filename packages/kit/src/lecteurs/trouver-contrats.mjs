@@ -2,9 +2,9 @@
 /**
  * Parcours partagé des contrats co-localisés (`*.contract.json`).
  *
- * Utilisé par check-contract.mjs et generate-contract-types.mjs pour garantir
- * que les deux garde-fous couvrent exactement le même périmètre : un contrat
- * vérifié est un contrat typé, et réciproquement.
+ * Le contrôle du repository et la génération des types l'appellent tous les
+ * deux, et couvrent ainsi le même périmètre : un contrat vérifié est un contrat
+ * typé, et réciproquement.
  */
 import { readdirSync } from "node:fs";
 import { join } from "node:path";

@@ -524,16 +524,15 @@ function ligneDeDossier(contexte: Contexte, tranche: Tranche, dossier: Dossier, 
     ? [t.texteDeSolid(contexte.recette.texteDesBoutons[tranche.mode])]
     : dossier === 'surface' && cranDuTexte !== null && estPresente(contexte, tranche, 'surface/foreground') ? [t.texteEtContourDeSurface(cranDuTexte)] : [];
   const neutre = dossier === 'page' && estLaPaletteNeutre(contexte.palette);
-  const largeurDe = (variable: VariableDePalette): number =>
-    dossier !== 'page' ? USAGE.etat : LARGEUR_PAGE.cellule;
+  const largeur = dossier !== 'page' ? USAGE.etat : LARGEUR_PAGE.cellule;
   const cellules = variables.map((variable) =>
     estPresente(contexte, tranche, variable)
-      ? cellule(contexte, tranche, variable, encres, garanties, largeurDe(variable))
-      : espace(largeurDe(variable), 1));
+      ? cellule(contexte, tranche, variable, encres, garanties, largeur)
+      : espace(largeur, 1));
   const sansEtat = (VARIABLES_SANS_ETAT[dossier] ?? []).filter((variable) => estPresente(contexte, tranche, variable));
   const dessous = sansEtat.length === 0
     ? []
-    : [cadre('sans état', 'HORIZONTAL', sansEtat.map((variable) => cellule(contexte, tranche, variable, encres, garanties, largeurDe(variable))), { espacement: 2 * TRAME })];
+    : [cadre('sans état', 'HORIZONTAL', sansEtat.map((variable) => cellule(contexte, tranche, variable, encres, garanties, largeur)), { espacement: 2 * TRAME })];
   return cadre(`dossier ${dossier}`, 'HORIZONTAL', [
     cadre('libellés', 'VERTICAL', [
       texte('rôle', t.dossiers[dossier].role, 'role', encres.encre, USAGE.libelle),

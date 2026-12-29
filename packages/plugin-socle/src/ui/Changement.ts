@@ -107,9 +107,9 @@ export interface LigneDeChangement {
   readonly nom: string;
   /** Le nom publié d'un renommage. */
   readonly ancienNom?: string;
-  /** La valeur publiée. Absente pour une variable nouvelle. */
+  /** La valeur publiée. Absente pour une variable nouvelle, et pour un renommage qui garde sa valeur. */
   readonly avant?: ValeurDeChangement;
-  /** La valeur après la publication. Absente pour une variable retirée. */
+  /** La valeur après la publication. Absente pour une variable retirée, et pour un renommage qui garde sa valeur. */
   readonly apres?: ValeurDeChangement;
   /** Le mode d'une valeur propre à un mode. */
   readonly mode?: string;
@@ -193,7 +193,7 @@ export function creerLigneDeChangement(ligne: LigneDeChangement, libelles: Parti
     tete.append(champ);
   }
   let diff: HTMLDivElement;
-  if (ligne.nature === 'renommee') {
+  if (ligne.nature === 'renommee' && !ligne.avant && !ligne.apres) {
     diff = creerLigneDeDiff('', '', { coche: null });
     const meme = document.createElement('span');
     meme.className = 'meme-valeur';

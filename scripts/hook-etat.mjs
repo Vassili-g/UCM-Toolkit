@@ -19,11 +19,14 @@ import path from 'node:path';
 
 /** Les chemins `.md` nouveaux ou modifiés d'après `git status --porcelain`. */
 function markdownsModifies(racine) {
-  const sortie = spawnSync('git', ['-c', 'core.quotepath=false', 'status', '--porcelain', '--untracked-files=all'], {
+  const resultat = spawnSync('git', ['-c', 'core.quotepath=false', 'status', '--porcelain', '--untracked-files=all'], {
     cwd: racine,
     encoding: 'utf8',
     maxBuffer: 1 << 26,
-  }).stdout ?? '';
+  });
+  if (resultat.error) throw new Error(`git status n'a pas pu se lancer (${resultat.error.message})`);
+  if (resultat.status !== 0) throw new Error(`git status a échoué (code ${resultat.status}) : ${(resultat.stderr ?? '').trim()}`);
+  const sortie = resultat.stdout ?? '';
   return sortie.split(/\r?\n/).filter(Boolean)
     .filter((ligne) => !ligne.slice(0, 2).includes('D'))
     .map((ligne) => ligne.slice(3).replace(/^.* -> /, '').replace(/^"|"$/g, ''))

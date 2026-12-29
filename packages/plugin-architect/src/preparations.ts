@@ -316,11 +316,6 @@ async function ecrireLaListe(stockage: PortDeStockage, liste: readonly unknown[]
   }
 }
 
-/** Réécrit la liste entière après les mutations en cours. `false` quand le stockage refuse. */
-export function ecrireLesPreparations(stockage: PortDeStockage, liste: readonly PreparationRangee[]): Promise<boolean> {
-  return mettreEnFile(stockage, () => ecrireLaListe(stockage, liste));
-}
-
 /** Range une préparation : celle de même `id` est remplacée, les autres restent. `false` sans rien écrire quand la liste ne se lit pas. */
 export function rangerUnePreparation(stockage: PortDeStockage, preparation: PreparationRangee): Promise<boolean> {
   return mettreEnFile(stockage, async () => {

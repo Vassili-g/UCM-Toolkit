@@ -47,8 +47,20 @@ function containsVariableAlias(value: unknown): boolean {
   return Object.values(value as Record<string, unknown>).some(containsVariableAlias);
 }
 
+/**
+ * Vrai si une peinture du calque porte elle-même une variable. Figma ne recopie pas ces alias dans
+ * `boundVariables.fills` ni `boundVariables.strokes` d'un calque sous style de peinture.
+ */
+export function porteUnePeintureLiee(node: SceneNode): boolean {
+  return (['fills', 'strokes'] as const).some((champ) => {
+    const peintures = champDuNoeud<unknown>(node, champ);
+    return Array.isArray(peintures)
+      && peintures.some((p) => variableAliases((p as { boundVariables?: { color?: unknown } } | null)?.boundVariables?.color).length > 0);
+  });
+}
+
 function hasVariableBindings(node: SceneNode): boolean {
-  return containsVariableAlias(champDuNoeud(node, 'boundVariables'));
+  return containsVariableAlias(champDuNoeud(node, 'boundVariables')) || porteUnePeintureLiee(node);
 }
 
 /**

@@ -53,11 +53,12 @@ export type ComponentExport = {
 
 /**
  * Comment une analyse publiée a fini. `annulee` : le jeton s'est levé, rien n'est produit. `interne` porte le résultat que l'export
- * a publié ; aucun consommateur ne le lit encore. Une analyse que le budget de layers a arrêtée ne se publie pas
+ * a publié ; l'Exporter en tire l'analyse du sujet, le moteur rendu à l'interface et la création des règles.
+ * Une analyse que le budget de layers a arrêtée ne se publie pas
  * (`PublicationPartielleRefusee`) : elle se lit avec `publier: false`.
  */
 export type ResultatDAnalyse =
-  | { etat: 'complete'; export: ComponentExport; interne?: ResultatInterne }
+  | { etat: 'complete'; export: ComponentExport; interne: ResultatInterne }
   | { etat: 'annulee' };
 
 /**
@@ -184,16 +185,11 @@ export async function handleExportComponent(
   return resultat.export;
 }
 
-/** Porte de l'Exporter ; l'analyse et la création des règles acceptent aussi les pièces. */
-export async function exporterLeContratSelectionne(
-  annoncer: Annonce = () => {},
-  options: Omit<OptionsDAnalyse, 'budgetDeLayers' | 'jeton' | 'publier'> = {},
-): Promise<ComponentExport> {
-  const composant = options.composant ?? getSelectedComponent();
+/** Porte de l'Exporter : lève pour une pièce sélectionnée seule. L'analyse et la création des règles acceptent aussi les pièces. */
+export function refuserLaPieceSeule(composant: ComponentNode | ComponentSetNode): void {
   // Une variante porte « Size=Large », le jeu porte le nom que le préfixe réservé marque.
   const refus = refusDePieceSeule(composant.name) ?? refusDePieceSeule(componentOwner(composant as ComponentNode)?.name ?? composant.name);
   if (refus) throw new ComponentExportError(refus);
-  return handleExportComponent(annoncer, { ...options, composant });
 }
 
 /**

@@ -3,7 +3,7 @@
  * document pour toute l'équipe du fichier : données partagées du nœud racine, sous `ESPACE_ARCHITECT`. Ce sont les seules écritures de
  * la configuration dans le document ; le niveau d'accessibilité, lui, est une préférence personnelle et reste dans `clientStorage`.
  */
-import { CHAMPS_DE_JEU, lireLaFonction, lireLeChoixDesJeux, lireLesChoixDePaires, lireLesDossiersDeComposants, lireLesReglesDAlias, texteDesChoixDePaires, texteDesDossiersDeComposants, texteDesReglesDAlias, texteDuChoixDesJeux, type ChoixDePaire, type ChoixDesJeux, type DossierDeComposants, type RegleDAlias } from '@ucm-kit/core/controles';
+import { CHAMPS_DE_JEU, CHAMPS_DE_LA_FONCTION, lireLaFonction, lireLeChoixDesJeux, lireLesChoixDePaires, lireLesDossiersDeComposants, lireLesReglesDAlias, texteDesChoixDePaires, texteDesDossiersDeComposants, texteDesReglesDAlias, texteDuChoixDesJeux, type ChoixDePaire, type ChoixDesJeux, type DossierDeComposants, type RegleDAlias } from '@ucm-kit/core/controles';
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
 import type { ChoixDeComposant } from '../messages/configuration';
 export type { ChoixDeComposant } from '../messages/configuration';
@@ -77,6 +77,23 @@ const estUnObjet = (valeur: unknown): valeur is Record<string, unknown> => valeu
 /** Les champs d'une entrée que cette version n'écrit pas. */
 const champsInconnus = (entree: unknown, connus: readonly string[]): Record<string, unknown> =>
   (estUnObjet(entree) ? Object.fromEntries(Object.entries(entree).filter(([champ]) => !connus.includes(champ))) : {});
+
+/**
+ * Les entrées de `nouvelles` avec les champs que la liste rangée leur donne et que cette version ne lit pas, puis les entrées illisibles.
+ * `inconnu` : la liste rangée porte l'un ou l'autre.
+ */
+function avecLesInconnus<Entree extends object>(nouvelles: readonly Entree[], range: unknown, lire: (entree: unknown) => Entree | undefined, identite: (entree: Entree) => string): { readonly liste: readonly unknown[]; readonly illisibles: readonly unknown[]; readonly inconnu: boolean } {
+  const brutes = Array.isArray(range) ? range.map((entree: unknown) => ({ entree, lue: lire(entree) })) : [];
+  const illisibles = brutes.flatMap(({ entree, lue }) => (lue === undefined ? [entree] : []));
+  let inconnu = illisibles.length > 0;
+  const liste = nouvelles.map((nouvelle) => {
+    const brute = brutes.find(({ lue }) => lue !== undefined && identite(lue) === identite(nouvelle));
+    const champs = brute?.lue === undefined ? {} : champsInconnus(brute.entree, Object.keys(brute.lue));
+    if (Object.keys(champs).length > 0) inconnu = true;
+    return { ...nouvelle, ...champs };
+  });
+  return { liste: [...liste, ...illisibles], illisibles, inconnu };
+}
 
 /** Ce qu'il faut savoir d'une liste rangée pour y garder ce qu'une version plus récente a écrit. */
 interface FormeDeListe {
@@ -176,10 +193,17 @@ export function rangerLeChoixDesJeux(api: PortDeLibraryChoisie, choix: ChoixDesJ
     if (!estUnObjet(brut)) return false;
     const inconnus = champsInconnus(brut, ['champs', 'espaces', 'exceptions', 'modesDesDossiers']);
     const champs = Array.isArray(brut.champs) ? brut.champs.filter((champ) => !CHAMPS_DE_JEU.some(({ cle }) => cle === champ)) : [];
-    const exceptions = Array.isArray(brut.exceptions) ? brut.exceptions.filter((exception) => lireLeChoixDesJeux({ exceptions: [exception] }).exceptions.length === 0) : [];
     const lu = lireLeChoixDesJeux(choix);
-    const texte = Object.keys(inconnus).length + champs.length + exceptions.length === 0 ? texteDuChoixDesJeux(choix)
-      : JSON.stringify({ ...lu, champs: [...lu.champs, ...champs], exceptions: [...lu.exceptions, ...exceptions], ...inconnus });
+    const exceptions = avecLesInconnus(lu.exceptions, brut.exceptions, (entree) => lireLeChoixDesJeux({ exceptions: [entree] }).exceptions[0], (exception) => JSON.stringify(exception));
+    const associations = avecLesInconnus(lu.modesDesDossiers ?? [], brut.modesDesDossiers, (entree) => lireLeChoixDesJeux({ modesDesDossiers: [entree] }).modesDesDossiers?.[0], ({ dossier }) => dossier);
+    // Le designer remplace une association que cette version ne lit pas : une version plus récente a pu l'écrire, rien n'est rangé.
+    const remplacees = new Set((lu.modesDesDossiers ?? []).map(({ dossier }) => dossier));
+    if (associations.illisibles.some((entree) => estUnObjet(entree) && remplacees.has(entree.dossier as string))) return false;
+    const texte = Object.keys(inconnus).length + champs.length === 0 && !exceptions.inconnu && !associations.inconnu ? texteDuChoixDesJeux(choix)
+      : JSON.stringify({
+        ...lu, champs: [...lu.champs, ...champs], exceptions: exceptions.liste,
+        ...(lu.modesDesDossiers !== undefined || associations.inconnu ? { modesDesDossiers: associations.liste } : {}), ...inconnus,
+      });
     if (range !== texte) api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.jeuxDeStyles, texte);
     return true;
   } catch {
@@ -238,11 +262,16 @@ export function rangerLeChoixDuComposant(api: PortDeLibraryChoisie, cle: string,
     const propre = propreBrut === undefined ? undefined : lireUnChoixDeComposant(propreBrut)[0];
     if (choix !== null && propreBrut !== undefined && propre === undefined) return false;
     const choixRange: unknown[] = brut.filter((autre) => cleBrute(autre) !== cle);
-    const mots = choix && lireLesMots(choix.mots);
+    const mots = choix && avecLesMotsInconnus(lireLesMots(choix.mots), estUnObjet(propreBrut) ? propreBrut.mots : undefined);
     // Un choix sans `decoratifs` garde ceux déjà rangés (ranger-collections et ranger-mot ne les connaissent pas) ; une liste vide les efface.
-    const decoratifs = choix && lireLesDecoratifs(choix.decoratifs === undefined ? propre?.decoratifs : choix.decoratifs);
+    const decoratifsConnus = choix && lireLesDecoratifs(choix.decoratifs === undefined ? propre?.decoratifs : choix.decoratifs);
+    const decoratifsInconnus: unknown[] = estUnObjet(propreBrut) && Array.isArray(propreBrut.decoratifs) ? propreBrut.decoratifs.filter((mot) => typeof mot !== 'string') : [];
+    const decoratifs = decoratifsConnus || decoratifsInconnus.length > 0 ? [...(decoratifsConnus ?? []), ...decoratifsInconnus] : undefined;
     // La fonction suit la règle des décoratifs : un choix sans `fonction` garde celle déjà rangée, un champ vide l'efface.
-    const fonction = choix && lireLaFonction(choix.fonction === undefined ? propre?.fonction : choix.fonction);
+    const fonctionBrute = estUnObjet(propreBrut) ? propreBrut.fonction : undefined;
+    const fonctionInconnue = champsInconnus(fonctionBrute, ['couleursDesPieces', ...CHAMPS_DE_LA_FONCTION]);
+    const fonctionConnue = choix && (choix.fonction === undefined && estUnObjet(fonctionBrute) ? fonctionBrute : lireLaFonction(choix.fonction));
+    const fonction = fonctionConnue || Object.keys(fonctionInconnue).length > 0 ? { ...fonctionConnue, ...fonctionInconnue } : undefined;
     // Les champs que cette version ne connaît pas suivent ceux qu'elle écrit.
     const { cle: _cle, nom: _nom, unites: _unites, mots: _mots, decoratifs: _decoratifs, fonction: _fonction, ...inconnus } = (propreBrut ?? {}) as Record<string, unknown>;
     if (choix !== null) choixRange.push({ cle, nom: choix.nom, unites: normaliserLesCollections(choix.unites), ...(mots ? { mots } : {}), ...(decoratifs ? { decoratifs } : {}), ...(fonction ? { fonction } : {}), ...inconnus });
@@ -269,6 +298,18 @@ function lireLesMots(brut: unknown): ChoixDeComposant['mots'] {
     return valides.length ? [[nom, Object.fromEntries(valides)]] : [];
   });
   return proprietes.length ? Object.fromEntries(proprietes) : undefined;
+}
+
+/** Les mots du choix, puis les réponses rangées que `lireLesMots` écarte : une version plus récente a pu les écrire. Une réponse du choix remplace celle de même nom. */
+function avecLesMotsInconnus(mots: ChoixDeComposant['mots'], range: unknown): Record<string, unknown> | undefined {
+  const complets: Record<string, unknown> = { ...mots };
+  for (const [nom, valeurs] of estUnObjet(range) ? Object.entries(range) : []) {
+    if (!estUnObjet(valeurs)) { if (mots?.[nom] === undefined) complets[nom] = valeurs; continue; }
+    const lues = lireLesMots({ [nom]: valeurs })?.[nom];
+    const inconnues = champsInconnus(valeurs, Object.keys(lues ?? {}));
+    if (Object.keys(inconnues).length > 0) complets[nom] = { ...inconnues, ...mots?.[nom] };
+  }
+  return Object.keys(complets).length > 0 ? complets : undefined;
 }
 
 /** Le choix du fichier reste décoché sans valeur lisible. */

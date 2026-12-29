@@ -73,7 +73,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 ## src/composant/contract/
 - cleDUnConstatDuMoteur.ts : table de classement et clés persistées des points du moteur, préfixe, empreinte du contenu et rang des jumelles, communs à Architect et à l'Exporter ; tests/cleDUnConstatDuMoteur.test.ts
 - exportComponent.ts : orchestration : `calculerLAnalyse`, puis `publierLeContrat` sauf avec l'option `publier: false`, qui assemble seulement le contrat d'un hôte à pièces pour les pertes qu'Architect lit (`pertesDesPieces` du résultat interne) ; une analyse partielle ne se publie pas (`PublicationPartielleRefusee`)
-- refusDePublication.ts : textes des refus de l'export (pièce sélectionnée seule, deux composants au même identifiant de code) ; `exporterLeContratSelectionne` de exportComponent.ts est la porte de l'Exporter, qui applique le premier
+- refusDePublication.ts : textes des refus de l'export (pièce sélectionnée seule, deux composants au même identifiant de code) ; `refuserLaPieceSeule` de exportComponent.ts applique le premier, et l'Exporter l'appelle avant l'analyse
 - publication.ts : `publierLeContrat`, qui écrit le contrat 15.0 d'`assemblerEn15` depuis le résultat interne, le sérialise et rend le `ComponentExport`
 - nomDuContrat.ts : `componentContractFilename`, le nom du fichier d'un contrat, sans dépendance au moteur pour l'interface de l'Exporter
 - componentTree.ts : axes, matrice et faits des instances imbriquées ; `releverLesFaitsDUnImbrique` relève les `FaitsDImbrique` d'une instance, et la sorte se décide par `sorteDeLImbrique` du kit (loi : `tests/imbriquesParLeKit.test.ts`)

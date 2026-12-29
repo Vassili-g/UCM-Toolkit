@@ -55,9 +55,8 @@ type ComposedInstancesScan = {
   */
   composed: Map<string, ComposedDependency> & { piecesInternes: Map<string, string> };
   /**
-   * Ce que le parcours n'a pas su lire, et qui coûte au contrat. Une seule
-   * chose entre ici : une instance dont le composant maître est illisible,
-   * donc qu'aucun relevé ne peut reconnaître comme dépendance.
+   * Les défauts du composant maître d'une instance : introuvable, donc qu'aucun
+   * relevé ne peut reconnaître comme dépendance, ou supprimé mais encore lisible.
    */
   warnings: string[];
   /**

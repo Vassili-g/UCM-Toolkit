@@ -5,7 +5,6 @@
  * `code.ts` en tire la table `type → domaine`.
  */
 import type { Domaine } from '../messages';
-import * as accessibilite from './accessibilite';
 import * as analyse from './analyse';
 import * as arbre from './arbre';
 import * as bibliotheque from './bibliotheque';
@@ -14,14 +13,11 @@ import * as composant from './composant';
 import * as configuration from './configuration';
 import type { Contexte } from './contexte';
 import * as corrections from './corrections';
-import * as fiche from './fiche';
 import * as ignores from './ignores';
 import * as nomenclature from './nomenclature';
 import * as preparation from './preparation';
 import * as questions from './questions';
 import * as rapport from './rapport';
-import * as recherche from './recherche';
-import * as regles from './regles';
 import { traiterLAnalyse } from './sceau';
 import * as structure from './structure';
 
@@ -31,8 +27,8 @@ export interface DomaineDuSandbox {
 }
 
 export const DOMAINES: Readonly<Record<Domaine, DomaineDuSandbox>> = {
-  commun, arbre, recherche, fiche, bibliotheque, nomenclature, structure, composant,
-  analyse: { TYPES: analyse.TYPES, traiter: traiterLAnalyse }, corrections, questions, ignores, accessibilite, regles, preparation, configuration, rapport,
+  commun, arbre, bibliotheque, nomenclature, structure, composant,
+  analyse: { TYPES: analyse.TYPES, traiter: traiterLAnalyse }, corrections, questions, ignores, preparation, configuration, rapport,
 };
 
 /** Chaque `type` de demande et le domaine qui le traite ; un `type` partagé par deux domaines est refusé à la construction. */

@@ -84,9 +84,8 @@ export function figmaPath(node: SceneNode, root: SceneNode): string[] {
 export function nestedSlotVisibility(
   child: SceneNode,
   composed: ComposedInstances,
-  _slotIsOptional = false,
   representedTargets: ReadonlySet<string> = new Set(),
-): { visibilityProp?: string; visibilityTargets?: VisibilityTarget[] } {
+): { visibilityTargets?: VisibilityTarget[] } {
   const nodes = getAllNodes(child, [], composed);
   const targets = nodes.filter(
     (node) =>

@@ -36,7 +36,6 @@ import {
   SIDE_KEYS,
 } from './nodeBindings';
 import { normalizePropKey } from './parsers';
-import { isIconLayer } from './slotNames';
 import { composedSlotDependencies, nestedSlotVisibility } from './slotRelations';
 import {
   calqueDeDessinANommer,
@@ -50,19 +49,16 @@ import { destinationsDisparues, unsupportedPropertyWarnings } from './unsupporte
 import { porteDesEffets } from './effectStyles';
 import type { EffectCarrier } from './effectStyles';
 import {
-  containerSizing,
   cotesHugSansContenu,
   fixedDimensions,
   flexContainerProperties,
   flexItemProperties,
   gridTrackCounts,
   gridTrackSizes,
-  isAbsolutePositioned,
   isGridAutoLayout,
   isLinearAutoLayout,
   placeSesEnfantsParContraintes,
   rotationDegrees,
-  SIZE_BOUND_FIELDS,
   sizeBoundFields,
 } from './flexLayout';
 import type {
@@ -494,16 +490,18 @@ async function describePiece(
   entry.piece = piece;
   const opacity = await resolveOpacity(child, resolver, warnings);
   if (opacity) entry.opacity = opacity;
-  const directVisibility = champDuNoeud<SceneNode['componentPropertyReferences']>(child, 'componentPropertyReferences')?.visible;
-  if (directVisibility) {
-    const visibilityProp = normalizePropKey(directVisibility);
-    if (visibilityProp !== parentVisibilityProp) {
-      entry.visibilityProp = visibilityProp;
-      entry.optional = true;
-    }
-  }
+  poserLaVisibiliteDuCalque(entry, child, parentVisibilityProp);
   await applySizing(entry, parent, child, resolver, warnings, suppressedSizeNodeIds);
   return entry;
+}
+
+/** La prop qui montre ou masque ce calque, slot ou pièce. Le slot parent qui porte déjà la même prop la garde seul. */
+function poserLaVisibiliteDuCalque(entry: ChildStructure, child: SceneNode, parentVisibilityProp: string | undefined): void {
+  const reference = champDuNoeud<SceneNode['componentPropertyReferences']>(child, 'componentPropertyReferences')?.visible;
+  const visibilityProp = reference ? normalizePropKey(reference) : undefined;
+  if (!visibilityProp || visibilityProp === parentVisibilityProp) return;
+  entry.visibilityProp = visibilityProp;
+  entry.optional = true;
 }
 
 /**
@@ -603,8 +601,6 @@ async function describeNode(
   }
 
   // ---- Visibilités -------------------------------------------------------
-  const directVisibility = champDuNoeud<SceneNode['componentPropertyReferences']>(child, 'componentPropertyReferences')?.visible;
-  const slotIsOptional = Boolean(directVisibility);
   // Les visibilités portées plus bas appartiennent aux enfants publiés, qui les
   // décrivent à leur place exacte. Les laisser aussi dans `visibilityTargets`
   // leur donnerait deux propriétaires.
@@ -613,12 +609,8 @@ async function describeNode(
     : new Set<string>();
   const nestedVisibility = estUneDependance
     ? {}
-    : nestedSlotVisibility(child, composed, slotIsOptional, representedTargets);
-  const visibilityReference = directVisibility ? normalizePropKey(directVisibility) : undefined;
-  if (visibilityReference && visibilityReference !== parentVisibilityProp) {
-    entry.visibilityProp = visibilityReference;
-    entry.optional = true;
-  }
+    : nestedSlotVisibility(child, composed, representedTargets);
+  poserLaVisibiliteDuCalque(entry, child, parentVisibilityProp);
   if (nestedVisibility.visibilityTargets) {
     entry.visibilityTargets = nestedVisibility.visibilityTargets;
   }

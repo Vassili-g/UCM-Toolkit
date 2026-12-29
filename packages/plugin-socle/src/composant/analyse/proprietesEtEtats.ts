@@ -24,9 +24,10 @@ import type { Constat, PointACorriger } from '../contract/localisation';
 import type { ContractProp, StateDescriptor, StateModel } from '@ucm-kit/core/format';
 
 /**
- * Ce que chaque requête lit. Les lots 9 et 10 invalident un résultat quand une
- * entrée change ; `referentiel` nomme les constantes du kit lues en plus, qui
- * ne changent qu'avec sa version.
+ * Ce que chaque requête lit, en documentation testée : aucun code ne lit cette
+ * table, et aucune invalidation ne s'appuie dessus (graphe fin du lot 10 écarté).
+ * `referentiel` nomme les constantes du kit lues en plus, qui ne changent
+ * qu'avec sa version.
  */
 export const DEPENDANCES_DE_PROPRIETES_ET_ETATS = {
   modeleDeProprietes: {

@@ -76,6 +76,4 @@ export type MessageDeCommun =
    */
   | { type: 'disposition'; disposition: Disposition }
   /** La déclaration UCM du fichier, à l'ouverture et à chaque changement. */
-  | { type: 'declaration'; architecture: ArchitectureDuFichier }
-  /** Une demande de ce domaine n'a pas encore de traitement : le sandbox n'a rien lu ni écrit. */
-  | { type: 'non-construit'; domaine: string };
+  | { type: 'declaration'; architecture: ArchitectureDuFichier };

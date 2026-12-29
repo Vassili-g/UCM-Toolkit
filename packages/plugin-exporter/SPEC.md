@@ -1330,6 +1330,10 @@ Une variable citée ne donne aucune ligne de style tant que la valeur publiée
 du style reste identique. Un style absent de la base apparaît en nouveau,
 même avant le premier envoi des styles. La feuille montre toutes les lignes du filtre.
 Une collection décochée donne une seule ligne qui compte ses variables retirées.
+Un mode ajouté, retiré ou renommé donne une ligne par mode changé pour chaque variable.
+La valeur d'une collection à un seul mode vaut celle du mode par défaut de l'autre côté.
+Une variable renommée montre ses deux valeurs quand sa lecture change, et « Même valeur » sinon.
+Une lecture garde toute sa longueur.
 Une collection dont le mode par défaut change donne une ligne « Mode par défaut »
 avec l'ancien mode et le nouveau (`m` de l'aplati, absent des aplatis rangés avant).
 Une surcharge de collection étendue qui change donne une ligne par collection et par mode,

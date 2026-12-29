@@ -7,7 +7,7 @@
  * changerait d'un état à l'autre.
  */
 import { etatDeLaPeintureDInstance, peintureVisible, peinturesAttenduesDeLaDependance, type PeintureEtLiaison } from '@ucm-kit/core/controles';
-import { toRef } from '@ucm-kit/core/format';
+import { CODE_PERTE_PORTABLE, toRef } from '@ucm-kit/core/format';
 import { estUnTypeDeTrace } from '@ucm-kit/core/referentiel';
 import type { PeintureLue } from '../analyse/faits';
 import { distribueSesEnfants } from '../analyse/acquisition';
@@ -307,7 +307,6 @@ async function lirePeintures(
   field: (typeof BOUND_FIELDS)[number],
 ): Promise<{ aliases: VariableAlias[]; libres: number; visibles: number; lues?: readonly PeintureLue[] }> {
   const duNode = variableAliases(getBinding(node, field));
-  const values = node as unknown as Record<string, unknown>;
   const lues = peinturesDuNoeud(node, field);
   // Une lecture qui lève fait échouer l'extraction, comme avant la copie : se taire perdrait une couleur.
   if (lues.etat === 'refuse' && lues.raison === 'leve') throw new Error(lues.message);
@@ -634,7 +633,7 @@ export async function getSlotTokens(
 
 /** Une couleur que le composant pose dans une dépendance sans pouvoir la publier : l'écart d'un calque de la dépendance avec son maître. */
 export type PerteDePeinture = {
-  code: 'UCM_PORTABLE_PROJECTION_WARNING';
+  code: typeof CODE_PERTE_PORTABLE;
   severity: 'warning';
   /** La phrase que `meta.diagnostics` publiera : le calque de la dépendance et le geste du designer. */
   message: string;
@@ -790,7 +789,7 @@ export async function couleursDesDependances(
       });
       const message = phraseDe(point);
       if (!pertes.some((perte) => perte.nodeId === dependance.id && perte.message === message)) {
-        pertes.push({ code: 'UCM_PORTABLE_PROJECTION_WARNING', severity: 'warning', message, dependance: nom, calque: dependance.name, nodeId: dependance.id });
+        pertes.push({ code: CODE_PERTE_PORTABLE, severity: 'warning', message, dependance: nom, calque: dependance.name, nodeId: dependance.id });
       }
     };
     const maitre = await maitreDansLIndex(dependance, maitres);
@@ -840,7 +839,7 @@ export async function couleursDesDependances(
         const nonUnies = (posee.lues ?? []).filter((paint, indice) => paint.type !== 'SOLID' && !egalesExactement(paint, attendue.lues?.[indice]));
         for (const point of avertissementsDesPeinturesNonUnies(noeud, champ, nonUnies)) {
           const message = pousserNote(warnings, point, sujet('Layer', noeud));
-          pertes.push({ code: 'UCM_PORTABLE_PROJECTION_WARNING', severity: 'warning', message, dependance: nom, calque: dependance.name, nodeId: dependance.id });
+          pertes.push({ code: CODE_PERTE_PORTABLE, severity: 'warning', message, dependance: nom, calque: dependance.name, nodeId: dependance.id });
         }
         if (!differe) continue;
         if (champ === 'strokes') {

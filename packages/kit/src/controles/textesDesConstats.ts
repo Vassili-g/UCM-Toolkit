@@ -19,6 +19,12 @@ const FIN_DE_CITATION = '\u0002';
 /** « de » devant une consonne, « d’ » devant une voyelle ou un h. */
 const de = (nom: string): string => (/^[aeiouyàâéèêîôûh]/i.test(nom) ? `d’${nom}` : `de ${nom}`);
 
+/** Au-delà de ce nombre de combinaisons d'axes, C31 ne cherche plus les variantes absentes (`oublis.ts`) et la phrase cite ce nombre. */
+export const BORNE_DE_LA_MATRICE = 4096;
+
+/** Un nombre entier avec une espace entre les milliers. */
+const enMilliers = (nombre: number): string => String(nombre).replace(/\B(?=(\d{3})+$)/g, ' ');
+
 /** Les conséquences des pertes de pièces calculées par le socle, avant l’export. */
 export const TEXTES_DES_PERTES_DES_PIECES = {
   C97: { phrase: 'Une combinaison de propriétés de ce composant interne ne désigne pas une seule variante.', consequence: 'Son apparence ne peut pas être choisie pour cette combinaison.', geste: 'Donnez une seule variante à chaque combinaison, ou gardez cette limite telle quelle.' },
@@ -249,7 +255,7 @@ export const TEXTES_DES_CONSTATS = {
     // Structure libre : aucun Ignorer, et le produit peut interdire la combinaison. Provisoire : à relire par le mainteneur.
     variantAbsentLibreStatut: 'Créez la variante si le produit la prévoit',
     variantsAuDelaDeLaBorne: (variants: number, combinaisons: number): string =>
-      `${variants} variantes donnent ${combinaisons} combinaisons. Le plugin ne cherche pas les variantes absentes au-delà de 4 096 combinaisons.`,
+      `${variants} variantes donnent ${combinaisons} combinaisons. Le plugin ne cherche pas les variantes absentes au-delà de ${enMilliers(BORNE_DE_LA_MATRICE)} combinaisons.`,
     variantsAbsentsRestants: (nombre: number): string => (nombre === 1 ? 'Et 1 autre variante absente' : `Et ${nombre} autres variantes absentes`),
     tokenIllisible: (token: string): string => `Le nom du token \`${token}\` ne suit pas les règles de nommage UCM.`,
     tokenFormeARemplacer: (token: string, segment: string, terme: string): string => `Le token \`${token}\` emploie \`${segment}\` au lieu du terme UCM \`${terme}\`.`,

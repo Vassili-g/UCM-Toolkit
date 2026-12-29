@@ -11,12 +11,7 @@
 import { isTokenReference } from "@ucm-kit/core/format";
 
 /**
- * Ramasse toute référence présente dans une valeur, à profondeur quelconque.
- * Aucune connaissance du schéma du contrat n'est nécessaire : un champ ajouté
- * plus tard est couvert sans toucher à ce module.
- */
-/**
- * Le contrat privé de ce qui n'est pas normatif.
+ * Le contrat privé de ce qui n'est pas normatif : `samples` et `meta`.
  *
  * `collecterReferences` ne connaît volontairement aucun schéma : elle ramasse
  * toute chaîne en forme de référence, à profondeur quelconque. Un champ ajouté
@@ -35,6 +30,11 @@ export function sansEchantillon(contrat) {
   return corps;
 }
 
+/**
+ * Ramasse toute référence présente dans une valeur, à profondeur quelconque.
+ * Aucune connaissance du schéma du contrat n'est nécessaire : un champ ajouté
+ * plus tard est couvert sans toucher à ce module.
+ */
 export function collecterReferences(valeur, trouvees = new Set()) {
   // Le parcours tient sa pile lui-même, dans l'ordre de la récursion d'origine :
   // un champ inconnu imbriqué 10 000 fois épuisait la pile de Node, et le

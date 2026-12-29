@@ -520,8 +520,6 @@ function recevoir(message: PluginMessage): void {
     case 'rapport-echoue':
       app.recevoirLeRapport(message);
       return;
-    case 'non-construit':
-      return;
     case 'composant':
       vueComposant.recevoirLecture(message.demande, message.lecture);
       return;

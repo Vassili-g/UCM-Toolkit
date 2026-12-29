@@ -113,7 +113,8 @@ export function candidatsDeModele(releve: ReleveDeComposant, catalogue: Catalogu
     let max = 0;
     for (const variant of releve.variants) {
       if (catalogue.architecture === 'libre' && varianteSansTokenLibre(variant, catalogue.motsDesVariants)) continue;
-      const nombre = variant.layers.reduce((somme, layer) => somme + liaisonsPropres(layer).filter((liaison) => sorteDe(liaison) === sorte).length, 0);
+      // Une liaison que C93 retire ne sert pas de modèle : elle ne compte pas dans l'élection.
+      const nombre = variant.layers.reduce((somme, layer) => somme + liaisonsPropres(layer).filter((liaison) => sorteDe(liaison) === sorte && !liaisonARetirer(releve, layer, liaison)).length, 0);
       if (nombre > max) { max = nombre; modele = variant; }
     }
     if (!modele) continue;

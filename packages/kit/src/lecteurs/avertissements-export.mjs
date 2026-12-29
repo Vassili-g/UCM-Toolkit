@@ -17,7 +17,7 @@
  * aucun des deux champs.
  */
 const AVERTISSEMENTS_STRUCTURELS = [/^Lien vers Figma absent du contrat/];
-const CODES_DES_PERTES = new Set(["UCM_PORTABLE_PROJECTION_WARNING", CODE_SELECTION_NON_UNIQUE, CODE_APPARIEMENT_AMBIGU]);
+const CODES_DES_PERTES = new Set([CODE_PERTE_PORTABLE, CODE_SELECTION_NON_UNIQUE, CODE_APPARIEMENT_AMBIGU]);
 
 /** Vrai si l'avertissement décrit une limite que personne ne peut lever. */
 function estStructurel(avertissement) {
@@ -96,6 +96,6 @@ export function resumeTerminalAvertissements(bilans) {
 }
 import { libelleNombre, rendreDiagnostic } from "./diagnostic-markdown.mjs";
 import { TYPES_D_ALERTE } from "@ucm-kit/core/referentiel";
-import { CODE_SELECTION_NON_UNIQUE, CODE_APPARIEMENT_AMBIGU } from "@ucm-kit/core/format";
+import { CODE_PERTE_PORTABLE, CODE_SELECTION_NON_UNIQUE, CODE_APPARIEMENT_AMBIGU } from "@ucm-kit/core/format";
 
 const GLYPHES = Object.fromEntries(TYPES_D_ALERTE.map(({ id, texte }) => [id, texte]));

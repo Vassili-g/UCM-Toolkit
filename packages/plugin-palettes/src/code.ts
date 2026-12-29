@@ -5,9 +5,10 @@
  * Le routage n'a qu'une porte par geste d'écriture ([ARC-14]) : « ranger la
  * recette », « dessiner », « retirer un cadre », « choisir la page »,
  * « écrire les variables », « ranger la destination », « retirer les
- * variables », « reprendre une palette » et « copier une palette ». La marque
- * de nommage, rangée à l'ouverture sans geste du designer, est la seule
- * exception (`packages/plugin-palettes/invariants/ecriture.md`).
+ * variables », « reprendre une palette », « copier une palette » et « passer
+ * au format du plugin ». La marque de nommage, rangée à l'ouverture sans geste
+ * du designer, est la seule exception
+ * (`packages/plugin-palettes/invariants/ecriture.md`).
  */
 import { rangerLaMarqueDeNommage } from './ecriture/marque';
 import { choisirLaPage, dessinerLaRecetteRangee, retirerLeCadre, type ResultatDuDessin } from './ecriture/planche';

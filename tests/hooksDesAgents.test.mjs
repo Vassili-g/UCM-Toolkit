@@ -112,12 +112,16 @@ test('H5b : `test:ui` lancé par npm.cmd, après une option à valeur, par bash 
       'cat <<< foo\nnpm run test:ui',
       'echo $((1 << n))\nnpm run test:ui',
       'echo "a << b"\nnpm run test:ui',
+      'x="$(npm run test:ui)"',
+      'echo "avant $(echo (a) && npm run "test:ui") après"',
+      'echo "`npm run test:ui`"',
+      'cat <<EOF\n$(npm run test:ui)\nEOF',
     ]) {
       const refus = lancer(dossier, 'hook-commandes.mjs', { tool_input: { command: commande } });
       assert.equal(refus.code, 2, commande);
     }
     assert.equal(lancer(dossier, 'hook-commandes.mjs', { tool_input: { command: 'npm run --workspace ucm-plugin-palettes test' } }).code, 0);
-    for (const commande of ["cat <<'FIN'\nnpm run test:ui\nFIN", 'git commit -m "npm run test:ui reste réservé"']) {
+    for (const commande of ["cat <<'FIN'\nnpm run test:ui\nFIN", 'git commit -m "npm run test:ui reste réservé"', "echo '$(npm run test:ui)'", 'echo "\\$(npm run test:ui)"', "cat <<'FIN'\n$(npm run test:ui)\nFIN", 'cat <<EOF\nnpm run test:ui\nEOF']) {
       assert.equal(lancer(dossier, 'hook-commandes.mjs', { tool_input: { command: commande } }).code, 0, commande);
     }
   } finally {
@@ -202,6 +206,19 @@ test('H7 : un `.md` hors registre fait refuser l\'arrêt une fois, le second arr
     fs.rmSync(path.join(dossier, 'divers'), { recursive: true });
     fs.writeFileSync(path.join(dossier, '_local', 'note.md'), '# Note\n');
     assert.equal(lancer(dossier, 'hook-etat.mjs', {}).code, 0, 'un `.md` de _local/ est accepté');
+  } finally {
+    fs.rmSync(dossier, { recursive: true, force: true });
+  }
+});
+
+test('H7b : un `git status` en échec est dit sur stderr, et l\'arrêt passe', () => {
+  const dossier = depotTemporaire(manifesteReel);
+  try {
+    const resultat = spawnSync(process.execPath, [path.join(dossier, 'scripts', 'hook-etat.mjs')], {
+      cwd: dossier, input: '{}', encoding: 'utf8', env: { ...process.env, GIT_DIR: path.join(dossier, 'absent') },
+    });
+    assert.equal(resultat.status, 0);
+    assert.match(resultat.stderr, /git status a échoué/);
   } finally {
     fs.rmSync(dossier, { recursive: true, force: true });
   }

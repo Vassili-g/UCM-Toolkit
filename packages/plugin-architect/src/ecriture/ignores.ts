@@ -16,7 +16,7 @@
 import { constatPorteUneProposition, GENRE_HORS_DU_GROUPE, sansLaProposition, type Constat } from '@ucm-kit/core/controles';
 import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois';
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
-import { lireLesIgnores, lireLesNotesDesIgnores, type NotesDesIgnores, type PortDIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
+import { lireLesIgnores, lireLesNotesDesIgnores, type NoteDUnIgnore, type NotesDesIgnores, type PortDIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 
 /** Les tests et les scripts d'Architect importent encore ces deux noms d'ici ; leur propriétaire est le socle. */
 export { lireLesIgnores, type PortDIgnores };
@@ -76,12 +76,18 @@ function rangeesPourEcrire(api: PortDIgnores): string[] | null {
   }
 }
 
-/** Les entrées et les notes rangées que cette version ne lit pas : une version plus récente a pu les écrire, chaque écriture les garde. */
-function rangeesInconnues(api: PortDIgnores): { readonly cles: readonly unknown[]; readonly notes: Readonly<Record<string, unknown>> } {
+/**
+ * Les entrées et les notes rangées que cette version ne lit pas : une version plus récente a pu les écrire, chaque écriture les garde.
+ * `entiere(cle, note)` rend la note rangée avec tous ses champs quand l'écriture ne la change pas.
+ */
+function rangeesInconnues(api: PortDIgnores): { readonly cles: readonly unknown[]; readonly notes: Readonly<Record<string, unknown>>; readonly entiere: (cle: string, note: NoteDUnIgnore) => unknown } {
   const cles = JSON.parse(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.ignorer) || '[]') as unknown[];
   const notes = JSON.parse(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.justificationsDesIgnores) || '{}') as Record<string, unknown>;
   const lues = lireLesNotesDesIgnores(api);
-  return { cles: cles.filter((cle) => typeof cle !== 'string'), notes: Object.fromEntries(Object.entries(notes).filter(([cle]) => !Object.prototype.hasOwnProperty.call(lues, cle))) };
+  return {
+    cles: cles.filter((cle) => typeof cle !== 'string'), notes: Object.fromEntries(Object.entries(notes).filter(([cle]) => !Object.prototype.hasOwnProperty.call(lues, cle))),
+    entiere: (cle, note) => (JSON.stringify(lues[cle]) === JSON.stringify(note) ? notes[cle] : note),
+  };
 }
 
 /**
@@ -152,7 +158,7 @@ function ranger(api: PortDIgnores, cles: string[], justifications?: NotesDesIgno
     const inconnues = rangeesInconnues(api);
     if (justifications !== undefined) {
       justificationAvant = api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.justificationsDesIgnores);
-      api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.justificationsDesIgnores, JSON.stringify({ ...inconnues.notes, ...justifications }));
+      api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.justificationsDesIgnores, JSON.stringify({ ...inconnues.notes, ...Object.fromEntries(Object.entries(justifications).map(([cle, note]) => [cle, inconnues.entiere(cle, note)])) }));
     }
     api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.ignorer, JSON.stringify([...cles, ...inconnues.cles]));
     return { ecrit: true, cles };

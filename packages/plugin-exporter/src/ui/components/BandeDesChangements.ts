@@ -137,13 +137,17 @@ function ligneDe(entree: ChangementDeToken, prefixe: string, contrats: Changemen
       avant: valeur(entree.defauts.avant), apres: valeur(entree.defauts.apres) });
   }
   const mode = modeDeLaLigne(entree);
+  const avant = entree.lectures ? valeurLue(entree.lectures.avant) : lireLaValeur(entree.avant, mode, entree.champ);
+  const apres = entree.lectures ? valeurLue(entree.lectures.apres) : lireLaValeur(entree.apres, mode, entree.champ);
+  // Un renommage garde « Même valeur » sauf quand la valeur lisible change aussi : la ligne montre alors les deux, et le mode.
+  const renommeeSeulement = nature === 'renommee' && avant?.texte === apres?.texte && avant?.couleur === apres?.couleur;
+  const modeMontre = entree.mode ?? (nature === 'renommee' && !renommeeSeulement && mode !== '' ? mode : undefined);
   const ligne = creerLigneDeChangement({
     nature, signe: signeDuType((entree.apres ?? entree.avant)?.t),
     nom: enSegments(sansPrefixe(cheminDe(entree), prefixe)),
     ancienNom: entree.avant ? enSegments(sansPrefixe(entree.avant.p, prefixe)) : undefined,
-    avant: entree.lectures ? valeurLue(entree.lectures.avant) : lireLaValeur(entree.avant, mode, entree.champ),
-    apres: entree.lectures ? valeurLue(entree.lectures.apres) : lireLaValeur(entree.apres, mode, entree.champ),
-    mode: entree.extension === undefined ? entree.mode : `${entree.extension} · ${entree.mode}`,
+    ...(renommeeSeulement ? {} : { avant, apres }),
+    mode: entree.extension === undefined ? (renommeeSeulement ? undefined : modeMontre) : `${entree.extension} · ${entree.mode}`,
     champ: nomDuChamp(entree.champ, (entree.apres ?? entree.avant)?.t),
   });
   const cites = contrats?.etat === 'lu' && (nature === 'retiree' || nature === 'renommee') ? contrats.parToken[entree.avant!.p] : undefined;

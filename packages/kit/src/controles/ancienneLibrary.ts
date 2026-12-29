@@ -25,7 +25,6 @@
  * (`layout`, le thème) n'est jamais proposé, sinon C80 accuserait aussitôt la liaison corrigée. Le constat garde alors la clé et le nom du
  * remplaçant (`cleCible`, `cibleNom`, `couche`) : `proposerLesCorrections` cherche le token du composant, et la préparation crée le token qui l'aliase.
  */
-import { versOctet, versRgb8 } from '../emplois/couleur.js';
 import { natureDuChamp, REGISTRES_ARCHITECTURE } from '../referentiel/architecture.js';
 import { ECHELLES_DE_REFERENCE } from '../referentiel/reference.js';
 import { IDENTIFIANT_DES_FORMES_TOLEREES } from '../referentiel/vocabulaire.js';
@@ -33,6 +32,7 @@ import { combinaisonDuLayer, couleurDeLiaison } from './accessibilite.js';
 import { candidatDeLongueur, EGALITE_EN_PIXELS } from './candidatsDeLongueur.js';
 import { collectionDuCatalogue, collectionParCle, variableDuCatalogue, variableRetireeDeLibrary, type CatalogueDeReference, type LibrariesActives, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat, Correction } from './constat.js';
+import { memeCouleur } from './gardeDuDessin.js';
 import { liaisonSansEffet } from './liaisonsSansEffet.js';
 import { constatDuComposant, estUnePieceInterne } from './nommage.js';
 import { scopeAdmetLeChamp } from './portees.js';
@@ -145,12 +145,6 @@ function liaisonsDuReleve(releve: ReleveDeComposant): ReadonlySet<string> {
 function candidatsDuGroupe(index: Index, utilisees: ReadonlySet<string>, ancienne: string, type: VariableDuCatalogue['type']): VariableActive[] {
   return (index.parGroupe.get(groupeDe(nomSansCasseNiFamille(ancienne))) ?? []).filter((candidat) => candidat.type === type && !utilisees.has(candidat.cle));
 }
-
-const memeCouleur = (a: { r: number; g: number; b: number; a?: number }, b: { r: number; g: number; b: number; a?: number }): boolean => {
-  const [ar, ag, ab] = versRgb8(a);
-  const [br, bg, bb] = versRgb8(b);
-  return ar === br && ag === bg && ab === bb && versOctet(a.a ?? 1) === versOctet(b.a ?? 1);
-};
 
 /** La peinture que la liaison pose, lue sur le layer (ou sur le calque qu'une surcharge peint) ; `undefined` si elle ne se lit pas. */
 function couleurDuLayer(layer: LayerLu, liaison: LiaisonLue): { r: number; g: number; b: number; a: number } | undefined {

@@ -23,7 +23,7 @@ import { CLES_PARTAGEES_DE_PALETTES, COUCHES_SANS_PALETTES, SEUIL_DE_PALETTE, co
 import { CLE_RECETTE, ESPACE_PARTAGE, empreinteDuTexte, lireEtat } from '../lecture';
 import { ajouter, nomDeLaReprise, nouvellePalette, reprendreDuFichier } from '../edition';
 import { collectionLue, inventaireLu, lireLeSuiviRange, lireLesDonneesDeNommage, variableLue, variablesDUnAutreType, variablesDeLaBibliotheque, type FigmaDesBibliotheques } from '../lectureDesVariables';
-import { variablesDeLaRampe } from '../variables/bibliotheques';
+import { SANS_BIBLIOTHEQUE, variablesDeLaRampe } from '../variables/bibliotheques';
 import { memeNomFigma } from '../variables/noms';
 import { conversionDeLaReprise } from '../variables/conversion';
 import { COLLECTION_A_CREER, creerNommeur } from '../variables/nommeur';
@@ -33,6 +33,7 @@ export type { Reste } from './restaurationDesVariables';
 import { validerLaDestination, type Destination, type RefusDeDestination } from '../variables/destination';
 import { nuanceDeReference, palettesDuFichier, retrouverLaPaletteGroupee, type PaletteDuFichier, type SourceGroupee } from '../variables/detection';
 import { etatDesTokens } from '../variables/etat';
+import { variablesARemplacer } from '../variables/gestion';
 import { origineDeLaReprise, suiviDeLaReprise, suiviDeLaRepriseGroupee, variableDeLEntree, type OrigineDeLaReprise } from '../variables/reprise';
 import { cheminDeLaReprise, type EntreeDuPlan, type ModeDuPlan } from '../variables/plan';
 import { couleurPourFigma, type VariableLue } from '../variables/releve';
@@ -385,34 +386,38 @@ export type IssueDuRetraitDesVariables =
  * Retire du fichier les variables que le suivi garde pour une palette
  * supprimée, et la palette du suivi, dans une seule écriture close par un
  * seul `commitUndo` ([VAR-11]). Le sandbox relit tout : il ne retire rien
- * quand la recette rangée contient encore la palette. Une palette reprise du
- * fichier garde ses variables d'origine : seul son suivi est oublié.
+ * quand la recette rangée contient encore la palette. Une variable qu'une
+ * palette de la recette remplacera reste dans le fichier : la carte ne l'a pas
+ * annoncée (`variablesARemplacer`). Une palette reprise du fichier garde ses
+ * variables d'origine : seul son suivi est oublié.
  */
 export async function retirerLesVariables(figma: FigmaDesVariablesEcrites, demande: { readonly palette: string }): Promise<IssueDuRetraitDesVariables> {
   let retirees = 0;
   try {
-    const lire = (): IssueDuRetraitDesVariables | { readonly rangee: SuiviDesVariables; readonly suivie: PaletteSuivie } => {
+    const lire = (): IssueDuRetraitDesVariables | { readonly rangee: SuiviDesVariables; readonly suivie: PaletteSuivie; readonly recette: Recette } => {
       const rangee = lireLeSuiviRange(figma.root);
       if (suiviFutur(rangee)) return { issue: 'suivi-futur' };
       const { classement } = lireEtat(figma.root);
       if (classement.etat !== 'courante') return { issue: 'refuse' };
       if (classement.recette.palettes.some((palette) => palette.id === demande.palette)) return { issue: 'refuse' };
       const suivie = rangee.palettes[demande.palette];
-      return suivie ? { rangee, suivie } : { issue: 'retirees', retirees: 0 };
+      return suivie ? { rangee, suivie, recette: classement.recette } : { issue: 'retirees', retirees: 0 };
     };
     const avant = lire();
     if ('issue' in avant) return avant;
-    const locales = new Map((await figma.variables.getLocalVariablesAsync('COLOR')).map((variable) => [variable.id, variable]));
+    const [collections, variables] = await Promise.all([figma.variables.getLocalVariableCollectionsAsync(), figma.variables.getLocalVariablesAsync()]);
+    const locales = new Map(variables.map((variable) => [variable.id, variable]));
     // Une autre session a pu ranger une recette ou un suivi pendant l'attente : le retrait part de ce que le fichier porte maintenant.
     const lu = lire();
     if ('issue' in lu) return lu;
-    const { rangee, suivie } = lu;
+    const { rangee, suivie, recette } = lu;
+    const gardees = variablesARemplacer(recette, { ...inventaireLu(figma.root, collections, variables), bibliotheques: SANS_BIBLIOTHEQUE });
 
     let interruption: unknown;
     const restantes = { ...suivie.variables };
     if (suivie.liaison === 'destination') {
       for (const id of new Set(Object.values(suivie.variables).map((variable) => variable.id))) {
-        const variable = locales.get(id);
+        const variable = gardees.has(id) ? undefined : locales.get(id);
         try {
           if (variable) {
             variable.remove();

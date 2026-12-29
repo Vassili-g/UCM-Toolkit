@@ -2,12 +2,13 @@
  * Réunit les messages des domaines en `UiRequest` (interface vers sandbox) et
  * `PluginMessage` (sandbox vers interface). Ajouter un domaine ajoute une
  * ligne à chacune des deux tables ci-dessous, et une à la table de `code.ts`.
- * `sceau` n'a que des messages : il n'a ni demande, ni domaine de sandbox.
+ * `sceau` n'a que des messages : il n'a ni demande, ni domaine de sandbox. La
+ * recherche, la fiche d'une variable, l'accessibilité et les règles d'usage
+ * n'échangent aucun message : elles lisent le relevé et l'analyse.
  *
  * `tests/galerie.test.ts` refuse un membre de `PluginMessage` sans état de
  * galerie où le regarder.
  */
-import type { DemandeDAccessibilite, MessageDAccessibilite } from './accessibilite';
 import type { DemandeDAnalyse, MessageDAnalyse } from './analyse';
 import type { DemandeDArbre, MessageDArbre } from './arbre';
 import type { DemandeDeBibliotheque, MessageDeBibliotheque } from './bibliotheque';
@@ -15,14 +16,11 @@ import type { DemandeDeCommun, MessageDeCommun } from './commun';
 import type { DemandeDeComposant, MessageDeComposant } from './composant';
 import type { DemandeDeConfiguration, MessageDeConfiguration } from './configuration';
 import type { DemandeDeCorrections, MessageDeCorrections } from './corrections';
-import type { DemandeDeFiche, MessageDeFiche } from './fiche';
 import type { DemandeDIgnores, MessageDIgnores } from './ignores';
 import type { DemandeDeNomenclature, MessageDeNomenclature } from './nomenclature';
 import type { DemandeDePreparation, MessageDePreparation } from './preparation';
 import type { DemandeDeQuestions, MessageDeQuestions } from './questions';
-import type { DemandeDeRecherche, MessageDeRecherche } from './recherche';
 import type { DemandeDeRapport, MessageDeRapport } from './rapport';
-import type { DemandeDeRegles, MessageDeRegles } from './regles';
 import type { MessageDuSceau } from './sceau';
 import type { DemandeDeStructure, MessageDeStructure } from './structure';
 
@@ -32,8 +30,6 @@ export type { IdentiteDAnalyse, SujetSelectionne } from './commun';
 export interface DemandesParDomaine {
   commun: DemandeDeCommun;
   arbre: DemandeDArbre;
-  recherche: DemandeDeRecherche;
-  fiche: DemandeDeFiche;
   bibliotheque: DemandeDeBibliotheque;
   nomenclature: DemandeDeNomenclature;
   structure: DemandeDeStructure;
@@ -42,8 +38,6 @@ export interface DemandesParDomaine {
   corrections: DemandeDeCorrections;
   questions: DemandeDeQuestions;
   ignores: DemandeDIgnores;
-  accessibilite: DemandeDAccessibilite;
-  regles: DemandeDeRegles;
   preparation: DemandeDePreparation;
   configuration: DemandeDeConfiguration;
   rapport: DemandeDeRapport;
@@ -53,8 +47,6 @@ export interface DemandesParDomaine {
 export interface MessagesParDomaine {
   commun: MessageDeCommun;
   arbre: MessageDArbre;
-  recherche: MessageDeRecherche;
-  fiche: MessageDeFiche;
   bibliotheque: MessageDeBibliotheque;
   nomenclature: MessageDeNomenclature;
   structure: MessageDeStructure;
@@ -63,8 +55,6 @@ export interface MessagesParDomaine {
   corrections: MessageDeCorrections;
   questions: MessageDeQuestions;
   ignores: MessageDIgnores;
-  accessibilite: MessageDAccessibilite;
-  regles: MessageDeRegles;
   preparation: MessageDePreparation;
   configuration: MessageDeConfiguration;
   rapport: MessageDeRapport;

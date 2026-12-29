@@ -20,7 +20,7 @@ export interface ReponseDonnee {
 
 const FAITS_DU_CAS: Readonly<Record<string, readonly string[]>> = {
   'alias-entre-groupes': ['collection', 'groupe', 'autreGroupe', 'sorte'],
-  'mode-croise': ['collection', 'cibles', 'sorte'],
+  'mode-croise': ['collection', 'cibles', 'sorte', 'dossiersAttendus'],
   'alias-attendu': ['collection', 'cibles', 'sorte', 'modes', 'modesAilleurs', 'memeQueLesAutresModes'],
 };
 

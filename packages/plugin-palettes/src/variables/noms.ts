@@ -4,7 +4,7 @@
  * `normalizeName`, lue par `packages/plugin-socle` : le chemin d'une
  * variable écrite ici s'exporte sans surprise par UCM Exporter. Pur.
  */
-import type { Palette, Recette } from 'ucm-couleur';
+import { intensitesDe, type Palette, type Recette } from 'ucm-couleur';
 import { cheminCitable, tokenCssVariable } from '@ucm-kit/core/format';
 
 /** Deux noms de Figma désignent la même variable quand ils ne diffèrent que par la casse : Figma ne distingue pas `Grass` de `grass` dans une collection. */
@@ -37,19 +37,25 @@ export interface SegmentDePalette {
  * son identifiant en suffixe, et de nouveau tant que le segment suffixé est
  * déjà pris (une palette nommée `Bleu-p-0000000c` occupe le premier suffixe de
  * `Bleu`). « Au même segment » se juge sur le nom CSS du segment
- * (`tokenCssVariable`), la projection que lit la feuille des tokens.
+ * (`tokenCssVariable`), la projection que lit la feuille des tokens. Une
+ * palette à deux intensités prend aussi le nom de chacune : `Gris` écrit
+ * `gris-soft-…`, comme une palette à une intensité nommée `Gris Soft`.
  */
 export function segmentsDesPalettes(recette: Pick<Recette, 'palettes'>): Map<string, SegmentDePalette> {
   const pris = new Set<string>();
+  const debutsPris = new Set<string>();
   const segments = new Map<string, SegmentDePalette>();
   for (const palette of recette.palettes) {
     const propre = segmentDuNom(palette.nom ?? '') || palette.id;
     // Deux noms qui donnent le même nom CSS (casse, accents, `_` ou espace) se rejoignent dans `tokens.css`, que `ucm tokens css` refuse alors en entier : ils comptent pour le même segment.
-    const suffixe = pris.has(tokenCssVariable(propre));
+    const debutsDe = (segment: string): string[] => intensitesDe(palette).map((intensite) => tokenCssVariable(intensite === 'unique' ? segment : `${segment}-${intensite}`));
+    const estPris = (segment: string): boolean => pris.has(tokenCssVariable(segment)) || debutsDe(segment).some((debut) => debutsPris.has(debut));
+    const suffixe = estPris(propre);
     let segment = propre;
     // Chaque tour allonge le segment : la boucle s'arrête dès qu'un nom CSS est libre.
-    while (pris.has(tokenCssVariable(segment))) segment = `${segment}-${palette.id}`;
+    while (estPris(segment)) segment = `${segment}-${palette.id}`;
     pris.add(tokenCssVariable(segment));
+    for (const debut of debutsDe(segment)) debutsPris.add(debut);
     segments.set(palette.id, { segment, suffixe });
   }
   return segments;

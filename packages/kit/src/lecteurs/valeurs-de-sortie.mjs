@@ -22,12 +22,12 @@ const estObjet = (valeur) => typeof valeur === "object" && valeur !== null && !A
 function hexaDeCouleur(couleur, chemin) {
   if (!estObjet(couleur)) return { detail: `La couleur de « ${chemin} » est illisible.` };
   if (couleur.colorSpace !== "srgb") return { detail: `La couleur de « ${chemin} » utilise l'espace « ${String(couleur.colorSpace)} » au lieu de sRGB.` };
-  const { components, alpha = 1 } = couleur;
-  if (!Array.isArray(components) || components.length < 3) return { detail: `La couleur de « ${chemin} » est incomplète.` };
-  const trois = components.slice(0, 3);
-  if (!trois.every((c) => typeof c === "number" && c >= 0 && c <= 1)) return { detail: `La couleur de « ${chemin} » a une composante hors de 0 à 1.` };
+  const { components, alpha } = couleur;
+  // La forme que `valeurDuToken` lit : trois composantes et `alpha` écrit. Un autre fichier recevrait une réponse différente selon la commande.
+  if (!Array.isArray(components) || components.length !== 3 || alpha === undefined) return { detail: `La couleur de « ${chemin} » est incomplète.` };
+  if (!components.every((c) => typeof c === "number" && c >= 0 && c <= 1)) return { detail: `La couleur de « ${chemin} » a une composante hors de 0 à 1.` };
   if (typeof alpha !== "number" || !(alpha >= 0 && alpha <= 1)) return { detail: `L'opacité de la couleur de « ${chemin} » est hors de 0 à 100 %.` };
-  const [r, g, b] = trois;
+  const [r, g, b] = components;
   return { valeur: hexaDeFigma({ r, g, b, a: alpha }, { alpha: true }).toLowerCase() };
 }
 

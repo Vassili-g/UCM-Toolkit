@@ -103,6 +103,12 @@ test('les états tolérés gardent le déclencheur et la priorité de l’export
   assert.equal(termeRetenu(REGISTRE_ETATS, 'HOVER'), undefined);
 });
 
+test('chaque écriture du registre des états a un sélecteur et un rang, et aucune autre', () => {
+  const ecritures = REGISTRE_ETATS.termes.flatMap((terme) => [terme.id, ...(terme.toleres ?? [])]).sort();
+  assert.deepEqual(Object.keys(STATE_SELECTORS).sort(), ecritures);
+  assert.deepEqual([...STATE_PRECEDENCE].sort(), ecritures);
+});
+
 test('`unselected` est un terme validé des états, `selected-false` sa forme tolérée, et ni l’un ni l’autre ne revient à `default`', () => {
   assert.equal(termeRetenu(REGISTRE_ETATS, 'unselected')?.id, 'unselected');
   assert.equal(termeRetenu(REGISTRE_ETATS, 'selected-false')?.id, 'unselected');

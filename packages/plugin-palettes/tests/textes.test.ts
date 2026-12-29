@@ -23,7 +23,6 @@ import {
   garantiesManqueesDeLaReference,
   etatDeLaFicheEcrit,
   etatDeLaPlancheEcrit,
-  bilanDeLEtat,
   planchesDeLaPage,
   synchroniseIlYA,
   mettreAJourNCouleurs,
@@ -389,12 +388,7 @@ test('[UI-26] la ligne « Planche » et la pastille d’une fiche disent leur é
   assert.deepEqual((['modifiee', 'a-mettre-a-jour', 'pas-encore', 'synchronisee'] as const).map(etatDeLaFicheEcrit), ['Modifiée dans Figma', 'À mettre à jour', 'Pas encore sur Figma', 'Synchronisée']);
 });
 
-test('[UI-24] le bilan accorde chaque compte, et la synchronisation se dit en durée relative', () => {
-  assert.equal(bilanDeLEtat('synchronisee', 1), '1 synchronisée');
-  assert.equal(bilanDeLEtat('synchronisee', 2), '2 synchronisées');
-  assert.equal(bilanDeLEtat('modifiee', 2), '2 modifiées dans Figma');
-  assert.equal(bilanDeLEtat('a-mettre-a-jour', 1), '1 à mettre à jour');
-  assert.equal(bilanDeLEtat('pas-encore', 3), '3 pas encore sur Figma');
+test('[UI-24] la synchronisation se dit en durée relative', () => {
   assert.deepEqual([0, 59, 60, 3599, 3600, 7300].map(synchroniseIlYA), ['Synchronisé à l’instant', 'Synchronisé à l’instant', 'Synchronisé il y a 1 min', 'Synchronisé il y a 59 min', 'Synchronisé il y a 1 h', 'Synchronisé il y a 2 h']);
   assert.deepEqual([0, 1, 2].map(planchesDeLaPage), ['', '1 planche', '2 planches']);
 });

@@ -1,4 +1,4 @@
-/** L'aiguillage du sandbox : chaque type de demande a un seul domaine, les souches répondent `non-construit`, la péremption suit N1. */
+/** L'aiguillage du sandbox : chaque type de demande a un seul domaine, la péremption suit N1. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,7 +10,6 @@ import { dispositionDeLOuverture, origineDeLaSelection, retenirLaSelectionDuPlug
 import { analyseCourante, commencerUneAnalyse, oublierLAnalyse, perimerApresUneEcriture, surChangementDuDocument, surSelection } from '../src/sandbox/analyse';
 import type { Contexte } from '../src/sandbox/contexte';
 import { DOMAINES, tableDesTypes } from '../src/sandbox/index';
-import { souche } from '../src/sandbox/souche';
 import type { PluginMessage } from '../src/messages';
 
 const racine = path.resolve(__dirname, '..');
@@ -18,10 +17,10 @@ const messages = (fichier: string) => fs.readFileSync(path.join(racine, 'src', '
 
 /** Le nom de l'union de demandes de chaque domaine, lu dans son fichier de messages. */
 const UNIONS: Readonly<Record<string, string>> = {
-  commun: 'DemandeDeCommun', arbre: 'DemandeDArbre', recherche: 'DemandeDeRecherche', fiche: 'DemandeDeFiche', bibliotheque: 'DemandeDeBibliotheque',
+  commun: 'DemandeDeCommun', arbre: 'DemandeDArbre', bibliotheque: 'DemandeDeBibliotheque',
   nomenclature: 'DemandeDeNomenclature', structure: 'DemandeDeStructure', composant: 'DemandeDeComposant', analyse: 'DemandeDAnalyse',
-  corrections: 'DemandeDeCorrections', questions: 'DemandeDeQuestions', ignores: 'DemandeDIgnores', accessibilite: 'DemandeDAccessibilite',
-  regles: 'DemandeDeRegles', preparation: 'DemandeDePreparation', configuration: 'DemandeDeConfiguration', rapport: 'DemandeDeRapport',
+  corrections: 'DemandeDeCorrections', questions: 'DemandeDeQuestions', ignores: 'DemandeDIgnores',
+  preparation: 'DemandeDePreparation', configuration: 'DemandeDeConfiguration', rapport: 'DemandeDeRapport',
 };
 
 function contexteDeTest(): { contexte: Contexte; envoyes: PluginMessage[]; abonnements: number[] } {
@@ -52,12 +51,6 @@ test('aucun type de demande n’appartient à deux domaines', () => {
   assert.equal(table.get('analyser'), 'analyse');
   assert.equal(table.get('resize'), 'commun');
   assert.throws(() => tableDesTypes({ a: { TYPES: ['x'] }, b: { TYPES: ['x'] } }), /x.*a.*b/);
-});
-
-test('une souche répond non-construit, sans rien écrire', async () => {
-  const { contexte, envoyes } = contexteDeTest();
-  await souche<never>('essai')({} as never, contexte);
-  assert.deepEqual(envoyes, [{ type: 'non-construit', domaine: 'essai' }]);
 });
 
 test('le mode d’ouverture suit le sujet de la sélection', () => {

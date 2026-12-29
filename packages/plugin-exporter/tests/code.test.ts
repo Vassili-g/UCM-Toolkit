@@ -18,7 +18,7 @@ import * as pointsGardes from '../src/pointsGardes';
 import type { PointsDuMoteur } from 'ucm-plugin-socle/src/composant/contract/cleDUnConstatDuMoteur';
 import { constatsIdentifiesDuMoteur } from 'ucm-plugin-socle/src/composant/contract/cleDUnConstatDuMoteur';
 import * as inventaires from 'ucm-plugin-socle/src/composant/analyse/inventaires';
-import { refusDuComposantSupprime } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
+import { refusDuComposantSupprime, refuserLaPieceSeule } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
 import { extractRules } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import { TEXTES } from '../src/ui/textes';
 import * as protocoles from '@ucm-kit/core/protocoles';
@@ -277,7 +277,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
       analyserLeComposant: async (annoncer: unknown, options: { respirer: () => Promise<void> }) => ({
         etat: 'complete', export: await handler(annoncer, options), interne: interne.actuel,
       }),
-      exporterLeContratSelectionne: handler,
+      refuserLaPieceSeule,
       getSelectedComponent: () => runtime.currentPage.selection[0],
       refusDuComposantSupprime,
       ETAPES_DE_L_ANALYSE: [{ nom: 'regles', poids: 1 }, { nom: 'structure', poids: 1 }],
@@ -4762,3 +4762,21 @@ test('un composant B sélectionné pendant une création refusée est analysé a
   }
   assert.equal(h.appels.composantsAnalyses.at(-1), b, 'B, sélectionné, doit être analysé une fois la création finie');
 });
+
+for (const connecte of [true, false]) {
+  test(`une retouche suivie de Publier avant la relance demande de publier après la nouvelle analyse (dépôt : ${connecte})`, async () => {
+    const composant = selectionDe('a');
+    const h = ouvrir([composant]);
+    if (connecte) h.connecter();
+    await h.envoyer({ type: 'analyser-composant', operation: 1 });
+    const verdict = h.messages.filter((m) => m.type === 'verdict').at(-1) as { action?: string } | undefined;
+    assert.ok(verdict?.action, 'le pied propose une sortie après l’analyse');
+    h.retoucher({ id: 'fond', parent: { id: 'variant', parent: composant } });
+    for (let i = 0; i < 5; i += 1) await tourner();
+    const avantPublier = h.messages.length;
+    await h.envoyer({ type: 'publier', genre: 'component', operation: 2, composantId: 'a' });
+    const textes = h.messages.slice(avantPublier).map((m) => (m as { text?: string }).text);
+    assert.equal(h.appels.publications, 0, 'rien ne part sur un dessin retouché');
+    assert.ok(textes.includes(TEXTES.publication.composantModifie), JSON.stringify(textes));
+  });
+}

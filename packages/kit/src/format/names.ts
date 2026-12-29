@@ -162,7 +162,7 @@ export const PREFIXE_DES_INTERMEDIAIRES = '--ucm-x-';
  * Vrai pour la valeur d'axe d'états qui devient la prop publique `disabled`.
  *
  * La lecture est celle du registre des états (`REGISTRE_ETATS`) : son identifiant et ses formes tolérées, comparés par forme
- * reconnue comme partout ailleurs. Aucun module de `referentiel/` n'importe `names.ts` : l'import ne forme pas de cycle.
+ * reconnue comme partout ailleurs. `reconnaissance.ts` et `vocabulaire.ts` ne doivent pas importer `names.ts`, même par `layers.ts` qui l'importe : l'import formerait un cycle.
  *
  * Unique autorité sur cette orthographe : le modèle des props la consulte pour
  * fabriquer la prop, l'échantillon pour dire qu'une dépendance la porte, et le

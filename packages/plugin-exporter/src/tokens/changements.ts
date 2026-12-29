@@ -102,23 +102,18 @@ function hexadecimal(document: DocumentDeTokens, valeur: unknown, contexte: Reco
   return hexa.length === 7 ? `${hexa}FF` : hexa;
 }
 
-const LONGUEUR_MAXIMALE_D_UNE_LECTURE = 24;
-
-/** La valeur d'un token comme la liste la lit : un alias en `@chemin`, un nombre, un mot, une dimension sans `px` ; `undefined` sinon. */
+/** La valeur d'un token comme la liste la lit, entière : un alias en `@chemin`, un nombre, un mot, une dimension sans `px` ; `undefined` sinon. Coupée, deux valeurs longues qui commencent pareil se liraient de la même façon. */
 function lectureDeLaValeur(valeur: unknown): string | undefined {
   const reference = cheminDeReference(valeur);
-  // Un alias garde son chemin entier : deux chemins longs qui commencent pareil se liraient sinon de la même façon.
   if (reference !== null) return `@${reference}`;
-  let lecture: string | undefined;
   // Un texte qui commence par « @ » double ce signe : la bande le lirait sinon comme un alias.
-  if (typeof valeur === 'string' && valeur.startsWith('@')) lecture = `@${valeur}`;
-  else if (typeof valeur === 'number' || typeof valeur === 'boolean' || typeof valeur === 'string') lecture = String(valeur);
-  else if (valeur !== null && typeof valeur === 'object' && 'value' in valeur && 'unit' in valeur) {
+  if (typeof valeur === 'string' && valeur.startsWith('@')) return `@${valeur}`;
+  if (typeof valeur === 'number' || typeof valeur === 'boolean' || typeof valeur === 'string') return String(valeur);
+  if (valeur !== null && typeof valeur === 'object' && 'value' in valeur && 'unit' in valeur) {
     const { value, unit } = valeur as { value: unknown; unit: unknown };
-    if (typeof value === 'number' && typeof unit === 'string') lecture = unit === 'px' ? String(value) : `${value}${unit}`;
+    if (typeof value === 'number' && typeof unit === 'string') return unit === 'px' ? String(value) : `${value}${unit}`;
   }
-  if (lecture === undefined || lecture.length <= LONGUEUR_MAXIMALE_D_UNE_LECTURE) return lecture;
-  return `${lecture.slice(0, LONGUEUR_MAXIMALE_D_UNE_LECTURE - 1)}…`;
+  return undefined;
 }
 
 function champsDuCompose(valeur: unknown): NonNullable<FeuilleAplatie['c']>[string] {
@@ -202,8 +197,35 @@ function reglagesChanges({ r: avant }: FeuilleAplatie, { r: apres }: FeuilleApla
   return [...new Set([...Object.keys(avant), ...Object.keys(apres)])].filter((champ) => avant[champ]?.v !== apres[champ]?.v);
 }
 
+/** Le mode par défaut de la collection qui porte la feuille ; `undefined` sans mode déclaré. */
+function modeParDefautDe({ m }: TokensAplatis, { p }: FeuilleAplatie): string | undefined {
+  const prefixe = Object.keys(m ?? {}).filter((nom) => p.startsWith(`${nom}.`)).sort((a, b) => b.length - a.length)[0];
+  return prefixe === undefined ? undefined : m![prefixe][0];
+}
+
+/**
+ * Une collection à un seul mode range ses valeurs sans nom de mode. Face à la même collection à plusieurs modes, cette valeur est celle du
+ * mode par défaut : elle prend son nom, et seuls les modes ajoutés ou retirés restent sans vis-à-vis.
+ */
+function nommerLeModeUnique(feuille: FeuilleAplatie, autre: FeuilleAplatie, document: TokensAplatis): FeuilleAplatie {
+  const defaut = modeParDefautDe(document, autre);
+  if (defaut === undefined || !Object.keys(feuille.v).every((mode) => mode === '') || Object.prototype.hasOwnProperty.call(autre.v, '')) return feuille;
+  const nommer = <T>(parMode: Record<string, T> | undefined) => (parMode && '' in parMode ? { [defaut]: parMode[''] } : parMode);
+  const { h, a, c } = feuille;
+  return { ...feuille, v: nommer(feuille.v)!, ...(h ? { h: nommer(h) } : {}), ...(a ? { a: nommer(a) } : {}), ...(c ? { c: nommer(c) } : {}) };
+}
+
+const modesChanges = (avant: FeuilleAplatie, apres: FeuilleAplatie): string[] =>
+  [...new Set([...Object.keys(avant.v), ...Object.keys(apres.v)])].filter((mode) => avant.v[mode] !== apres.v[mode]);
+
+/** Les modes à montrer un par un : ceux qui changent, dès que l'un d'eux est ajouté, retiré ou renommé. Vide quand les deux côtés ont les mêmes modes. */
+function modesSansVisAVis(avant: FeuilleAplatie, apres: FeuilleAplatie): string[] {
+  const modes = modesChanges(avant, apres);
+  return modes.some((mode) => propre(avant.v, mode) === undefined || propre(apres.v, mode) === undefined) ? modes.filter((mode) => mode !== '') : [];
+}
+
 function ecarts(avant: FeuilleAplatie, apres: FeuilleAplatie): { modifiee: boolean; mode?: string } {
-  const modes = [...new Set([...Object.keys(avant.v), ...Object.keys(apres.v)])].filter((mode) => avant.v[mode] !== apres.v[mode]);
+  const modes = modesChanges(avant, apres);
   const autres = avant.t !== apres.t || avant.o !== apres.o || avant.d !== apres.d || avant.e !== apres.e
     || reglagesChanges(avant, apres).length > 0;
   return {
@@ -263,15 +285,18 @@ export function comparerLesTokens(ancien: TokensAplatis, nouveau: TokensAplatis)
   const sansId = new Map(ancien.f.filter((feuille) => feuille.i === undefined).map((feuille) => [feuille.p, feuille]));
   const restantes = new Set(ancien.f);
   const changements: ChangementDeToken[] = [];
-  for (const apres of nouveau.f) {
-    const avant = (apres.i === undefined ? undefined : parId.get(apres.i)) ?? sansId.get(apres.p);
-    if (avant === undefined || !restantes.has(avant)) {
-      changements.push({ nature: 'nouvelle', apres });
+  for (const publiee of nouveau.f) {
+    const connue = (publiee.i === undefined ? undefined : parId.get(publiee.i)) ?? sansId.get(publiee.p);
+    if (connue === undefined || !restantes.has(connue)) {
+      changements.push({ nature: 'nouvelle', apres: publiee });
       continue;
     }
-    restantes.delete(avant);
+    restantes.delete(connue);
+    const avant = nommerLeModeUnique(connue, publiee, nouveau);
+    const apres = nommerLeModeUnique(publiee, connue, ancien);
     const changement = ecarts(avant, apres);
-    if (avant.p !== apres.p) changements.push({ nature: 'renommee', avant, apres, ...changement });
+    const parMode = modesSansVisAVis(avant, apres);
+    if (avant.p !== apres.p) changements.push({ nature: 'renommee', avant, apres, ...changement, ...(parMode.length > 0 ? { mode: parMode[0] } : {}) });
     else if (changement.modifiee) {
       const lignes: ChangementDeToken[] = [];
       if (avant.c && apres.c) {
@@ -291,6 +316,7 @@ export function comparerLesTokens(ancien: TokensAplatis, nouveau: TokensAplatis)
       // Les surcharges ont leurs lignes : la ligne de la variable ne reste que si autre chose change.
       const horsSurcharges = surcharges.length ? ecarts({ ...avant, e: undefined }, { ...apres, e: undefined }) : changement;
       if (lignes.length) changements.push(...lignes);
+      else if (parMode.length > 0) changements.push(...parMode.map((mode): ChangementDeToken => ({ nature: 'modifiee', avant, apres, modifiee: true, mode })));
       else if (horsSurcharges.modifiee) changements.push({ nature: 'modifiee', avant, apres, ...horsSurcharges });
       changements.push(...surcharges);
     }

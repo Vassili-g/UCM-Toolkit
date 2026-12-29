@@ -478,3 +478,26 @@ test('une règle relue garde le tag que son calque affiche, pas celui de la sect
   assert.equal(apres[1].maitre, maitreDeBoolean);
   assert.equal(texteDe(apres[1], 'prop'), 'flag');
 });
+
+// Régression de l'audit contrat-assemblage-publication-017 : un retrait refusé après un retrait réussi ne fait pas disparaître le texte rédigé.
+test('un retrait refusé après un retrait réussi ne fait pas disparaître le texte rédigé de size.sm', async () => {
+  installer();
+  const TEXTE_SM = 'Petit bouton rédigé par le designer';
+  const { conteneur, instances } = conteneurAvec({ prop: ['size.sm'], boolean: ['disabled'] }, { 'size.sm': TEXTE_SM });
+  const [anciennePropriete, ancienBooleen] = instances;
+  let retraitsDeLAncienneProp = 0;
+  const retirerProp = anciennePropriete.remove as () => void;
+  anciennePropriete.remove = () => { retraitsDeLAncienneProp += 1; retirerProp(); };
+  ancienBooleen.remove = () => { throw new Error('Retrait refusé par Figma.'); };
+
+  let erreur: unknown = null;
+  try {
+    await ajouterLesRegles(conteneur as never, modele({ prop: ['size.md'], boolean: ['loading'] }), sources(), () => {});
+  } catch (e) { erreur = e; }
+
+  assert.ok(erreur instanceof Error, 'le retrait refusé doit remonter');
+  assert.equal(retraitsDeLAncienneProp, 1, 'le scénario suppose que l’ancienne section @prop a été retirée avant le refus');
+  const textes = (conteneur.findAll as (t: (n: Faux) => boolean) => Faux[])((n) => n.type === 'TEXT' && n.name === 'content').map((n) => n.characters as string);
+  assert.ok(textes.includes(TEXTE_SM),
+    `le texte de size.sm a disparu du conteneur alors que le message dit « ${(erreur as Error).message} » ; textes restants : ${textes.join(' | ')}`);
+});

@@ -23,7 +23,6 @@ import {
   proximiteDePalettes,
   rampeDe,
   rampesDe,
-  rangsDesVariables,
   recetteParDefaut,
   rgb8VersOklch,
   severiteDeLAlerte,
@@ -47,19 +46,6 @@ test('[VER-08] profils confondus : sonne à partir de trois nuances, avec la mes
   assert.ok(alerte.crans.length >= 3);
   for (const confusion of alerte.crans) assert.ok(confusion.distance < alerte.seuil);
   assert.equal(alerte.seuil, 0.02);
-});
-
-test('[VER-11] profils confondus : ne regarde que les crans que les variables de palette visent, dans le sens de chaque mode', () => {
-  const recette = recetteParDefaut();
-  const crans = (r: typeof recette) => rangsDesVariables(r).map((rang) => r.crans[rang]);
-  // Le 50 est visé par surface/subtle, le 400 et le 950 par les surfaces du Dark.
-  const tous = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
-  assert.deepEqual(crans(recette), tous);
-  assert.deepEqual(crans({ ...recette, texteDesBoutons: { light: 'noir', dark: 'noir' } }), tous);
-  assert.deepEqual(crans({ ...recette, texteDesBoutons: { light: 'blanc', dark: 'blanc' } }), tous);
-  // Une liste sans 500 n'en a pas.
-  const sans500 = { ...recette, texteDesBoutons: { light: 'noir' as const, dark: 'noir' as const }, crans: recette.crans.filter((cran) => cran !== 500) };
-  assert.deepEqual(crans(sans500), [50, 100, 200, 300, 400, 600, 700, 800, 900, 950]);
 });
 
 /** Une palette de cette référence aux parts du designer, dans la recette par défaut. */

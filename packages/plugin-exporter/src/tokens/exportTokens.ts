@@ -42,6 +42,7 @@ import {
   tokenCssVariable,
 } from '@ucm-kit/core/format';
 import { hexaDeFigma } from '@ucm-kit/core/emplois';
+import { canoniser } from '@ucm-kit/core/protocoles';
 import { cheminDeReference, entreeAliasOpacite, indexerTokensDtcg, refusDesNomsCss, valeurDansLeContexte } from '@ucm-kit/core/lecteurs/navigateur';
 import { famillesDeTokens } from './familles';
 import type { LiaisonsDeTextStyles } from './familles';
@@ -393,13 +394,9 @@ type Chaine = {
   echecs: EchecDeChaine[];
 };
 
-/** Une valeur écrite d'une seule façon, quel que soit l'ordre de ses clés. */
+/** Une valeur écrite d'une seule façon, quel que soit l'ordre de ses clés : le texte canonique du kit, `undefined` compris. */
 export function canonique(valeur: unknown): string {
-  if (Array.isArray(valeur)) return `[${valeur.map(canonique).join(',')}]`;
-  if (valeur && typeof valeur === 'object') {
-    return `{${Object.keys(valeur).sort().map((cle) => `${JSON.stringify(cle)}:${canonique((valeur as Record<string, unknown>)[cle])}`).join(',')}}`;
-  }
-  return JSON.stringify(valeur) ?? 'undefined';
+  return canoniser(valeur) ?? 'undefined';
 }
 
 /**
@@ -636,14 +633,6 @@ function resolveRoot(variable: Variable, ctx: ExportContext): Variable {
   return current;
 }
 
-/** Point d'entrée de la commande : exporte toutes les variables locales en DTCG. */
-/**
- * Construit un token DTCG :
- * - valeur directe → littérale (hex, px, nombre…) ;
- * - alias → référence `"{chemin.cible}"`, jamais la valeur résolue ;
- * - collection multi-mode (ex. Brand Tokens, 1 mode = 1 marque) → tous les
- *   modes sous `$extensions["com.ucm.modes"]`, rien n'est perdu.
- */
 /**
  * Le type d'une feuille, et la précédence entre les deux décisions prises sur
  * des variables `STRING`.
@@ -664,6 +653,13 @@ function typeDeFeuille(
   return dtcgType(root.resolvedType, rootPath, root.scopes);
 }
 
+/**
+ * Construit un token DTCG :
+ * - valeur directe → littérale (hex, px, nombre…) ;
+ * - alias → référence `"{chemin.cible}"`, jamais la valeur résolue ;
+ * - collection multi-mode (ex. Brand Tokens, 1 mode = 1 marque) → tous les
+ *   modes sous `$extensions["com.ucm.modes"]`, rien n'est perdu.
+ */
 export function buildLeaf(
   variable: Variable,
   collection: VariableCollection,
@@ -2159,14 +2155,11 @@ function modesPerdus(
   const pertes = new Map<string, PerteDeModes>();
   if (!choix && lecture.variablesDistantes.length === 0) return pertes;
   const memoire = completDeLaLecture(lecture);
-  const { complet, indexComplet: indexCompletGarde, lireComplet, variablesCompletes } = memoire;
+  const { complet, indexComplet, lireComplet, variablesCompletes } = memoire;
   const reduit = JSON.parse(filtre.content);
-  type Feuille = FeuilleDeLecture;
-  const axesDe = axesDeDocument;
-  const axesComplets = axesDe(complet);
-  const axesFiltres = axesDe(reduit);
-  const indexComplet = indexCompletGarde;
-  const indexFiltre = indexerTokensDtcg(reduit) as Map<string, Feuille>;
+  const axesComplets = axesDeDocument(complet);
+  const axesFiltres = axesDeDocument(reduit);
+  const indexFiltre = indexerTokensDtcg(reduit) as Map<string, FeuilleDeLecture>;
   const contexteFiltre = (contexte: Record<string, string>) => Object.fromEntries(Object.entries(contexte).filter(([cle, valeur]) => {
     for (const [nom, axe] of Object.entries(axesFiltres)) {
       if (cle === nom) return axe.modes.includes(valeur);
@@ -2248,7 +2241,8 @@ function modesPerdus(
         const modePerdu = !declarationFiltree?.modes.includes(mode) || lienPerdu;
         const extensionPerdue = extension !== undefined && (!Object.prototype.hasOwnProperty.call(declarationFiltree?.extensions ?? {}, extension) || lienPerdu);
         if (!(modePerdu && mode !== repli) && !extensionPerdue) continue;
-        const contexteDeBase = { ...contexte, [axeCible]: repli, [axeDesExtensions(axeCible)]: MODE_DE_BASE };
+        // Seule l'extension est perdue : la comparaison garde le mode du contexte, que le fichier publie encore.
+        const contexteDeBase = { ...contexte, [axeCible]: modePerdu ? repli : mode, [axeDesExtensions(axeCible)]: MODE_DE_BASE };
         if (memesValeurs(lireComplet(dependance, contexte).valeur, lireComplet(dependance, contexteDeBase).valeur)) continue;
         ecart.collections.add(collection.id);
         const cibles = ecart.cibles.get(collection.id) ?? new Set<Variable>();

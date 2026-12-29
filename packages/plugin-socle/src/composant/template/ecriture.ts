@@ -329,19 +329,6 @@ async function remplirUneSection(
   return instance;
 }
 
-/** Pose une section entière, remplie hors de l'arbre, puis rangée d'un geste. */
-async function poserUneSection(
-  section: SectionDeModele,
-  conteneur: InstanceNode,
-  sources: SourcesDeCreation,
-  enAttente: Set<SceneNode>,
-): Promise<void> {
-  const instance = await remplirUneSection(section, sources, enAttente);
-  (await slotFrais(conteneur, SLOT_DES_SECTIONS)).appendChild(instance);
-  enAttente.delete(instance);
-  etirer(await slotFrais(conteneur, SLOT_DES_SECTIONS));
-}
-
 /** La page qui porte ce node, ou `null` quand sa chaîne de parents ne s'y rend pas. */
 function pageDuNode(node: BaseNode): PageNode | null {
   let courant: BaseNode | null = node;
@@ -767,7 +754,7 @@ function tagDeLaRegle(regle: InstanceNode, parDefaut: RuleTag): RuleTag {
 /** Une section prête, hors de l'arbre : elle remplace l'ancienne section du tag, ou s'ajoute. */
 type SectionPrete = { tag: RuleTag; instance: InstanceNode; remplace: boolean; recopie: string };
 /** Une section remplacée : son id, et le contenu que la section neuve a recopié. */
-type SectionRemplacee = { id: string; recopie: string };
+type SectionRemplacee = { id: string; recopie: string; neuve: string };
 
 /**
  * Identités, ordre et textes relus sans attente avant chaque remplacement. Une coquille (`removed`) est sautée sans être parcourue :
@@ -845,7 +832,7 @@ async function rangerLaSection(
     if (relu.removed || signatureDuConteneur(relu) !== apresInsertion) throw new ObjetChange();
     const aRetirer = slotDe(relu, SLOT_DES_SECTIONS)!.children.find((enfant) => enfant.id === ancienne.id && !enfant.removed);
     if (!aRetirer) throw new ObjetChange();
-    anciennes.push({ id: aRetirer.id, recopie: prete.recopie });
+    anciennes.push({ id: aRetirer.id, recopie: prete.recopie, neuve: enfants[rang].id });
   }
   const relus = (await slotFrais(conteneur, SLOT_DES_SECTIONS)).children;
   const rangee = relus[sectionRangee(relus, idHorsDeLArbre, place)];
@@ -952,6 +939,9 @@ export async function ajouterLesRegles(
     if (erreur instanceof ObjetChange && !signature.ecrit) throw erreur;
     for (const id of rangees) {
       try {
+        // Une ancienne section déjà retirée n'a plus que sa version neuve : la retirer effacerait les règles rédigées.
+        const remplacee = anciennes.find(({ neuve }) => neuve === id);
+        if (remplacee && !(await slotFrais(conteneur, SLOT_DES_SECTIONS)).children.some((n) => !n.removed && n.id === remplacee.id)) continue;
         (await figma.getNodeByIdAsync(id))?.remove();
       } catch {
         // Une section déjà partie : le résultat voulu est atteint.

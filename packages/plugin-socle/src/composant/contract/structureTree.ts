@@ -16,7 +16,7 @@
  */
 import { variableAliases } from '../variables';
 import { porteDesEffets } from './effectStyles';
-import { getAllNodes, getAllNodesParEtapes } from './exportableNodes';
+import { getAllNodes, getAllNodesParEtapes, porteUnePeintureLiee } from './exportableNodes';
 import type { ComposedInstances } from './exportableNodes';
 import { estUnTrace, getBinding } from './nodeBindings';
 import { assignSlots, assignSlotsParEtapes, isIconLayer } from './slotNames';
@@ -80,6 +80,7 @@ export function carriesContractInformation(
   if (estUnCalqueTexte(node)) return true;
   if (isIconLayer(node, iconNames)) return true;
   if (porteDesEffets(node)) return true;
+  if (porteUnePeintureLiee(node)) return true;
   return CONTRACTUAL_BINDINGS.some((field) => variableAliases(getBinding(node, field)).length > 0);
 }
 

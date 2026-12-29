@@ -559,8 +559,10 @@ export async function rangerLeChoixDuPoste(cle: CleDuPoste, choix: SelectionDeTo
 export async function lireLeDernierEnvoi(cle: CleDuPoste): Promise<EnvoiRange | null> {
   const rangee = trouverLaRangee<EnvoiRange>(await figma.clientStorage.getAsync(STORAGE_KEYS.derniersEnvoisDesTokens), cle);
   if (!rangee || selectionLisible(rangee.choix) === null) return null;
+  // Un aplati sans liste de feuilles ne se compare pas : il se lit comme absent.
+  const aplati = typeof rangee.aplati === 'object' && rangee.aplati !== null && Array.isArray((rangee.aplati as { f?: unknown }).f) ? rangee.aplati : null;
   return {
-    choix: rangee.choix, date: typeof rangee.date === 'string' ? rangee.date : null, aplati: rangee.aplati ?? null, tropGrand: rangee.tropGrand === true, taille: rangee.taille,
+    choix: rangee.choix, date: typeof rangee.date === 'string' ? rangee.date : null, aplati, tropGrand: rangee.tropGrand === true, taille: rangee.taille,
     ...(Array.isArray(rangee.sortis) && rangee.sortis.every((chemin) => typeof chemin === 'string') ? { sortis: rangee.sortis } : {}),
   };
 }

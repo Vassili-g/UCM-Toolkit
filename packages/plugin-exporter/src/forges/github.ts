@@ -38,7 +38,7 @@ function encodePath(path: string): string {
  * faute de lookbehind dans le moteur du plugin ; elle exclut l'accent grave,
  * car ce qui est déjà du code l'est.
  */
-const FORMES_AUTOLIEES = /(^|[^\w`])([\w.-]+(?:\/[\w.-]+)?#\d+|@[A-Za-z0-9][\w-]*|#\d+)/g;
+const FORMES_AUTOLIEES = /(^|[^\w`])([\w.-]+(?:\/[\w.-]+)?#\d+(?!\w)|@[A-Za-z0-9][\w-]*|#\d+(?!\w))/g;
 
 function codeInerte(texte: string): string {
   const longueur = Math.max(0, ...[...texte.matchAll(/`+/g)].map(([suite]) => suite.length)) + 1;
@@ -83,7 +83,7 @@ export function forgeGithub(config: ConfigurationDeForge): Forge {
         },
       });
     } catch {
-      throw new ErreurDeForge('Impossible de joindre api.github.com.');
+      throw new ErreurDeForge('Impossible de joindre api.github.com.', null, null, true);
     }
 
     if (allowNotFound && response.status === 404) return null;

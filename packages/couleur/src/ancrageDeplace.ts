@@ -21,7 +21,7 @@
 import { TABLE_DES_DOSSIERS, atteintLeSeuil, contraste, sensDuTheme } from '@ucm-kit/core/emplois';
 
 import type { Rgb8 } from './conversions';
-import { plafond } from './plafond';
+import { partDuPlafond, plafond } from './plafond';
 import { cranDeLaVisee, type Cran } from './rampe';
 import type { Recette } from './recette';
 import { PAS_DE_LA_CORRECTION, fondsDesTextes } from './textes';
@@ -58,7 +58,7 @@ export function tientLeTexte(recette: Recette, couleur: Rgb8, fonds: readonly Rg
   return fonds.every((fond) => atteintLeSeuil(contraste(couleur, fond), recette.seuils.texte));
 }
 
-const partDe = (cran: Cran, recette: Recette): number => Math.min(1, cran.C / Math.max(plafond(cran.L, cran.H, recette.gamut), 1e-4));
+const partDe = (cran: Cran, recette: Recette): number => Math.min(1, partDuPlafond(cran, recette.gamut));
 
 /**
  * La rampe Dark après le déplacement. `crans` porte la référence exacte au rang

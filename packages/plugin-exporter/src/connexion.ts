@@ -264,10 +264,13 @@ export function gesteApresEchecDePublication(
   termes: TermesDeForge,
   reponse = '',
   brancheIntrouvable: string | null = null,
+  horsLigne = false,
 ): string {
   if (brancheIntrouvable !== null) {
     return etatDeConnexion('branche-introuvable', { termes, branche: brancheIntrouvable }).geste ?? '';
   }
+  // Sans réponse de la forge, le message ne dit rien de plus que la cause : le geste est celui de la connexion.
+  if (horsLigne) return etatDeConnexion('reseau', { termes }).geste ?? '';
   if (statut === null && reponse) {
     return `${reponse} Si le problème persiste, transmettez ce message au mainteneur du plugin.`;
   }

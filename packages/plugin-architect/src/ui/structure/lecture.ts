@@ -181,7 +181,7 @@ export function rampeDeLaPalette(index: Index | null | undefined, palette: strin
     const cran = Number(segments.at(-1));
     const valeur = Object.values(variable.valeurs)[0];
     if (collection === undefined || collectionUcmReconnue(collection.nom) !== DESTINATION_DES_PALETTES.collection || !segments.slice(0, -1).includes(palette) || !Number.isFinite(cran) || valeur?.nature !== 'couleur') return [];
-    return [{ cran, clair: segments.includes('light'), hexa: hexaDeCouleur(valeur.couleur).hexa }];
+    return [{ cran, clair: segments.at(-3) === palette && modeDuThemeReconnu(segments.at(-2) ?? '') === 'light', hexa: hexaDeCouleur(valeur.couleur).hexa }];
   });
   const crans = (lues.some(({ clair }) => clair) ? lues.filter(({ clair }) => clair) : lues).sort((a, b) => a.cran - b.cran);
   return crans.length === 0 ? null : crans.map(({ hexa }) => hexa);

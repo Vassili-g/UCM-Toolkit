@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 
-import { aUnTitreContenant, questionsDe, sectionContenant, sectionDe, sousTitresDe, tableauDe } from '../docs/inventaire/extraire';
+import { aUnTitreContenant, questionsDe, sectionContenant, sectionDe, tableauDe } from '../docs/inventaire/extraire';
 
 const racine = path.resolve(__dirname, '..');
 
@@ -72,7 +72,6 @@ test('un titre absent lève « ancre <titre> absente de <chemin> »', () => {
     /ancre Inconnue absente de docs\/essai\.md/,
   );
   assert.throws(() => tableauDe(DOCUMENT, 'a.md', 'Inconnue'), /ancre Inconnue absente de a\.md/);
-  assert.throws(() => sousTitresDe(DOCUMENT, 'a.md', 'Inconnue'), /ancre Inconnue absente de a\.md/);
 });
 
 test('un titre dans un bloc de code ne borne pas la section', () => {
@@ -85,14 +84,6 @@ test('le tableau d’une section devient des objets dont les clés sont les en-t
     { Nom: 'b', Rôle: 'second' },
   ]);
   assert.deepEqual(tableauDe(DOCUMENT, 'essai.md', 'Dernière'), []);
-});
-
-test('les sous-titres directs sont rendus avec leur premier paragraphe', () => {
-  assert.deepEqual(sousTitresDe(DOCUMENT, 'essai.md', 'Première'), [
-    { titre: 'Détail A', paragraphe: 'Premier paragraphe de A, sur deux lignes.' },
-    { titre: 'Détail B', paragraphe: '' },
-    { titre: 'Détail C', paragraphe: 'Texte de C.' },
-  ]);
 });
 
 test('VALIDATIONS-MVP.md porte une section existante et un titre manquant lève', () => {

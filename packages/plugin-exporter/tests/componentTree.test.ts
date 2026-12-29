@@ -186,7 +186,7 @@ test('des rayons liés coin par coin ne changent pas la sorte d’un détail', a
       [wrapper].filter(predicate as (node: unknown) => boolean),
   } as unknown as ComponentNode;
 
-  const { faits } = await releverLesFaitsDUnImbrique(wrapper as unknown as InstanceNode, [], new Map());
+  const { faits } = await releverLesFaitsDUnImbrique(wrapper as unknown as InstanceNode, new Map());
   assert.equal(sorteDeLImbrique(faits), 'detail');
 });
 
@@ -221,7 +221,7 @@ test('une instance dont le composant maître est illisible conserve ses faits li
       [orpheline].filter(predicate as (node: unknown) => boolean),
   } as unknown as ComponentNode;
 
-  const releve = await releverLesFaitsDUnImbrique(orpheline as unknown as InstanceNode, [], new Map());
+  const releve = await releverLesFaitsDUnImbrique(orpheline as unknown as InstanceNode, new Map());
   assert.equal(releve.maitre, null);
   assert.equal(releve.faits.nom, 'sizeWrapper');
 });

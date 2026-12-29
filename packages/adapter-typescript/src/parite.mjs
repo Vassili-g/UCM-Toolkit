@@ -256,6 +256,12 @@ function fonctionLocale(symbole) {
  */
 export const FORME_DU_COMPTAGE = "une occurrence par balise JSX du composant importé, écrite dans le composant ou dans une fonction locale du même fichier";
 
+/** Vrai pour `<Controls.Button>` quand `Controls` vient d'un `import * as Controls` : le membre est un composant importé, comme `<Button>`. */
+function estMembreDUnEspaceImporte(balise, verificateur) {
+  if (!ts.isPropertyAccessExpression(balise) || !ts.isIdentifier(balise.expression)) return false;
+  return Boolean(verificateur.getSymbolAtLocation(balise.expression)?.declarations?.some(ts.isNamespaceImport));
+}
+
 /**
  * Relève les composants rendus par une fonction et ses vues locales.
  *
@@ -275,9 +281,11 @@ function composantsRendus(fonction, verificateur, nomsDePieces = new Set(), piec
     return rendus;
   };
 
-  const releverBalise = (balise) => {
+  const releverBalise = (baliseLue) => {
+    const membreImporte = estMembreDUnEspaceImporte(baliseLue, verificateur);
+    const balise = membreImporte ? baliseLue.name : baliseLue;
     // Même règle que TypeScript : une balise est intrinsèque si elle commence par a-z ou contient un tiret.
-    if (!ts.isIdentifier(balise) || /^[a-z]/.test(balise.text) || balise.text.includes("-")) return new Map();
+    if (!ts.isIdentifier(balise) || (!membreImporte && /^[a-z]/.test(balise.text)) || balise.text.includes("-")) return new Map();
     const symbole = verificateur.getSymbolAtLocation(balise);
     const alias = Boolean(symbole && symbole.flags & ts.SymbolFlags.Alias);
     const cible = alias ? verificateur.getAliasedSymbol(symbole) : symbole;
@@ -289,14 +297,14 @@ function composantsRendus(fonction, verificateur, nomsDePieces = new Set(), piec
       piecesIntrouvables.add(nomDeLaPiece);
       return new Map();
     }
-    const locale = symbole && !(symbole.flags & ts.SymbolFlags.Alias)
+    const locale = symbole && !alias && !membreImporte
       ? fonctionLocale(symbole)
       : null;
     if (locale) return releverFonction(locale);
 
     let nom = balise.text;
-    if (symbole && symbole.flags & ts.SymbolFlags.Alias) {
-      const nomOriginal = verificateur.getAliasedSymbol(symbole).getName();
+    if (alias) {
+      const nomOriginal = cible.getName();
       if (nomOriginal !== "default") nom = nomOriginal;
     }
     return new Map([[nom, 1]]);
@@ -596,7 +604,9 @@ export function lireApiPublique(fichiers, racine, identifiants = new Map(), piec
       fonctionTrouvee: Boolean(fonction),
       composants,
       piecesIntrouvables: [...piecesIntrouvables].sort(),
-      interfaces: interfacesDeProps(source, attendue, declarations),
+      // Lu seulement quand un contrat déclare une pièce : chaque `relever` garde
+      // son relevé, donc une lecture répétée ne relit aucune interface.
+      get interfaces() { return interfacesDeProps(source, attendue, declarations); },
     });
   }
 

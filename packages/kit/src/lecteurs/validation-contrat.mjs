@@ -8,6 +8,7 @@
 
 import {
   CODE_APPARIEMENT_AMBIGU,
+  CODE_PERTE_PORTABLE,
   CODE_SELECTION_NON_UNIQUE,
   codeIdentifier,
   estUneValeurDesactivee,
@@ -18,7 +19,6 @@ import {
   PROFONDEUR_MAXIMALE_DES_PIECES,
   contratDeLaPiece,
   joindreNodeIds,
-  messagesDExport,
   nomFigmaDuVariant,
   projectionDeReference,
   refusDeLaPileDesPieces,
@@ -85,11 +85,7 @@ const CHAMPS_VERSION_8 = [
   ["variants", Array.isArray],
 ];
 
-/**
- * Le catalogue des structures, qui n'existe qu'en 11.0 : `structure` et chaque
- * vue y renvoient. C'est le seul champ que la 11.0 ajoute et qui ne peut pas
- * manquer, sans lui, plus aucun arbre de slots n'est atteignable.
- */
+/** Les liaisons de propriétés de la 8.0, que `propertyBindingDefinitions` remplace dès la 9.0. */
 const CHAMPS_VERSION_8_SEULE = [
   ["propertyBindings", Array.isArray],
 ];
@@ -1080,7 +1076,6 @@ function validerVueExacte(contrat, vue, prefixe, invalides, capacites, formeDuSi
   }
 }
 
-/** Cohérence de la projection portable exacte introduite en 8.0 et normalisée en 9.0. */
 /**
  * Forme du catalogue d'échantillons et intégrité de ses renvois.
  *
@@ -1179,6 +1174,7 @@ function validerRemplacements(composes, prefixe, invalides) {
   }
 }
 
+/** Cohérence de la projection portable exacte introduite en 8.0 et normalisée en 9.0. */
 function validerVersion8(contrat, invalides, capacites, formeDuSizing) {
   validerPropsV8(contrat?.props, invalides);
   // Les catalogues appartiennent à la racine : l'hôte les juge seul, une entrée de pièce non.
@@ -1517,7 +1513,6 @@ function formeCanonique(contrat) {
   };
 }
 
-/** Vérifie les renvois et les seules obligations propres à la forme 11.0. */
 /** Côtés d'accroche d'un layer hors du flux, et forme de la distance publiée. */
 const COTES_INSET = new Set(["top", "right", "bottom", "left"]);
 const DISTANCE_INSET = /^-?\d+(?:\.\d+)?px$/;
@@ -1914,9 +1909,6 @@ const CHAMPS_DE_FLUX_INTERIEUR = [
 
 /** Plafond des combinaisons d'axes qu'un renvoi explore pour le point 14. */
 const COMBINAISONS_MAXIMALES = 4096;
-
-/** Code d'une perte de projection, que l'export publie avec `coverage.portable` à `partial`. */
-const CODE_DE_PERTE = "UCM_PORTABLE_PROJECTION_WARNING";
 
 /**
  * Une entrée de catalogue que rien ne cite (point 10).
@@ -2369,7 +2361,7 @@ function validerLesPieces(contrat, contexte) {
       // Aucun code ni champ ne dit que la perte vise cet échange : toute perte du renvoi l'excuse.
       const excuse = prop.type === "instance-swap"
         && contrat.meta?.coverage?.portable === "partial"
-        && perteDuRenvoi(chemin, CODE_DE_PERTE);
+        && perteDuRenvoi(chemin, CODE_PERTE_PORTABLE);
       if (!excuse) refuser(6, `${chemin}.values.${nom}`);
     }
   }

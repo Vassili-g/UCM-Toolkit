@@ -5,7 +5,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { codeIdentifier } from "@ucm-kit/core/format";
 import { libelleNombre, lireConfiguration, lireJsonDuDepot, trouverContrats } from "@ucm-kit/core/lecteurs";
 
-import { nomLibre, nomsEnumsDeVariantes, typePropsDeLHote, typeVariantesExactes } from "./types-variants.mjs";
+import { donneUneUnion, nomLibre, nomsEnumsDeVariantes, typePropsDeLHote, typeVariantesExactes } from "./types-variants.mjs";
 import { TYPES_D_ALERTE } from "@ucm-kit/core/referentiel";
 
 const GLYPHES = Object.fromEntries(TYPES_D_ALERTE.map(({ id, texte }) => [id, texte]));
@@ -18,14 +18,7 @@ const estGenere = (chemin) => readFileSync(chemin, "utf8").replaceAll("\r\n", "\
 
 /** Props enum à valeurs textuelles, dans l'ordre du contrat. */
 function enumsDe(props) {
-  return Object.entries(props ?? {}).filter(
-    ([, prop]) => (
-      prop?.type === "enum"
-      && Array.isArray(prop.values)
-      && prop.values.length > 0
-      && prop.values.every((valeur) => typeof valeur === "string")
-    ),
-  );
+  return Object.entries(props ?? {}).filter(([, prop]) => donneUneUnion(prop));
 }
 
 /** Déclaration d'une union, commentée par le propriétaire de la prop. */

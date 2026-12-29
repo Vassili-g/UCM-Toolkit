@@ -10,8 +10,8 @@ import { estHorsUcm } from '@ucm-kit/core/nommage';
  */
 import { COLLECTIONS, ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER, lireLArchitectureDuFichier, texteDeLArchitectureDuFichier, type ArchitectureDuFichier, type Collection, type ConflitDeVocabulaire, type DejaJuge, type Mots, type TermePersonnalise, type VocabulaireDuFichier } from '@ucm-kit/core/referentiel';
 import {
-  CLE_CONVENTIONS_V1, CLE_ECRITURE, CLE_EXCLUES, VERSION_DES_REGLES,
-  PREFIXES_DE_NOMMAGE, apres, cleEcart, cleOrdinaire, cleTerme, comparer, estCleDeNommage, estListeDeTextes, estMot, estMots, estObjet, estTexte, lireEcriture, lireEntree,
+  CLE_CONVENTIONS_V1, CLE_ECRITURE, CLE_EXCLUES, FENETRE_DES_REGLES, VERSION_DES_REGLES,
+  PREFIXES_DE_NOMMAGE, apres, classerLaDonnee, cleEcart, cleOrdinaire, cleTerme, comparer, estCleDeNommage, estListeDeTextes, estMot, estMots, estObjet, estTexte, lireEcriture, lireEntree,
   entreeDeNommage, lireLesEntreesDeNommage, lireTerme, motsDe, trier, vocabulaireDeNommage,
   type EcritureDeRegle, type RegleDeNommage, type StockageDeRegles,
 } from '@ucm-kit/core/protocoles';
@@ -214,12 +214,15 @@ export function lireLesRegles(couples: Iterable<readonly [string, string]>): Reg
   const voulus: string[] = [];
   const plusTard: string[] = [];
   const gardees: string[] = [];
+  const futures: string[] = [];
   const renommees: Record<string, Collection> = {};
   const reponses: Record<string, ReponseRangee> = {};
   let vus: string[] = [];
   let dernierImport: ImportRange | undefined;
   for (const [cle, texte] of entrees) {
     if (estCleDeNommage(cle)) continue;
+    // Le nom d'une collection change les noms proposés comme une règle de nommage : sa version plus récente bloque les mêmes écritures.
+    if (apres(cle, 'collection:') !== undefined && classerLaDonnee(texte, FENETRE_DES_REGLES).etat === 'future') { futures.push(cle); continue; }
     const brut = lireEntree(texte);
     if (!brut) continue;
     let reste: string | undefined;
@@ -258,7 +261,7 @@ export function lireLesRegles(couples: Iterable<readonly [string, string]>): Reg
     collectionsGardees: trier(gardees),
     collectionsRenommees: Object.fromEntries(Object.entries(renommees).sort(([a], [b]) => comparer(a, b))),
     collectionsExclues: nommage.collectionsExclues,
-    futures: nommage.futures,
+    futures: trier([...nommage.futures, ...futures]),
     reponses,
     vus,
     ...(journal ? { journal } : {}),

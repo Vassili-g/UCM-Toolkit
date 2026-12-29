@@ -186,7 +186,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
     alerte = null;
     // Une fois par point et par rendu : chaque carte de collection relit ce rattachement.
     const rattachements = new Map([...bloquants, ...pointsAVerifier].map(point => [point, collectionsDuPoint(point, releve!)] as const));
-    bloquants.filter(point => !sortesDuPoint(point).length && rattachements.get(point)!.length === 0).forEach((point, rang) => alertes.append(creerCarteDeConstat(carteDePoint(point, `bloquant-export-${rang}`), {}, TEXTES.carteDeConstat)));
+    bloquants.filter(point => !ditParUnConflit(point) && !sortesDuPoint(point).length && rattachements.get(point)!.length === 0).forEach((point, rang) => alertes.append(creerCarteDeConstat(carteDePoint(point, `bloquant-export-${rang}`), {}, TEXTES.carteDeConstat)));
     pointsAVerifier.filter(point => rattachements.get(point)!.length === 0).forEach((point, rang) => alertes.append(creerCarteDeConstat(carteDePoint(point, `a-verifier-export-${rang}`), {}, TEXTES.carteDeConstat)));
     (vue?.blocages ?? []).filter(constat => !constat.variables.some(v => releve!.collections.some(c => c.id === v.collectionId))).forEach((constat, rang) => alertes.append(creerCarteDeConstat(carteDeConstatDeCollection(constat, `blocage-${rang}`), {}, TEXTES.carteDeConstat)));
     if (!nonLu && publication) {
@@ -215,7 +215,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       const meta = ligneGrise(variables, !c.exportee ? TEXTES.tokens.nonPubliee : modes.length === 1 ? TEXTES.tokens.unMode : modes.map(m => m.name).join(', '));
       const constats = (vue ? [...releve.constats.filter(constat => !constat.bloquant), ...vue.blocages] : releve.constats)
         .filter(constat => constat.variables.some(v => v.collectionId === c.id));
-      const points = bloquants.filter(point => !sortesDuPoint(point).length && rattachements.get(point)!.includes(c.id));
+      const points = bloquants.filter(point => !ditParUnConflit(point) && !sortesDuPoint(point).length && rattachements.get(point)!.includes(c.id));
       const refus = pointsAVerifier.filter(point => rattachements.get(point)!.includes(c.id));
       const constat = document.createDocumentFragment();
       points.forEach((point, rang) => constat.append(creerCarteDeConstat(carteDePoint(point, 'point-' + c.id + '-' + rang), {}, TEXTES.carteDeConstat)));
@@ -451,6 +451,13 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
   /** Les conflits de la vue du choix dont la carte `id` de cette sorte est un porteur. */
   function conflitsDe(sorte: 'collection' | 'library', id: string): ConflitDePublication[] {
     return (vue?.conflits ?? []).filter(({ porteurs }) => porteurs.some(p => p.sorte === sorte && p.id === id));
+  }
+  /** Vrai quand un conflit de la vue du choix, montré sur la carte d'un porteur, dit déjà ce point : l'export constate le même (`constaterLesConflits`). */
+  function ditParUnConflit(point: PointBloquant): boolean {
+    return (vue?.conflits ?? []).some(({ genre, cibleId, porteurs }) =>
+      point.impact === TEXTES.constats.conflit[genre].consequence
+      && point.titre.includes(`« ${genre === 'prefixe-partage' ? cibleId : porteurs[0].nom} »`)
+      && porteurs.some(p => (p.sorte === 'collection' ? etat?.collections.some(({ id }) => id === p.id) : releve?.libraries.some(({ key }) => key === p.id))));
   }
   function ajouterLesConflits(carteCochable: ReturnType<typeof creerCarteCochable>, conflits: ConflitDePublication[], sorte: 'collection' | 'library', id: string): void {
     conflits.forEach((conflit, rang) => {

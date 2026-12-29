@@ -211,6 +211,24 @@ function resoudreLesChamps(document: Arbre, valeur: unknown, contexte: Contexte,
   return resolution.resolue ? resolution.valeur : resolution;
 }
 
+/**
+ * Les réglages d'un style dont chaque longueur est un nombre de pixels. L'export complet cite une variable `dimension`, le fichier filtré écrit
+ * le nombre de Figma quand cette variable est décochée : les deux disent la même longueur.
+ */
+function reglagesEnNombres(reglages: unknown): unknown {
+  if (!reglages || typeof reglages !== 'object' || Array.isArray(reglages)) return reglages;
+  const { value, unit } = reglages as { value?: unknown; unit?: unknown };
+  if (unit === 'px' && typeof value === 'number') return value;
+  return Object.fromEntries(Object.entries(reglages).map(([nom, valeur]) => [nom, reglagesEnNombres(valeur)]));
+}
+
+/** Sans le `fontStyle` que le fichier filtré écrit à la place d'une graisse décochée : l'export complet cite la graisse et n'écrit pas ce nom. */
+function sansLeStyleDePoliceAjoute(obtenu: unknown, attendu: unknown): unknown {
+  if (!obtenu || typeof obtenu !== 'object' || (attendu as Arbre | undefined)?.fontStyle !== undefined) return obtenu;
+  const { fontStyle: _ajoute, ...reste } = obtenu as Arbre;
+  return Object.keys(reste).length === 0 && attendu === undefined ? undefined : reste;
+}
+
 /** Les feuilles d'un fichier, par `com.ucm.id`, avec leur chemin. */
 export function feuillesParCle(document: Arbre): Map<string, { chemin: string; feuille: Feuille }> {
   const parCle = new Map<string, { chemin: string; feuille: Feuille }>();
@@ -364,8 +382,8 @@ export function ecartsAvecLaReference(filtre: Arbre, reference: TableDeReference
         ecarts.push(...(compose ? ecartsDesChamps(ecart) : [ecart]));
       }
       if (compose) {
-        const attendu = reference.valeurs.reglages.get(cle)?.[rang];
-        const obtenu = resoudreLesChamps(filtre, feuille.$extensions?.[EXTENSION_STYLE_FIGMA], contexteDuFichier(filtre, contexte));
+        const attendu = reglagesEnNombres(reference.valeurs.reglages.get(cle)?.[rang]);
+        const obtenu = sansLeStyleDePoliceAjoute(reglagesEnNombres(resoudreLesChamps(filtre, feuille.$extensions?.[EXTENSION_STYLE_FIGMA], contexteDuFichier(filtre, contexte))), attendu);
         ecarts.push(...ecartsDesChamps({ cle, chemin, contexte, attendu, obtenu, genre: 'valeur' }, EXTENSION_STYLE_FIGMA));
       }
     });

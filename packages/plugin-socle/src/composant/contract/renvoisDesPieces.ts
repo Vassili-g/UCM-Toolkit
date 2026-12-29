@@ -39,6 +39,7 @@ import type {
   TextStyleDefinition,
   TextStyleUse,
 } from '@ucm-kit/core/format';
+import { CODE_PERTE_PORTABLE } from '@ucm-kit/core/format';
 import type { TokenResolver } from '../variables';
 import { retirerLesConstatsAbsents } from './localisation';
 import { effetsOmisDuCalque, extractEffectStyles } from './effectStyles';
@@ -64,7 +65,7 @@ import { signature } from './compactVariants';
 
 /** Une perte propre à une occurrence : une donnée du dessin qui manque au contrat portable (§2.11). */
 export type PerteDeRenvoi = {
-  code: 'UCM_PORTABLE_PROJECTION_WARNING';
+  code: typeof CODE_PERTE_PORTABLE;
   severity: 'warning';
   /** La phrase que `meta.diagnostics` publiera : le `SLOT`, la pièce interne et le geste du designer. */
   message: string;
@@ -168,8 +169,6 @@ type Contexte = {
   iconNames: ReadonlySet<string>;
   /** Les noms d'icône que les règles de chaque pièce déclarent, par identifiant de son propriétaire. */
   nomsPropres: ReadonlyMap<string, ReadonlySet<string>>;
-  /** Le variant du propriétaire qui pose l'instance lue : absent pour une occurrence copiée dans une autre. */
-  variant?: ComponentNode;
 };
 
 /** Les instances que l'instance expose, à toute profondeur. Une lecture refusée donne une liste vide. */
@@ -315,7 +314,7 @@ function pertesDesSlotsRemplis(instance: SceneNode, piece: string, remplis: read
     });
     const slotPath = chemins.get(noeud.id);
     return {
-      code: 'UCM_PORTABLE_PROJECTION_WARNING' as const,
+      code: CODE_PERTE_PORTABLE,
       severity: 'warning' as const,
       message: phraseDe(point),
       piece,
@@ -581,7 +580,7 @@ async function releverUneOccurrence(
   // Les constats de couleur passent au canal de l'hôte ; ils jugent aussi la largeur d'un contour que l'occurrence change.
   const constatsDeCouleur: string[] = [];
   const feuille = joindreLesCouleursDesDependances(await getSlotTokens(instance, contexte.resolver, constatsDeCouleur, composed, contexte.iconNames), dependances.feuille);
-  const pieces = await releverLesSlots(instance, structure, chemins, { ...contexte, arret: composed, variant: undefined });
+  const pieces = await releverLesSlots(instance, structure, chemins, { ...contexte, arret: composed });
   // La vue de l'occurrence est une matrice d'un seul variant : les extracteurs d'une variante la lisent sans changer.
   const racine = instance as unknown as ComponentNode;
   const typographie = await extractVariantTypography({ axes: [], variants: [{ values: {}, component: racine }] }, new Map(), contexte.resolver, contexte.canal, composed, contexte.iconNames);
@@ -639,7 +638,7 @@ export async function releverLesRenvois(entrees: {
     await respirerSiBesoin();
     const structure = entrees.structures.get(variant);
     const chemins = entrees.chemins.get(variant);
-    renvois.set(variant, structure && chemins ? await releverLesSlots(variant, structure, chemins, { ...contexte, variant }) : []);
+    renvois.set(variant, structure && chemins ? await releverLesSlots(variant, structure, chemins, contexte) : []);
   }
   return renvois;
 }

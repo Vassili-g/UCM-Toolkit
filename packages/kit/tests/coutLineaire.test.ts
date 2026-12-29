@@ -28,10 +28,11 @@ test('les noms des variants se lisent une fois par variant, quel que soit le nom
 
 test('les tracés d\'un dessin se jugent sans relire tout le dessin à chacun', () => {
   let lectures = 0;
-  const compte = (id: string, type: string, parent: string | null): LayerPourLeDessin => ({ id, type, get parent() { lectures += 1; return parent; }, visible: true });
+  const compte = (id: string, type: string, parent: string | null): LayerPourLeDessin => ({ id, type, get parent() { lectures += 1; return parent; }, get visible() { lectures += 1; return true; } });
   const nombre = 500;
   const layers = [compte('racine', 'FRAME', null), compte('g', 'GROUP', 'racine'), ...Array.from({ length: nombre }, (_, rang) => compte(`v${rang}`, 'VECTOR', 'g'))];
-  assert.ok(layers.slice(2).every((layer) => estUnTraceDeDessin(layer, layers, () => false)));
+  const sansAutoLayout = (): boolean => false;
+  assert.ok(layers.slice(2).every((layer) => estUnTraceDeDessin(layer, layers, sansAutoLayout)));
   assert.ok(lectures <= 12 * nombre, String(lectures));
 });
 

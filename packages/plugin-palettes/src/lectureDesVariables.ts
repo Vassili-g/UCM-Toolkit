@@ -172,12 +172,6 @@ function releveDe(collections: readonly VariableCollection[], variables: readonl
   };
 }
 
-/** Le relevé du fichier : ses collections locales et ses variables locales de couleur, lues ensemble. */
-export async function lireLesVariables(figma: FigmaDesVariables, profil: ProfilDuDocument): Promise<ReleveDesVariables> {
-  const { collections, variables } = await lireLesObjets(figma);
-  return releveDe(collections, variables, profil);
-}
-
 /**
  * Ce que le plan d'un lot lit du fichier, à partir des objets que Figma a rendus : le relevé des collections et des
  * variables de couleur, le suivi rangé, et les données de nommage quand les règles sont enregistrées. Synchrone :

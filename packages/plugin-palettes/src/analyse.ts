@@ -18,7 +18,6 @@ import {
   proximiteDePalettes,
   rampesDe,
   referenceAjustee,
-  referenceDe,
   verifierPromesses,
   type Alerte,
   type Ancrage,

@@ -38,8 +38,9 @@ import { ecrireHexa, encoder, lireHexa, normaliserTeinte, oklchVersLineaire, rgb
 import { bosseDeChroma } from './bosse';
 import { boutsDe, grilleDe } from './nuances';
 import { clarteSelonLaTeinte, enveloppeDe, fondsSombresDe, partDeLaReference, partsDe, rangPorteur, rampesDe } from './palette';
-import { plafond } from './plafond';
+import { partDuPlafond, plafond } from './plafond';
 import {
+  BORNES_DU_COLOR_SHIFT,
   MODES,
   PROFILS,
   arrondir,
@@ -165,7 +166,6 @@ interface Cadre {
   readonly reference: string | undefined;
 }
 
-const arrondi = (x: number, d: number): number => Math.round(x * 10 ** d) / 10 ** d;
 const borner = (x: number, bas = 0, haut = 1): number => Math.min(haut, Math.max(bas, x));
 const ecartAngle = (a: number, b: number): number => ((a - b + 540) % 360) - 180;
 const hexa = (couleur: Rgb8): string => ecrireHexa(couleur);
@@ -340,8 +340,9 @@ class Suivi {
 
 const NOMS = ['Hp', 'delta', 'p', 'dc', 'ds', 'sc', 'ss', 'lc', 'ls'] as const;
 type Nom = (typeof NOMS)[number];
+const { teinte: TEINTE, saturation: SATURATION, clarte: CLARTE } = BORNES_DU_COLOR_SHIFT;
 const BORNES: Record<Nom, readonly [number, number]> = {
-  Hp: [-1e9, 1e9], delta: [-0.15, 0.15], p: [0, 1], dc: [-90, 90], ds: [-90, 90], sc: [-1, 1], ss: [-1, 1], lc: [-0.15, 0.15], ls: [-0.15, 0.15],
+  Hp: [-1e9, 1e9], delta: [-0.15, 0.15], p: [0, 1], dc: [-TEINTE, TEINTE], ds: [-TEINTE, TEINTE], sc: [-SATURATION, SATURATION], ss: [-SATURATION, SATURATION], lc: [-CLARTE, CLARTE], ls: [-CLARTE, CLARTE],
 };
 const PAS: Record<Nom, number> = { Hp: 0.5, delta: 0.002, p: 0.005, dc: 0.5, ds: 0.5, sc: 0.01, ss: 0.01, lc: 0.003, ls: 0.003 };
 const indice = (profil: Profil, nom: Nom): number => 1 + (profil === 'soft' ? 0 : NOMS.length) + NOMS.indexOf(nom);
@@ -388,7 +389,7 @@ function rampeFlottante(c: Cadre, x: readonly number[], profil: Profil, mode: Mo
     const clarte = projetes?.get(i);
     const lu = clarte === undefined
       ? modele
-      : { L: clarte, H: modele.H, C: modele.C / Math.max(plafond(modele.L, modele.H, c.recette.gamut), 1e-4) * plafond(clarte, modele.H, c.recette.gamut) };
+      : { L: clarte, H: modele.H, C: partDuPlafond(modele, c.recette.gamut) * plafond(clarte, modele.H, c.recette.gamut) };
     return oklchVersLineaire(lu).map((v) => 255 * encoder(borner(v)));
   });
 }
@@ -634,11 +635,11 @@ function initialiser(c: Cadre, x: readonly number[], cle: Profil, k: Candidat, v
   if (variante === 'estimee') {
     const bout = (rang: number, nomH: Nom, nomS: Nom, nomL: Nom): void => {
       const o = lus[rang];
-      if (o.C > 2e-3) mise(nomH, borner(ecartAngle(o.H, teinteProche), -90, 90));
+      if (o.C > 2e-3) mise(nomH, borner(ecartAngle(o.H, teinteProche), -TEINTE, TEINTE));
       const plaf = Math.max(plafond(o.L, o.C > 2e-3 ? o.H : teinteProche, 'srgb'), 1e-6);
       const p = y[indice(cle, 'p')];
-      if (p > 0.02 && o.C > 2e-3) mise(nomS, borner(o.C / plaf / p - 1, -1, 1));
-      mise(nomL, borner(o.L - courbe[rang] - y[indice(cle, 'delta')], -0.15, 0.15));
+      if (p > 0.02 && o.C > 2e-3) mise(nomS, borner(o.C / plaf / p - 1, -SATURATION, SATURATION));
+      mise(nomL, borner(o.L - courbe[rang] - y[indice(cle, 'delta')], -CLARTE, CLARTE));
     };
     bout(0, 'dc', 'sc', 'lc');
     bout(c.nuances - 1, 'ds', 'ss', 'ls');

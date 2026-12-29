@@ -763,7 +763,8 @@ export function monterFeuilles(coquille: Coquille, regles: ReglesMontees): void 
             pret = false;
             zone.replaceChildren(creerConflit([message.conflit]));
           } else {
-            pret = true;
+            // Un terme remplacé par lui-même ne donne aucune règle à enregistrer.
+            pret = genre !== 'remplacer-par' || motsSaisis(saisie.value)[0] !== donnees.mot;
             zone.replaceChildren(creerEffetDeTerme(message.effet));
           }
           enregistrer.disabled = !pret;

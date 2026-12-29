@@ -311,9 +311,7 @@ async function valeurs(): Promise<{ liste: Record<string, string>; idsTermines: 
     'version:cli': versions.cli,
     'version:adaptateur': versions.adaptateur,
     contrat: versions.contrat,
-    'contrat:minimal': versions.contratMinimal,
     'contrats:lus': `${versions.contratMinimal} et ${versions.contrat}`,
-    'contrats:fenetre': `${versions.contratMinimal} à ${versions.contrat}`,
     'tokens:format': String(versions.tokens),
     'tokens:lus': versions.tokensLus.join(' et '),
     recette: String(versions.recette),
@@ -361,9 +359,7 @@ async function valeurs(): Promise<{ liste: Record<string, string>; idsTermines: 
     'codes:nombre': String(codes.length),
     'codes:plage': `C${Math.min(...numerosDeCodes)} à C${Math.max(...numerosDeCodes)}`,
     // Les paquets et leurs points d'entrée
-    'paquets:mot': motDuNombre(paquets.length),
     'entrees:nombre': String(entrees.length),
-    'entrees:mot': motDuNombre(entrees.length),
     'entrees:Mot': premiereMajuscule(motDuNombre(entrees.length)),
     'noms:uniques': String(noms.uniques),
     'noms:total': String(noms.total),
@@ -421,8 +417,6 @@ async function valeurs(): Promise<{ liste: Record<string, string>; idsTermines: 
   }
   return { liste, idsTermines: new Set(terminees.map(({ id }) => id)) };
 }
-
-const PREFIXES_A_EMPLOYER = ['tests:', 'export:', 'regle:', 'logo:', 'fiche-etat:'];
 
 /** La fiche de la section « Les outils » (`id="outil-…"` du gabarit) de chaque produit qui en a une. Le kit n'en a pas. */
 const FICHES_DES_PRODUITS = { palettes: 'palettes', architect: 'architect', exporter: 'exporter', cli: 'cli', 'adapter-typescript': 'adaptateur' } as const;
@@ -508,9 +502,9 @@ export async function genererInventaireEtCouverture(): Promise<{ page: string; c
   // Une piste terminée n'a plus de fiche : un renvoi écrit à la main dans le gabarit reste du texte.
   const html = remplir(lireDuDossier('gabarit.html'), 'gabarit.html', { ...liste, css, js }, employes)
     .replace(/<a href="#piste-(P\d+)">([^<]*)<\/a>/g, (lien, id: string, texte: string) => (idsTermines.has(id) ? texte : lien));
-  const oublies = Object.keys(liste).filter((nom) => PREFIXES_A_EMPLOYER.some((prefixe) => nom.startsWith(prefixe)) && !employes.has(nom));
+  const oublies = Object.keys(liste).filter((nom) => !employes.has(nom));
   if (oublies.length) {
-    throw new Error(`Le gabarit n'emploie pas : ${oublies.join(', ')}. Un paquet, un point d'entrée du kit, une règle décidée ou un logo d'outil n'a pas sa place dans la page.`);
+    throw new Error(`Le gabarit n'emploie pas : ${oublies.join(', ')}. Une valeur calculée par generer-inventaire.ts (paquet, point d'entrée du kit, règle décidée, logo d'outil ou autre) n'a pas sa place dans la page.`);
   }
   return { page: html, couverture: await couvertureDeLaPage(html, employes) };
 }

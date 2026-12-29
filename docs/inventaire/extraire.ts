@@ -19,11 +19,6 @@ interface Titre {
   ligne: number;
 }
 
-export interface SousTitre {
-  titre: string;
-  paragraphe: string;
-}
-
 function lignesDe(texte: string): string[] {
   return texte.split(/\r?\n/);
 }
@@ -104,33 +99,6 @@ export function tableauDe(texte: string, chemin: string, titre: string): Record<
     return Object.fromEntries(cles.map((cle, index) => [cle, cellules[index] ?? '']));
   });
 }
-
-/**
- * Les sous-titres directs de la section (un niveau plus bas), chacun avec le
- * premier paragraphe qui le suit. Un sous-titre suivi d'un autre titre sans
- * texte a un paragraphe vide.
- */
-export function sousTitresDe(texte: string, chemin: string, titre: string): SousTitre[] {
-  const { lignes, niveau } = lignesDeSection(texte, chemin, titre);
-  const sousTitres: SousTitre[] = [];
-  const titres = titresDe(lignes);
-  titres.forEach((sous, rang) => {
-    if (sous.niveau !== niveau + 1) return;
-    const suivant = titres[rang + 1];
-    const corps = lignes.slice(sous.ligne + 1, suivant ? suivant.ligne : lignes.length);
-    const paragraphe: string[] = [];
-    for (const ligne of corps) {
-      if (ligne.trim() === '') {
-        if (paragraphe.length > 0) break;
-        continue;
-      }
-      paragraphe.push(ligne.trim());
-    }
-    sousTitres.push({ titre: sous.texte, paragraphe: paragraphe.join(' ') });
-  });
-  return sousTitres;
-}
-
 
 /** Un texte de question sans la syntaxe Markdown des liens et du gras. */
 function textePropre(texte: string): string {

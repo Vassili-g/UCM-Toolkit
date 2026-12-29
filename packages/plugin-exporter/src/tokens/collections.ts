@@ -1,5 +1,5 @@
 /** Relevé pur des collections, de leurs dossiers et des cibles atteintes depuis les variables exportées. */
-import { cheminCitable, joinTokenPath, normalizeName, prefixeDeCollection } from '@ucm-kit/core/format';
+import { cheminCitable, normalizeName, prefixeDeCollection } from '@ucm-kit/core/format';
 import { indexVariables } from 'ucm-plugin-socle/src/composant/variables';
 import { cleDeBibliotheque } from 'ucm-plugin-socle/src/identifiantsDeLibrary';
 import {

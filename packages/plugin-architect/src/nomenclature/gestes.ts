@@ -54,8 +54,12 @@ export function ecrituresDuGeste(geste: GesteSurLesRegles, regles: ReglesDuFichi
     case 'architecture': return [serialiserRegle(geste)];
     case 'ecriture':
       return [serialiserRegle({ type: 'ecriture', ecriture: geste.ecriture })];
-    case 'remplacer-par':
-      return [termeAvec(regles, motsRetenus(geste.par), [motsRetenus(geste.terme)])];
+    case 'remplacer-par': {
+      // Un terme remplacé par lui-même ne change aucun nom : aucune règle n'est écrite.
+      const par = motsRetenus(geste.par);
+      const terme = motsRetenus(geste.terme);
+      return jointure(par) === jointure(terme) ? [] : [termeAvec(regles, par, [terme])];
+    }
     case 'remplace-termes': {
       // La liste de l'écran remplace celle du fichier ; une liste vide supprime la règle si elle ne porte pas de définition.
       const mots = motsRetenus(geste.terme);

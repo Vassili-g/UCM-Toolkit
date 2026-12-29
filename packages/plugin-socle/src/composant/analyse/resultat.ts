@@ -648,7 +648,7 @@ async function nomsDIconesDesPieces(
     const page = pageDe(proprietaire);
     if (!page) continue;
     const scan = () => extractRules(proprietaire, page, inventaires);
-    const regles = await (inventaires ? inventaires.reglesDeLaPage(page, proprietaire, scan) : scan());
+    const regles = await inventaires.reglesDeLaPage(page, proprietaire, scan);
     noms.set(proprietaire.id, new Set(regles.iconRules.map((regle) => regle.iconName)));
   }
   return noms;
@@ -684,7 +684,7 @@ async function calculerUnProprietaire(
   // Les règles enrichissent l'intention et la documentation, mais ne sont plus
   // une précondition d'export. Leur absence reste visible dans les diagnostics.
   const scanDesRegles = () => extractRules(componentSet, page, inventaires);
-  const rules = await (inventaires ? inventaires.reglesDeLaPage(page, componentSet, scanDesRegles) : scanDesRegles());
+  const rules = await inventaires.reglesDeLaPage(page, componentSet, scanDesRegles);
   const warnings: string[] = [...rules.warnings];
   reporterLocalisations(rules.warnings, warnings);
   // Sous-ensemble qui mesure réellement la projection UCM. Les avertissements
@@ -798,7 +798,7 @@ async function calculerUnProprietaire(
     pages: contexte.pages,
     regles: (proprietaire, pageDuProprietaire) => {
       const scan = () => extractRules(proprietaire, pageDuProprietaire, inventaires);
-      return inventaires ? inventaires.reglesDeLaPage(pageDuProprietaire, proprietaire, scan) : scan();
+      return inventaires.reglesDeLaPage(pageDuProprietaire, proprietaire, scan);
     },
   });
   warnings.push(...compositionWarnings);
@@ -884,7 +884,7 @@ async function calculerUnProprietaire(
     return calculerParTranches(indexVariablesParEtapes(variables, collectionById));
   })();
   const index = await contexte.index;
-  const resolver = new VariableNameResolver({ index, warnings, ressources: inventaires?.ressources ?? ressourcesDesVariables() });
+  const resolver = new VariableNameResolver({ index, warnings, ressources: inventaires.ressources ?? ressourcesDesVariables() });
 
   const iconesDesPieces = await nomsDIconesDesPieces(composed, mainByInstanceId, inventaires);
   const extracted = await extractStructure(

@@ -175,7 +175,7 @@ export function estUneInstanceExposee(instance: SceneNode): boolean {
   } catch { return false; }
 }
 
-/** Les instances exposées du variant, sans traverser une autre instance. */
+/** Toutes les instances du variant, exposées ou non, sans traverser une autre instance : le filtre d'exposition revient aux appelants. */
 function instancesDuVariant(variant: ComponentNode): InstanceNode[] {
   const rendues = new Map<string, InstanceNode>();
   const pile: SceneNode[] = [variant];

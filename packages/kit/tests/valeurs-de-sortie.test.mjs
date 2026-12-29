@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { hexaDeFigma } from "@ucm-kit/core/emplois";
+import { valeurDuToken } from "@ucm-kit/core/format";
 import { valeurDeSortie } from "../src/lecteurs/valeurs-de-sortie.mjs";
 
 const srgb = (components, alpha = 1) => ({ colorSpace: "srgb", components, alpha });
@@ -44,8 +45,11 @@ test("une composante absente ou hors de 0 à 1 est refusée en nommant le défau
   }
 });
 
-test("un alpha absent vaut 1", () => {
-  assert.deepEqual(valeurDeSortie("color", { colorSpace: "srgb", components: [1, 0, 0] }, chemin), { valeur: "#ff0000" });
+test("une couleur sans alpha ou à quatre composantes est refusée, comme `valeurDuToken` la refuse", () => {
+  for (const valeur of [{ colorSpace: "srgb", components: [1, 0, 0] }, { colorSpace: "srgb", components: [1, 0, 0, 1], alpha: 1 }]) {
+    assert.ok("refus" in valeurDuToken("color", valeur));
+    assert.equal(valeurDeSortie("color", valeur, chemin).refus?.raison, "espace-de-couleur");
+  }
 });
 
 test("dimension, durée, courbe et valeurs simples sortent telles quelles", () => {

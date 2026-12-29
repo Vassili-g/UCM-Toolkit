@@ -40,6 +40,7 @@ import { cheminImplementation, identifiantDuContrat } from "./implementation.mjs
 import { lireConfiguration, lireDerogationsDuDepot, lireJsonDuDepot } from "./configuration.mjs";
 import { trouverContrats } from "./trouver-contrats.mjs";
 import { indexerTokensDtcg, nomsCssDesTokens } from "./tokens-dtcg.mjs";
+import { champsInvalidesDuContrat } from "./validation-contrat.mjs";
 import { verdictDeVersion } from "./version-contrat.mjs";
 
 // ─── Lecture d'une valeur CSS ─────────────────────────────────────────────
@@ -526,12 +527,7 @@ function preparerControleDepuis(fichier, options = {}) {
         limites.push(limite("contrat-illisible", membre.id, { composant: membre.id }));
       } else {
         const version = versionDeContrat(contrat);
-        let verdict = "ok";
-        try {
-          verdict = verdictDeVersion(version);
-        } catch {
-          verdict = "ancien";
-        }
+        const verdict = versionLue(contrat);
         if (verdict !== "ok") {
           limites.push(limite(verdict === "ancien" ? "contrat-ancien" : "contrat-recent", membre.id, { composant: membre.id, version: version ?? "inconnue" }));
           contrat = null;
@@ -640,7 +636,10 @@ export function preparerControle(fichier, { texte, lecteur, racine } = {}) {
     }
     const documents = contrats.map((chemin) => {
       try {
-        return { chemin, contrat: lireJsonDuDepot(chemin) };
+        const contrat = lireJsonDuDepot(chemin);
+        // Un contrat de version lisible que le validateur refuse ne juge aucune valeur, comme dans `ucm check` ; une autre version garde sa propre limite.
+        const incomplet = versionLue(contrat) === "ok" && champsInvalidesDuContrat(contrat).length > 0;
+        return { chemin, contrat: incomplet ? null : contrat };
       } catch {
         return { chemin, contrat: null };
       }
@@ -657,6 +656,15 @@ export function preparerControle(fichier, { texte, lecteur, racine } = {}) {
     });
   } catch {
     return vide([limite("lecture-incomplete", null, { erreurs: 1 })]);
+  }
+}
+
+/** Le verdict de version d'un contrat ; une version illisible vaut `ancien`. */
+function versionLue(contrat) {
+  try {
+    return verdictDeVersion(versionDeContrat(contrat));
+  } catch {
+    return "ancien";
   }
 }
 

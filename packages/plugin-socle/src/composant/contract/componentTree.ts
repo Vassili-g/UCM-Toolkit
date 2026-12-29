@@ -9,7 +9,6 @@ import { nomFigmaReconstruit, sansSuffixeDePropriete } from '@ucm-kit/core/forma
 import type { FigmaVariantLabels } from '@ucm-kit/core/format';
 import { VARIANTES_MONTREES_AVANT_LE_RESTE } from '@ucm-kit/core/referentiel';
 import type { FaitsDImbrique } from '@ucm-kit/core/referentiel';
-import { getAllNodes } from './exportableNodes';
 import { champDuNoeud, maitreDe } from './porteeDAnalyse';
 import { pousserSansNode } from './localisation';
 import type { Constat } from './localisation';
@@ -368,7 +367,6 @@ export type ReleveDeFaits = {
 /** Relève le nom du propriétaire et ses règles, sans utiliser les dimensions ni l'exposition. */
 export async function releverLesFaitsDUnImbrique(
   instance: InstanceNode,
-  _warnings: string[],
   composed: ComposedInstances,
 ): Promise<ReleveDeFaits> {
   const maitre = await maitreDe(instance);

@@ -5,7 +5,7 @@ import type { CatalogueDeReference } from './catalogue.js';
 import { ecrireLesNoms, type Constat, type Question } from './constat.js';
 import { axesDesProprietes, axesDuReleve, axesDuReleveParEtapes, constatDuComposant, estLaFamilleTaille, estUnePieceInterne, estUneProprieteDePiece, formesARemplacerDuToken, memeValeurDAxe, motsInconnusDuToken, piecesDeLHote, proprietesDeVariantsLibres, roleDesTokensPourLesValeurs, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
 import { lectureComplete, type LiaisonLue, type ReleveDeComposant, type VariantLu, type WrapperLu } from './releve.js';
-import { enListe } from './textesDesConstats.js';
+import { BORNE_DE_LA_MATRICE, enListe } from './textesDesConstats.js';
 import { FAIT_DE_LA_STRUCTURE_LIBRE } from './phrasesDesConstats.js';
 import { estDistante, libraryDuToken } from './remplacantDAlias.js';
 
@@ -91,7 +91,6 @@ function* constatsDesAxesNonExposes(releve: ReleveDeComposant, axes: ReturnType<
 }
 
 /** Au-delà de ce produit de valeurs, le plugin ne cherche plus les variants absents (Q-F5-7). */
-const BORNE_DE_LA_MATRICE = 4096;
 /** Sous la borne, les premiers constats de variant absent ; le reste se compte dans une ligne « Et N autres » (Q-F5-7). */
 const PLAFOND_DE_CONSTATS_DE_LA_MATRICE = 200;
 

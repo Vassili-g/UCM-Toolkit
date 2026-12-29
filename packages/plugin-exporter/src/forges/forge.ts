@@ -21,6 +21,8 @@ export class ErreurDeForge extends Error {
     message: string,
     public readonly status: number | null = null,
     public readonly brancheIntrouvable: string | null = null,
+    /** La requête n'a reçu aucune réponse : le geste est de vérifier la connexion. */
+    public readonly horsLigne = false,
   ) {
     super(message);
     this.name = 'ErreurDeForge';

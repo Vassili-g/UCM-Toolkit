@@ -4,9 +4,11 @@
  * Résultat : les couleurs et les contours de chaque variant, rangés par clé
  * (`tokensByComponent`, `strokesByComponent`).
  *
- * Les clés se décident ici, une seule fois, sur toute la matrice
+ * Les clés se décident sur toute la matrice
  * (`colorKeys.ts`) : lues variant par variant, elles changeraient d'un état à
- * l'autre et plus rien ne serait indexable.
+ * l'autre et plus rien ne serait indexable. Le contrat publié ne prend pas ces
+ * clés : `assemblageDesPieces.ts` les décide de nouveau, par propriétaire, sur
+ * `feuillesParComposant`, une fois les couleurs des dépendances jointes.
  */
 import { clesDesFeuilles, releverLesRoles, rolesParCleVides } from './colorKeys';
 import type { VariantEntry, VariantMatrix } from './componentTree';

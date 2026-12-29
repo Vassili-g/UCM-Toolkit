@@ -787,7 +787,6 @@ test('une dépendance composée empêche de masquer tout son slot parent', () =>
     new Map([['button', { component: 'Button', figmaLayer: 'Button' }]]),
   );
 
-  assert.equal(visibility.visibilityProp, undefined);
   assert.deepEqual(visibility.visibilityTargets, [{
     visibilityProp: 'title',
     figmaPath: ['Titre'],
@@ -1356,14 +1355,8 @@ test('un slot masquable conserve les visibilités portées plus bas', () => {
   } as unknown as SceneNode;
   (titre as { parent?: unknown }).parent = contenu;
 
-  const sansVisibiliteDeSlot = nestedSlotVisibility(contenu, new Map());
-  assert.deepEqual(sansVisibiliteDeSlot.visibilityTargets, [
-    { visibilityProp: 'title', figmaPath: ['Titre'] },
-  ]);
-
-  const avecVisibiliteDeSlot = nestedSlotVisibility(contenu, new Map(), true);
-  assert.equal(avecVisibiliteDeSlot.visibilityProp, undefined);
-  assert.deepEqual(avecVisibiliteDeSlot.visibilityTargets, [
+  const visibilite = nestedSlotVisibility(contenu, new Map());
+  assert.deepEqual(visibilite.visibilityTargets, [
     { visibilityProp: 'title', figmaPath: ['Titre'] },
   ]);
 });
