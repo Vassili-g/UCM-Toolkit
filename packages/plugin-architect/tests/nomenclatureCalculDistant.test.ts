@@ -15,10 +15,11 @@ import { oublierLesPassagesDuModeTokens, passagesDuModeTokens } from '../src/lec
 import type { CauseDeRepli, MesureDuCalculDistant, ReponseDuCalculDesNoms, TravailDesNoms } from '../src/messages/calculDesNoms';
 import type { Bilan, DemandeDeNomenclature, MessageDeNomenclature } from '../src/messages/nomenclature';
 import { creerAtelier } from '../src/nomenclature/atelier';
-import { calculerLeBilanDirect, moteurDuKit, type EntreeDuCalcul, type Moteur } from '../src/nomenclature/calcul';
+import { calculerLEtatDirect, calculerLeBilanDirect, calculerTout, menerSansCeder, moteurDuKit, recalculer, type EntreeDuCalcul, type Moteur } from '../src/nomenclature/calcul';
+import { conclureLaSimulation, debuterLaSimulation } from '../src/nomenclature/gestes';
 import { creerPortDistant, type IssueDuCalculDistant, type PortDeCalculDistant, type RequeteDistante } from '../src/nomenclature/distant';
 import { inventaireDeLectures, lireInventaire, type PortDeLecture } from '../src/nomenclature/lecture';
-import { lireLesRegles, lireLeStockage } from '../src/nomenclature/regles';
+import { lireLesRegles, lireLeStockage, type Regle } from '../src/nomenclature/regles';
 import { creerSession } from '../src/nomenclature/session';
 import type { ObjetModifiable, PortEcriture, SessionEcriture, VariableModifiable } from '../src/ecriture/noms';
 import { FIXTURES, entreeDeFixture, portDeLecture, portDeRegles, stockageDeRegles, type FixtureDeNomenclature } from './outils/fixturesDeNomenclature';
@@ -593,4 +594,69 @@ test('une analyse plus récente abandonne l\'attente du Worker : la réponse de 
   port.recevoir(bilan(2, envoyes[1].generation));
   await seconde;
   assert.deepEqual(messages.filter((message) => message.type === 'bilan').map((message) => message.demande), [2]);
+});
+
+
+// Le recalcul d'un terme égale le calcul complet, et l'effet d'un terme se lit sur le calcul simulé
+
+const ECRITURE_INCHANGEE: Regle = {
+  type: 'ecriture',
+  ecriture: { groupes: { casse: 'inchangee', separateur: 'inchange' }, variables: { casse: 'inchangee', separateur: 'inchange' } },
+};
+const BAR_REMPLACE_FOO: Regle = { type: 'terme', terme: { terme: ['bar'], remplace: [['foo']] } };
+const BAZ_REMPLACE_BAR: Regle = { type: 'terme', terme: { terme: ['baz'], remplace: [['bar']] } };
+
+function stockageLibre(f: FixtureDeNomenclature): Map<string, string> {
+  const stock = stockageDeRegles(f);
+  stock.set('architecture', JSON.stringify({ version: 1, ucm: false }));
+  return stock;
+}
+const versLesNoms = (renommages: readonly { ancienNom: string; nouveauNom: string }[]) => renommages.map((r) => [r.ancienNom, r.nouveauNom]);
+
+test('une règle ajoutée sur la cible d’une autre règle donne au recalcul le résultat du calcul complet (foo vers baz)', async () => {
+  const avant: FixtureDeNomenclature = { nom: 'x', collections: [{ id: 'c', name: 'c' }], variables: [['v', 'foo', 'c']], regles: [ECRITURE_INCHANGEE, BAR_REMPLACE_FOO] };
+  const apres: FixtureDeNomenclature = { ...avant, regles: [ECRITURE_INCHANGEE, BAR_REMPLACE_FOO, BAZ_REMPLACE_BAR] };
+  const inventaire = await lireInventaire(portDeLecture(avant), { pause: async () => {} });
+  const reglesApres = lireLesRegles(lireLeStockage(portDeRegles(stockageLibre(apres))));
+  const base = calculerLEtatDirect({ generation: 1, inventaire, regles: lireLesRegles(lireLeStockage(portDeRegles(stockageLibre(avant)))) });
+  assert.deepEqual(versLesNoms(base.resultat.renommages), [['foo', 'bar']]);
+  const complet = menerSansCeder(calculerTout(moteurDuKit, inventaire, reglesApres));
+  const partiel = menerSansCeder(recalculer(moteurDuKit, base, reglesApres, true));
+  assert.deepEqual(versLesNoms(complet.resultat.renommages), [['foo', 'baz']]);
+  assert.deepEqual(versLesNoms(partiel.resultat.renommages), versLesNoms(complet.resultat.renommages));
+});
+
+test('une collection renommée vers Components n’est pas aussi bloquée par la collision Theme/theme que ce choix résout', async () => {
+  const f: FixtureDeNomenclature = {
+    nom: 'x',
+    collections: [{ id: 'c0', name: 'Theme' }, { id: 'c1', name: 'theme' }],
+    variables: [['v0', 'alpha/main', 'c0'], ['v1', 'beta', 'c1'], ['v2', 'gamma', 'c1']],
+    regles: [ECRITURE_INCHANGEE, { type: 'collection', id: '["collection","c1"]', cible: 'components' }],
+  };
+  const inventaire = await lireInventaire(portDeLecture(f), { pause: async () => {} });
+  const etat = calculerLEtatDirect({ generation: 1, inventaire, regles: lireLesRegles(lireLeStockage(portDeRegles(stockageDeRegles(f)))) });
+  assert.deepEqual(etat.resultat.renommages.filter((r) => r.categorie === 'collections').map((r) => [r.ancienNom, r.nouveauNom]), [['theme', 'Components']]);
+  assert.deepEqual(etat.projection.bilan().bloques.filter((b) => b.avant === 'theme'), []);
+  assert.deepEqual(etat.resultat.collisions.filter((c) => c.categorie === 'collections'), []);
+});
+
+test('l’effet d’un terme dont la simulation retire le renommage ne montre pas l’ancien nom final', async () => {
+  const f: FixtureDeNomenclature = {
+    nom: 'x', collections: [{ id: 'c', name: 'Tokens' }], variables: [['v1', 'foo', 'c'], ['v2', 'quux', 'c']], regles: [ECRITURE_INCHANGEE, BAR_REMPLACE_FOO],
+  };
+  const stock = stockageLibre(f);
+  const inventaire = await lireInventaire(portDeLecture(f), { pause: async () => {} });
+  const base = calculerLEtatDirect({ generation: 1, inventaire, regles: lireLesRegles(lireLeStockage(portDeRegles(stock))) });
+  assert.deepEqual(versLesNoms(base.resultat.renommages), [['foo', 'bar']]);
+  const geste = { type: 'remplace-termes', terme: 'bar', termes: ['foo', 'quux'] } as const;
+  const debut = debuterLaSimulation(moteurDuKit, base, geste, stock);
+  assert.equal(debut.sorte, 'recalcule');
+  if (debut.sorte !== 'recalcule') return;
+  const calcul = menerSansCeder(recalculer(moteurDuKit, base, debut.regles, false));
+  assert.equal(calcul.resultat.renommages.length, 0);
+  const effet = conclureLaSimulation(base, geste, debut, calcul);
+  assert.equal(effet.sorte, 'terme');
+  if (effet.sorte !== 'terme') return;
+  assert.equal(effet.nombre, 1);
+  assert.equal(effet.exemple, null);
 });

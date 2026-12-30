@@ -1182,18 +1182,20 @@ export function conflitVue(conflit: ConflitDeVocabulaire): ConflitVue {
 
 /**
  * L'effet d'un terme : les noms dont le nouveau nom diffère entre le calcul courant et le calcul simulé, avec un exemple
- * pris dans le calcul simulé, sinon dans le calcul courant. Les deux entrées partagent le même lexique.
+ * pris dans le calcul simulé, et aucun quand seuls des renommages disparaissent. Les deux entrées partagent le même lexique.
  */
 export function effetDeTerme(courante: EntreeDeProjection, simulee: EntreeDeProjection, terme: { readonly avant: string; readonly apres: string }): EffetVue {
   const avant = new Map(courante.resultat.renommages.map((renommage) => [renommage.id, renommage]));
   const apres = new Map(simulee.resultat.renommages.map((renommage) => [renommage.id, renommage]));
+  const retires = courante.resultat.renommages.filter((renommage) => !apres.has(renommage.id));
   const changes = [
     ...simulee.resultat.renommages.filter((renommage) => avant.get(renommage.id)?.nouveauNom !== renommage.nouveauNom),
-    ...courante.resultat.renommages.filter((renommage) => !apres.has(renommage.id)),
+    ...retires,
   ];
   const premier = changes[0];
   let exemple: LigneVue | null = null;
-  if (premier) {
+  // Un renommage que le calcul simulé retire ne laisse aucun nom final à montrer : le nom du calcul courant n'est plus le résultat.
+  if (premier && !retires.includes(premier)) {
     const marques = premier.categorie === 'collections' ? [0] : marquesDuTerme(simulee.lexique, premier, motsDeLaCle(terme.avant));
     exemple = { id: premier.id, ancien: premier.ancienNom, nouveau: premier.nouveauNom, marques, aussi: [] };
   }

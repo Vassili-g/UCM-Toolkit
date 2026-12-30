@@ -102,8 +102,8 @@ function correctionDeLaReponse(constat: Constat, reponse: string, releve: Releve
   const indice = typeof constat.faits.indice === 'number' ? constat.faits.indice : undefined;
   const plage = typeof constat.faits.plageDebut === 'number' && typeof constat.faits.plageFin === 'number'
     ? { debut: constat.faits.plageDebut, fin: constat.faits.plageFin } : undefined;
-  // Une question de propagation (C24) peut viser un champ déjà lié à une autre variable : la relecture doit la retrouver.
-  const lie = layer.liaisons.find((entree) => entree.champ === champ && entree.indice === indice
+  // Une question de propagation (C24) peut viser un champ déjà lié à une autre variable : la relecture doit la retrouver. Une liaison de surcharge peint un enfant, pas ce champ.
+  const lie = layer.liaisons.find((entree) => !entree.surcharge && entree.champ === champ && entree.indice === indice
     && entree.plage?.debut === plage?.debut && entree.plage?.fin === plage?.fin);
   // C29 : la valeur lue accompagne la correction, et un token proche dit que la valeur change.
   const valeur = constat.code === 'C29' && typeof constat.faits.valeur === 'number' ? constat.faits.valeur : undefined;

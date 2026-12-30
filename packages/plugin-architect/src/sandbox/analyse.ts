@@ -1978,9 +1978,14 @@ async function controlesDuKit(
   const constats: Constat[] = [];
   const parFamille: Partial<Record<NomDeFamille, readonly Constat[]>> = {};
   for (const nom of FAMILLES_DE_CONTROLES) {
-    if (!architectureUcm && FAMILLES_UCM.includes(nom)) continue;
     await cooperation.cederSiBesoin();
     etape(nom);
+    // Hors UCM, une famille d'architecture ne rend que les constats déclarés de la structure libre (C86). Elle ne passe pas par une requête
+    // retenue : la reprise des familles ne la compte pas.
+    if (!architectureUcm && FAMILLES_UCM.includes(nom)) {
+      constats.push(...(await calculerParEtapes(calculs[nom](), cooperation)).filter(({ code }) => CONSTATS_DE_LA_STRUCTURE_LIBRE.includes(code)));
+      continue;
+    }
     const resultat = await famille(nom, () => calculerParEtapes(calculs[nom](), cooperation));
     parFamille[nom] = resultat;
     constats.push(...resultat);

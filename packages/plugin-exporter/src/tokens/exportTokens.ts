@@ -1377,11 +1377,19 @@ function constatsDeTokensDUnSeulMot(chemins: Iterable<string>, variableByPath: R
  * Nomme les variables dont le texte s'écrit comme une référence DTCG, `{a.b}`. Un lecteur de `tokens.json` y lit un alias, et le
  * format n'a pas d'échappement : le texte part tel quel et le designer le change.
  */
-function constatsDeTextesLusCommeUnLien(variables: Iterable<Variable>, modesEcartes: ReadonlySet<string> | undefined, warnings: string[]): void {
+function constatsDeTextesLusCommeUnLien(
+  variables: Iterable<Variable>,
+  axes: ReadonlyMap<string, AxeDeCollection>,
+  modesEcartes: ReadonlySet<string> | undefined,
+  warnings: string[],
+): void {
   for (const variable of variables) {
     if (variable.resolvedType !== 'STRING') continue;
-    const texte = Object.entries(variable.valuesByMode)
-      .find(([mode, valeur]) => !modesEcartes?.has(mode) && cheminDeReference(valeur) !== null)?.[1];
+    const axe = axes.get(variable.variableCollectionId);
+    // Une surcharge d'extension part dans `$extensions` comme un mode : son texte se lit aussi comme un alias.
+    const surcharges = axe ? Object.values(surchargesDeLaVariable(variable, axe, (brut) => brut) ?? {}).flatMap((parMode) => Object.values(parMode)) : [];
+    const texte = [...Object.entries(variable.valuesByMode).filter(([mode]) => !modesEcartes?.has(mode)).map(([, valeur]) => valeur), ...surcharges]
+      .find((valeur) => cheminDeReference(valeur) !== null);
     if (texte === undefined) continue;
     pousserSansNode(warnings, `Variable « ${variable.name} »`, {
       famille: 'fichier',
@@ -3071,7 +3079,7 @@ function construire(lecture: LectureDesVariables, choix: EtatDuChoix | undefined
   constatsDeTypesParMode(feuillesAModes, typeParChemin, variableByPath, axes, warnings);
   constatsDeNomsCss([...typeParChemin.keys()], variableByPath, collectionById, warnings);
   constatsDeTokensDUnSeulMot(typeParChemin.keys(), variableByPath, warnings);
-  constatsDeTextesLusCommeUnLien(variableByPath.values(), perimetre.modesEcartes, warnings);
+  constatsDeTextesLusCommeUnLien(variableByPath.values(), axes, perimetre.modesEcartes, warnings);
   constaterLesValeursAbsentes(tree, variableByPath, collectionById, warnings);
   const documentDesVariables = { $extensions: { [EXTENSION_VERSION_TOKENS]: TOKENS_FORMAT_VERSION,
     [EXTENSION_AXES_TOKENS]: declarationDesAxes(collections, axes, feuillesAModes) }, ...tree };

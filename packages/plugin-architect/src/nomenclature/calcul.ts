@@ -101,7 +101,24 @@ function termesChanges(avant: ReglesDuFichier, apres: ReglesDuFichier): Mots[] {
   for (const id of new Set([...ecartsAvant, ...ecartsApres])) {
     if (ecartsAvant.has(id) !== ecartsApres.has(id)) touches.push(...motsDuTermeUcm(id));
   }
-  return touches;
+  return avecLesFormesChainees(touches, [...avant.termes, ...apres.termes]);
+}
+
+/**
+ * Le kit suit une chaîne de remplacements jusqu'à sa cible : quand bar remplace foo, puis baz remplace bar, foo devient baz.
+ * Un terme dont une règle a changé touche donc aussi les formes que ses remplacements remplacent à leur tour.
+ */
+function avecLesFormesChainees(touches: Mots[], termes: ReglesDuFichier['termes']): Mots[] {
+  const vus = new Map(touches.map((mots) => [jointure(mots), mots] as const));
+  for (let file = [...vus.values()]; file.length > 0;) {
+    const suivants: Mots[] = [];
+    for (const regle of termes) {
+      if (!vus.has(jointure(regle.terme))) continue;
+      for (const forme of regle.remplace) if (!vus.has(jointure(forme))) { vus.set(jointure(forme), forme); suivants.push(forme); }
+    }
+    file = suivants;
+  }
+  return [...vus.values()];
 }
 
 /** Ce qui change la détection : les jugements du fichier, et le nombre de questions mises de côté qui agrandit le plafond. */
@@ -176,7 +193,14 @@ function avecLesCollectionsRenommees(lexique: Lexique, brut: ResultatDuLexique, 
       reste = true;
     }
   }
-  return { renommages: dansLOrdre(lexique, parId), collisions: [...brut.collisions, ...collisions] };
+  // Une collision du kit vise un nom que la collection choisie par le designer ne prend plus : elle n'a plus d'objet pour elle.
+  const choisies = new Set(renommees.map(([id]) => id));
+  const duKit = brut.collisions.flatMap((collision): Collision[] => {
+    if (collision.categorie !== 'collections') return [collision];
+    const ids = collision.ids.filter((id) => !choisies.has(id) || (parId.get(id)?.nouveauNom ?? collision.nom) === collision.nom);
+    return ids.length === collision.ids.length ? [collision] : ids.length >= 2 ? [{ ...collision, ids }] : [];
+  });
+  return { renommages: dansLOrdre(lexique, parId), collisions: [...duKit, ...collisions] };
 }
 
 /**

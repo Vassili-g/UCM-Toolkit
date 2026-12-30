@@ -1095,7 +1095,7 @@ au nom de la variable, par `constatDuTokenDUnSeulMot` du socle.
 
 **Un texte écrit entre accolades se constate, car un lecteur y voit un alias.**
 Une variable `STRING` dont un mode exporté vaut `{a.b}` garde ce texte dans
-`$value`. Le DTCG n'a pas d'échappement pour cette forme. L'export demande au
+`$value`. Une surcharge d'extension qui vaut `{a.b}` se constate de même. Le DTCG n'a pas d'échappement pour cette forme. L'export demande au
 designer de retirer les accolades.
 
 ---

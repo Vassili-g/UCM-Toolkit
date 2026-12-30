@@ -128,7 +128,7 @@ function construireVues(i18n: Localisation) {
         ecart.retirees.length > 0 ? ligneDEcart('retirees', ecart.retirees.map(nomDeLaPalette)) : null,
         ecart.modifiees.length > 0 ? ligneDesValeurs(ecart.modifiees.map((palette) => ({ nom: nomDeLaPalette(palette), champs: ecart.champs[palette.id] ?? [] }))) : null,
         parametres.length > 0 ? ligneDEcart('parametres', parametres) : null,
-        ...lignesDeNature(natureDeLEcart(ecart)),
+        ...lignesDeNature(natureDeLEcart(ecart, lecture.recette)),
         consequence ? consequenceSurLaPlanche(consequence.aMettreAJour, consequence.orphelins) : null,
       ].filter((texte): texte is string => texte !== null);
       const bloc = document.createElement('div');

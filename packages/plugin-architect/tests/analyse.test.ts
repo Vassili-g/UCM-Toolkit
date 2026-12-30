@@ -1361,6 +1361,31 @@ test('l’analyse UCM ajoute C59 et C63 de structure, tandis que l’architectur
   assert.deepEqual(famillesUcm.filter((famille) => famille in retenues()), [], 'une architecture libre ne les lance pas');
 });
 
+/** architect-analyse-sandbox-008 : hors UCM, la famille de structure se calcule, et C86 (déclaré de la structure libre) reste visible. */
+test('en structure libre, l’analyse montre C86 d’une variable de library désactivée', async () => {
+  const releve: ReleveDeComposant = {
+    ...releveDe('Medaille'),
+    variants: [{ id: 'v-Medaille', nom: 'Medaille défaut', valeurs: {}, modesEffectifs: {}, layers: [{
+      id: 'bordure', nom: 'Bordure', type: 'RECTANGLE', parent: null, visible: true, opacite: 1,
+      dimensions: { x: 0, y: 0, largeur: 20, hauteur: 10 }, peintures: [], valeursEnDur: [],
+      liaisons: [{ champ: 'fills', indice: 0, porteur: 'bordure', variable: { id: 'VariableID:vieille', cle: 'vieille', nom: 'Couleur/Bordure', collection: 'obsolete', collectionCle: 'obsolete', distante: true } }],
+    }] }],
+  };
+  const catalogue = {
+    version: 1, library: { nom: 'Active', cle: 'active' },
+    collections: [{ cle: 'active', nom: 'Active', role: null, etat: 'lue', modes: [{ id: 'm', nom: 'M' }] }],
+    variables: [], architecture: 'libre',
+    librariesActives: { collections: [{ cle: 'active', nom: 'Active', library: 'Active', lue: true }], variables: [] },
+  } as unknown as CatalogueDeReference;
+  assert.equal(controlerLaStructure(releve, catalogue).filter(({ code }) => code === 'C86').length, 1, 'témoin : le kit rend C86 sur ce relevé');
+  const avec = { ...lecteurs(complete()), releve: async () => ({ statut: 'lu' as const, releve }), catalogue: async () => catalogue };
+  for (const architecture of ['libre', 'ucm'] as const) {
+    const b = banc(architecture);
+    await traiterAvec(avec)({ type: 'analyser' }, b.contexte);
+    assert.equal(deType(b, 'analyse')[0].constats.filter(({ code }) => code === 'C86').length, 1, `C86 attendu en ${architecture}`);
+  }
+});
+
 test('le niveau rangé sert à l’analyse : AA laisse passer 4,8:1, AAA le signale', async () => {
   const contraste = async (niveau?: Lecteurs['niveau']) => {
     reinitialiserLAnalyse();
@@ -1465,7 +1490,7 @@ test('chaque contrôle du kit ouvre son étape et porte l’avance de son seul c
   const horloge = { instant: 100 };
   Date.now = () => horloge.instant;
   try {
-    const avanceDeChaqueControle = (architectureUcm: boolean) => {
+    const avanceDeChaqueControle = () => {
       const { releve, catalogue } = fixtureAvecHorloge(horloge);
       const controles: Array<[string, () => unknown]> = [
         ['nommage', () => controlerNommage(releve, catalogue)],
@@ -1474,7 +1499,8 @@ test('chaque contrôle du kit ouvre son étape et porte l’avance de son seul c
         ['oublis', () => epuiser(controlerOublisParEtapes(releve, catalogue))],
         ['accessibilite', () => epuiser(controlerLAccessibiliteParEtapes(releve, catalogue, { niveau: 'AA' }))],
         ['typographie', () => epuiser(controlerLaTypographieParEtapes(releve, catalogue))],
-        ...(architectureUcm ? [['theme', () => controlerLeTheme(releve, catalogue)], ['structure', () => controlerLaStructure(releve, catalogue)]] as Array<[string, () => unknown]> : []),
+        ['theme', () => controlerLeTheme(releve, catalogue)],
+        ['structure', () => controlerLaStructure(releve, catalogue)],
       ];
       return controles.map(([nom, controler]) => {
         const avant = horloge.instant;
@@ -1492,10 +1518,9 @@ test('chaque contrôle du kit ouvre son étape et porte l’avance de son seul c
     };
 
     for (const architecture of ['ucm', 'libre'] as const) {
-      const attendu = avanceDeChaqueControle(architecture === 'ucm');
-      assert.deepEqual(attendu.map(([nom]) => nom), architecture === 'ucm'
-        ? ['controle-nommage', 'controle-mapping', 'controle-couches', 'controle-oublis', 'controle-accessibilite', 'controle-typographie', 'controle-theme', 'controle-structure']
-        : ['controle-nommage', 'controle-mapping', 'controle-couches', 'controle-oublis', 'controle-accessibilite', 'controle-typographie']);
+      // Hors UCM, thème et structure se calculent aussi (C86 reste visible en structure libre) : leurs étapes se comptent.
+      const attendu = avanceDeChaqueControle();
+      assert.deepEqual(attendu.map(([nom]) => nom), ['controle-nommage', 'controle-mapping', 'controle-couches', 'controle-oublis', 'controle-accessibilite', 'controle-typographie', 'controle-theme', 'controle-structure']);
       const sans = await analyser(architecture, false);
       const avec = await analyser(architecture, true);
       const etapes = avec.mesure!.etapes.filter(({ nom }) => nom.startsWith('controle-'));

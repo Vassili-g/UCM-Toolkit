@@ -139,6 +139,11 @@ test('la saisie se découpe en termes en minuscules, sans doublon', () => {
   assert.deepEqual(motsSaisis('  , ; '), []);
 });
 
+test('un nom composé saisi garde ses deux mots avant la mise en minuscules', () => {
+  assert.deepEqual(motsSaisis('ScaleWrap'), ['scale-wrap']);
+  assert.deepEqual(motsSaisis('ScaleWrap scale-wrap'), ['scale-wrap']);
+});
+
 test('les termes envoyés gardent ceux que le fichier a ajoutés et laissent ceux d’UCM', () => {
   const ucm = { remplace: [{ mot: 'press', forme: 'press', nombre: 60, ucm: true }, { mot: 'tapped', forme: 'tapped', nombre: 1, ucm: false }] };
   assert.deepEqual(termesRemplaces(ucm, ['pressing', 'tapped']), ['tapped', 'pressing']);

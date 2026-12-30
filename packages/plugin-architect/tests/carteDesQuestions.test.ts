@@ -1,7 +1,7 @@
 /** P43, phase A : les questions à choix, de la carte commune à la liaison écrite. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { Constat, ReleveDeComposant } from '@ucm-kit/core/controles';
+import { proposerLaPropagation, type CatalogueDeReference, type Constat, type ReleveDeComposant } from '@ucm-kit/core/controles';
 import { objetsRepetes, erreursDeCarte } from '@ucm-kit/core/referentiel';
 import * as questions from '../src/ui/questions';
 import { monterLesCorrections } from '../src/ui/corrections';
@@ -192,4 +192,63 @@ test('choisir le second token puis Lier écrit sa liaison dans Figma', async () 
   assert.ok(resultat?.type === 'corrections-appliquees');
   assert.equal(resultat.ecrites, 1);
   assert.deepEqual(resultat.sautees, []);
+});
+
+/** architect-gestes-sandbox-020 : la réponse à C24 ne prend pas une liaison de surcharge, posée sur un enfant, pour la liaison du champ. */
+test('C24 : une liaison de surcharge sur fills[0] d’un enfant ne devient pas la liaison actuelle de l’instance', async () => {
+  reinitialiserLAnalyse();
+  const peinture = { champ: 'fills', indice: 0, type: 'SOLID', visible: true, opacite: 1, blendMode: 'NORMAL', couleur: { r: 1, g: 0, b: 0, a: 1 } };
+  const modele = {
+    id: 'm', nom: 'Severity=info, Variant=standard', valeurs: { Severity: 'info', Variant: 'standard' }, modesEffectifs: {},
+    layers: [{
+      id: 'm-1', nom: 'box', type: 'INSTANCE', parent: null, visible: true, opacite: 1, dimensions: { x: 0, y: 0, largeur: 1, hauteur: 1 },
+      peintures: [peinture], valeursEnDur: [],
+      liaisons: [{ champ: 'fills', indice: 0, porteur: 'm-1', variable: { id: 'V:info', cle: 'info', nom: 'alert/colors/info/standard/background', collection: 'c', distante: false } }],
+    }],
+  };
+  const vise = {
+    id: 'v', nom: 'Severity=error, Variant=outlined', valeurs: { Severity: 'error', Variant: 'outlined' }, modesEffectifs: {},
+    layers: [{
+      id: 'v-1', nom: 'box', type: 'INSTANCE', parent: null, visible: true, opacite: 1, dimensions: { x: 0, y: 0, largeur: 1, hauteur: 1 },
+      peintures: [peinture], valeursEnDur: [],
+      liaisons: [{
+        champ: 'fills', indice: 0, porteur: 'v-1', provenance: 'instance',
+        surcharge: { id: 'v-1;child', nom: 'child', type: 'RECTANGLE' },
+        variable: { id: 'V:child', cle: 'child-token', nom: 'child/color/background', collection: 'c', distante: false },
+      }],
+    }],
+  };
+  const releve = {
+    version: 1, jeu: { cle: 'Alert', id: 'jeu', nom: 'Alert' }, espaceDeCouleur: 'srgb',
+    proprietes: [{ nom: 'Severity', type: 'VARIANT', valeurs: ['info', 'error'], defaut: 'info' }, { nom: 'Variant', type: 'VARIANT', valeurs: ['standard', 'outlined'], defaut: 'standard' }],
+    lecture: { layersLus: 2, layersNonLus: 0, variantsNonLus: [], manquees: [] },
+    variants: [modele, vise],
+  } as unknown as ReleveDeComposant;
+  const catalogue: CatalogueDeReference = {
+    version: 1, library: null,
+    collections: [{ cle: 'components', nom: 'components', role: 'components', modes: [], etat: 'lue' }],
+    variables: [
+      { cle: 'info', nom: 'alert/colors/info/standard/background', collection: 'components', type: 'COLOR', etat: 'presente' },
+      { cle: 'a', nom: 'alert/colors/error/outlined/background', collection: 'components', type: 'COLOR', etat: 'presente' },
+      { cle: 'b', nom: 'alert/colors/error/outlined/background', collection: 'components', type: 'COLOR', etat: 'presente' },
+    ],
+  };
+  // La question vient du kit lui-même : propagation.ts:181 ignore la liaison de surcharge et juge fills[0] de v-1 en dur.
+  const id = 'C24:modele:v:v-1:fills:0';
+  const constats: Constat[] = proposerLaPropagation(releve, catalogue, 'm');
+  const question = constats.find((entree) => entree.id === id);
+  assert.ok(question?.question, 'le kit pose la question de propagation');
+  assert.equal(question.correction, undefined);
+  const envoyes: PluginMessage[] = [];
+  const contexte: Contexte = { figma: {} as PluginAPI, envoyer: (m) => envoyes.push(m), surveillerLeDocument() {} };
+  const analyse = commencerUneAnalyse('Alert', ['jeu'], contexte);
+  retenirLesCorrections(analyse, [question], releve);
+
+  await traiter({ type: 'repondre', analyse, question: id, reponse: 'a' }, contexte);
+  const reponse = envoyes.at(-1) as Extract<PluginMessage, { type: 'question-repondue' }>;
+  assert.ok(reponse.correction, 'la réponse tire une correction');
+  assert.equal(reponse.correction.cible.layer, 'v-1');
+  assert.equal(reponse.correction.cible.variable, undefined, 'la cible ne doit pas porter la variable de l’enfant');
+  assert.equal(reponse.correction.avant, null, 'avant ne doit pas nommer la variable de l’enfant');
+  assert.equal(reponse.correction.aRelire.avant, null);
 });

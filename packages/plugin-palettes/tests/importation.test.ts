@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { FORMAT_RECETTE, classerRecette, jsonCanonique, recetteParDefaut, type Recette } from 'ucm-couleur';
+import { FORMAT_RECETTE, classerRecette, jsonCanonique, rampesDe, recetteParDefaut, type Recette } from 'ucm-couleur';
 
-import { ajouter, nouvellePalette, renommer } from '../src/edition';
+import { ajouter, nouvellePalette, reglerClarte, renommer } from '../src/edition';
 import { ligneDesValeurs, texteDuRefus } from '../src/i18n/fr';
 import { ecartDImport, lireLImport, natureDeLEcart } from '../src/importation';
 import { temoinDeRecette } from './temoinsDeRecette';
@@ -130,4 +130,20 @@ test('[REC-08] l’écart nomme les couleurs figées qui changent, et dit que le
   const ecart = ecartDImport(actuelle, importee);
   assert.deepEqual(ecart.champs[figee.id], ['figees']);
   assert.equal(natureDeLEcart(ecart).couleurs, true);
+});
+
+/** palettes-lecture-edition-018 : `departDe` lit l'originale comme départ dès qu'un réglage du porteur existe, donc son changement peint. */
+test('une originale importée sous un réglage du porteur change les couleurs, et sans réglage elle ne les change pas', () => {
+  const neuve = nouvellePalette(VIDE, 'p-00000001', '#0891B2', 2)!;
+  const avecNeuve = ajouter(VIDE, neuve);
+  const reglee = reglerClarte(avecNeuve, neuve, 'vivid', 0.02);
+  const actuelle: Recette = { ...avecNeuve, palettes: [reglee] };
+  const lue = lireLImport(jsonCanonique({ ...actuelle, palettes: [{ ...reglee, originale: '#FACC15' }] }), actuelle);
+  assert.ok(lue.issue === 'prete');
+  assert.deepEqual(lue.ecart.champs['p-00000001'], ['originale']);
+  assert.notDeepEqual(rampesDe(lue.recette, lue.recette.palettes[0]!), rampesDe(actuelle, actuelle.palettes[0]!), 'les nuances changent bien');
+  assert.equal(natureDeLEcart(lue.ecart, lue.recette).couleurs, true);
+  const sansReglage = lireLImport(jsonCanonique({ ...avecNeuve, palettes: [{ ...neuve, originale: '#FACC15' }] }), avecNeuve);
+  assert.ok(sansReglage.issue === 'prete');
+  assert.equal(natureDeLEcart(sansReglage.ecart, sansReglage.recette).couleurs, false);
 });

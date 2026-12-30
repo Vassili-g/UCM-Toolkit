@@ -4,7 +4,7 @@
  * l'identifiant, et paramètre commun par paramètre commun. Rien ne se range
  * avant la confirmation du designer.
  */
-import { classerRecette, decalageRange, jsonCanonique, type Palette, type Recette, type Refus, type Seuils } from 'ucm-couleur';
+import { aUnReglageDuPorteur, classerRecette, decalageRange, jsonCanonique, type Palette, type Recette, type Refus, type Seuils } from 'ucm-couleur';
 
 /**
  * Les paramètres communs, dans l'ordre où l'écart les nomme. `texteDesBoutons`
@@ -76,11 +76,13 @@ export interface NatureDeLEcart {
 
 // `contenuDesPlanches` ne peint aucune nuance : il ne change que les cadres de la planche.
 const PARAMETRES_DE_COULEUR: readonly ParametreCommun[] = ['crans', 'courbes', 'profils', 'intensiteDesFondsSombres', 'fonds', 'texteDesBoutons', 'derives', 'gamut'];
-// `originale` ne peint rien : la référence porte la couleur, et son champ change avec elle.
+// `originale` ne peint rien seule : la référence porte la couleur. Quand un réglage du porteur existe, `departDe` la lit comme départ : `natureDeLEcart` compte alors son changement.
 const CHAMPS_DE_COULEUR: readonly ChampDePalette[] = ['reference', 'intensites', 'base', 'parts', 'deriveTeinte', 'deriveSaturation', 'deriveClarte', 'crans', 'reglages', 'figees'];
 
-export function natureDeLEcart(ecart: EcartDImport): NatureDeLEcart {
-  const palettesColorees = Object.values(ecart.champs).some((champs) => champs.some((champ) => CHAMPS_DE_COULEUR.includes(champ)));
+/** `importee` : la recette que l'import poserait, pour savoir si l'originale d'une palette modifiée sert de départ à un réglage du porteur. */
+export function natureDeLEcart(ecart: EcartDImport, importee?: Recette): NatureDeLEcart {
+  const palettesColorees = Object.values(ecart.champs).some((champs) => champs.some((champ) => CHAMPS_DE_COULEUR.includes(champ)))
+    || (importee !== undefined && ecart.modifiees.some((palette) => ecart.champs[palette.id]?.includes('originale') && aUnReglageDuPorteur(importee, palette)));
   return {
     couleurs: ecart.ajoutees.length > 0 || palettesColorees || ecart.parametres.some((cle) => PARAMETRES_DE_COULEUR.includes(cle)),
     minimums: ecart.seuils.includes('texte') || ecart.seuils.includes('nonTexte'),

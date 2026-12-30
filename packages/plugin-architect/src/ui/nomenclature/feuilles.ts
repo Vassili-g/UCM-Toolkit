@@ -8,6 +8,7 @@
  * Chaque changement part par `coquille.frontiere.regle` et la feuille attend le
  * `bilan` de sa demande ; l'effet d'un choix se lit avant, par `simuler`.
  */
+import { motsDe } from '../../nomenclature/calcul';
 import { REGISTRES, type Terme } from '@ucm-kit/core/referentiel';
 import { createButton, type BoutonUi } from 'ucm-plugin-socle/src/ui/Button';
 import { createFeuille } from 'ucm-plugin-socle/src/ui/Feuille';
@@ -138,9 +139,12 @@ export function piedDeLaFiche(sorte: SorteDeFiche, fiche: Pick<FicheVue, 'ecart'
   }
 }
 
-/** Les termes d'une saisie, séparés par des espaces, des virgules ou des points-virgules, en minuscules et sans doublon. */
+/**
+ * Les termes d'une saisie, séparés par des espaces, des virgules ou des points-virgules, en minuscules et sans doublon.
+ * Un nom composé se découpe comme le moteur le lit avant la mise en minuscules : `ScaleWrap` donne `scale-wrap`.
+ */
 export function motsSaisis(saisie: string): string[] {
-  return [...new Set(saisie.split(/[\s,;]+/u).map((mot) => mot.trim().toLowerCase()).filter((mot) => mot !== ''))];
+  return [...new Set(saisie.split(/[\s,;]+/u).map((mot) => motsDe(mot).join('-')).filter((mot) => mot !== ''))];
 }
 
 /**
