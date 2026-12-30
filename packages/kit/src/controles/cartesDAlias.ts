@@ -43,7 +43,7 @@ const texte = (constat: Constat, cle: string): string => String(constat.faits[cl
 const dossierDeLaCarte = (constat: Constat): string => texte(constat, 'variable').split('/').slice(0, -1).join('/');
 
 /** Vrai quand la correction change une couleur écrite blanche dans un seul mode. La couleur vient de `valeurAvant`, posé avant le premier rangement. */
-function blancheDansUnMode(constat: Constat): boolean {
+export function blancheDansUnMode(constat: Constat): boolean {
   const { faits } = constat;
   if (faits.memeQueLesAutresModes !== 'oui' || faits.renduIdentique === 'oui' || lireLesModesDAlias(constat, 'modes').length !== 1 || typeof faits.valeurAvant !== 'string') return false;
   const couleur = lireUneCouleur(JSON.parse(faits.valeurAvant), 1);
@@ -93,6 +93,8 @@ function raisonDuLienManquant(constat: Constat): readonly unknown[] {
 function cleOrdinaire(constat: Constat): string {
   const { faits } = constat;
   const etat = etatDuDefaut(constat);
+  // Le nombre de variables de même valeur ne vaut que pour la sienne.
+  if (etat === 'corriger' && seulDansSonDefaut(constat)) return constat.id;
   if (etat !== 'question') return JSON.stringify([etat, faits.collection, faits.sorte ?? 'variable',
     ...(etat === 'corriger' ? raisonDuLienManquant(constat) : [])]);
   if (seulDansSonDefaut(constat)) return constat.id;

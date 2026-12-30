@@ -180,6 +180,19 @@ test('une valeur qui cite le dossier d’un autre mode est un constat, corrigé 
   assert.deepEqual(constat.corrections?.map(({ cible, avant, apres }) => [cible.mode, avant, apres.cle]), [['Ambiance:Nuit', 'Teintes/jour/ton-0', 'Teintes/nuit/ton-0']]);
 });
 
+test('un mode sans homologue a son propre constat : la correction de l’autre mode ne parle pas pour lui', () => {
+  const tons = Array.from({ length: 10 }, (_, rang) => rang);
+  const lu = catalogue([collection('Ambiance', ['Jour', 'Nuit', 'Fort']), collection('Teintes')], [
+    ...tons.flatMap((rang) => ['jour', 'nuit', 'fort'].filter((dossier) => dossier !== 'fort' || rang > 0).map((dossier) => variable('Teintes', `${dossier}/ton-${rang}`, { m: valeur(2) }))),
+    ...tons.map((rang) => variable('Ambiance', `bloc/ton-${rang}`, Object.fromEntries(['Jour', 'Nuit', 'Fort'].map((mode) => [mode, alias(`Teintes/${rang === 0 ? 'jour' : mode.toLowerCase()}/ton-${rang}`)])))),
+  ]);
+  const constats = controlerLesModesCroises(lu);
+  assert.deepEqual(constats.map(({ id, faits, corrections }) => [id, faits.modes, faits.dossiersAttendus, faits.renduIdentique, corrections?.map(({ apres }) => apres.cle)]), [
+    ['C63:Ambiance/bloc/ton-0:mode-croise', 'Nuit', 'nuit', 'oui', ['Teintes/nuit/ton-0']],
+    ['C63:Ambiance/bloc/ton-0:mode-croise:sans-jumelle', 'Fort', 'Fort', 'non', undefined],
+  ]);
+});
+
 test('la valeur différente ou l’homologue absent se disent : rendu différent, ou constat sans correction', () => {
   assert.equal(controlerLesModesCroises(fichierCroise({ valeurDeNuit: 3 }))[0].faits.renduIdentique, 'non');
   const [sans] = controlerLesModesCroises(fichierCroise({ sansHomologue: true }));

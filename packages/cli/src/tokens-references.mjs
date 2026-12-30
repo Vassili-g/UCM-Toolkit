@@ -80,13 +80,14 @@ function finDeLExpressionReguliere(texte, debut) {
 /**
  * Les chaînes littérales d'un texte de code, commentaires et expressions régulières exclus. Un guillemet
  * non fermé sur sa ligne n'ouvre rien : une apostrophe de texte ne masque pas la suite du fichier.
- * `argument` : la chaîne est un argument direct d'un appel, à n'importe quel rang ; une valeur d'objet ou de liste n'en est pas un.
+ * `argument` : la chaîne est un argument direct d'un appel, à n'importe quel rang ; une valeur d'objet ou de liste, un attribut JSX et le
+ * corps d'une flèche n'en sont pas un.
  */
 function litteraux(texte) {
   const trouves = [];
   /** Les parenthèses, crochets et accolades ouverts ; une parenthèse dit si elle porte les arguments d'un appel. */
   const ouvertes = [];
-  const argument = () => ouvertes.at(-1)?.appel === true;
+  const argument = (debut) => ouvertes.at(-1)?.appel === true && !ouvertes.at(-1).fleche && !/[\w$-]=$/.test(texte.slice(Math.max(0, debut - 2), debut));
   let i = 0;
   while (i < texte.length) {
     const c = texte[i];
@@ -103,7 +104,7 @@ function litteraux(texte) {
       let j = i + 1;
       while (j < texte.length && texte[j] !== c && texte[j] !== "\n") j += texte[j] === "\\" ? 2 : 1;
       if (texte[j] === c) {
-        trouves.push({ debut: i, fin: j, guillemet: c, argument: argument() });
+        trouves.push({ debut: i, fin: j, guillemet: c, argument: argument(i) });
         i = j + 1;
       } else {
         i += 1;
@@ -125,6 +126,9 @@ function litteraux(texte) {
     } else {
       if (c === "(") ouvertes.push({ signe: c, appel: ouvreUnAppel(texte.slice(Math.max(0, i - 200), i).trimEnd()) });
       else if (c === "[" || c === "{") ouvertes.push({ signe: c });
+      // Dans un appel, le corps d'une flèche va de `=>` à la virgule suivante ou à la fin de l'appel.
+      else if (c === "=" && texte[i + 1] === ">" && ouvertes.at(-1)?.appel) ouvertes.at(-1).fleche = true;
+      else if (c === "," && ouvertes.at(-1)?.fleche) ouvertes.at(-1).fleche = false;
       else if (c in OUVRANTES) {
         // Un signe fermant sans ouvrant (texte JSX, expression régulière) ne ferme rien.
         const rang = ouvertes.findLastIndex(({ signe }) => signe === OUVRANTES[c]);
@@ -155,6 +159,9 @@ function lecteurDeLignes(texte) {
 /** Le nom d'une variable `.scss` ou `.less` juste avant son `:`, à la racine, dans un bloc ou en argument nommé. */
 const VARIABLE_DE_FEUILLE = /(?:^|[;{}(,\s/])[$@][\w-]+\s*$/;
 
+/** L'adresse d'une `url()` sans guillemets, depuis sa parenthèse : elle peut contenir `//` et `/*`, qui n'y ouvrent aucun commentaire. */
+const ADRESSE_NUE = /\(\s*[^\s"'()]*/y;
+
 /** Les références hors commentaires. Celle qui n'est pas dans la valeur d'une déclaration porte `horsValeur`. */
 function referencesDeFeuille(texte, scssOuLess) {
   const references = new Map([...texte.matchAll(referencesDansUnTexte())].map((match) => [match.index, match[0]]));
@@ -164,15 +171,17 @@ function referencesDeFeuille(texte, scssOuLess) {
   let valeur = false;
   /** Le rang de la parenthèse qui contient un argument nommé : sa valeur finit avec elle. */
   let argumentDans = 0;
+  let finDeLAdresse = 0;
   let i = 0;
   while (i < texte.length) {
     const c = texte[i];
-    if (c === "/" && texte[i + 1] === "*") {
+    const dansUneAdresse = i < finDeLAdresse;
+    if (!dansUneAdresse && c === "/" && texte[i + 1] === "*") {
       const fin = texte.indexOf("*/", i + 2);
       i = fin === -1 ? texte.length : fin + 2;
       continue;
     }
-    if (scssOuLess && c === "/" && texte[i + 1] === "/") {
+    if (!dansUneAdresse && scssOuLess && c === "/" && texte[i + 1] === "/") {
       const fin = texte.indexOf("\n", i);
       i = fin === -1 ? texte.length : fin;
       continue;
@@ -189,6 +198,10 @@ function referencesDeFeuille(texte, scssOuLess) {
       continue;
     } else if (c === "(") {
       parentheses += 1;
+      if (/(?<![\w-])url$/i.test(texte.slice(Math.max(0, i - 4), i))) {
+        ADRESSE_NUE.lastIndex = i;
+        finDeLAdresse = i + ADRESSE_NUE.exec(texte)[0].length;
+      }
     } else if (c === ")") {
       if (argumentDans > 0 && parentheses === argumentDans) {
         valeur = false;

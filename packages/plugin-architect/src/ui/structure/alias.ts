@@ -209,7 +209,7 @@ function lignesSimples(constats: readonly Constat[], court: NomsCourts['court'],
 /** Une ligne par variable et par valeur qui change. */
 function lignesDesRendus(constats: readonly Constat[], court: NomsCourts['court'], effet: Effet, noms: Noms): LigneDObjet[] {
   return constats.flatMap((constat) => {
-    const rendus = Object.values(lireLesRendus(constat)).flat();
+    const rendus = Object.values(lireLesRendus(constat)).flat().map((rendu) => (effet === 'partielle' ? { ...rendu, apres: rendu.partielle ?? rendu.apres } : rendu));
     const changes = rendus.filter(({ avant, apres }) => avant !== apres);
     const parValeurs = new Map<string, typeof rendus[number][]>();
     for (const rendu of changes.length > 0 ? changes : rendus) {
@@ -499,6 +499,13 @@ const TETES: Readonly<Record<DefautDAlias['etat'], CarteDeConstat['tete']>> = { 
 
 export const reponseChoisie = (defaut: DefautLu, { choisies }: Pick<EtatDesCartes, 'choisies'>): ReponseDAlias | undefined => defaut.reponses.find(({ id }) => id === choisies.get(defaut.id));
 
+/** La case d'une ligne. Une valeur qu'aucune correction n'écrit n'en a pas : Appliquer la laisse telle quelle. */
+function caseDeLaLigne(defaut: DefautLu, etat: EtatDesCartes, id: string): Pick<LigneDObjet, 'cochee' | 'sansCase'> {
+  if (defaut.etat === 'corriger') return { cochee: !etat.decochees?.has(constatDeLaLigne(id)) };
+  const corrections = correctionsDeLaLigne(defaut, id);
+  return corrections.length === 0 ? { sansCase: true } : { cochee: corrections.every(correction => etat.cochees.has(correction)) };
+}
+
 function objetsDe(defaut: DefautLu, etat: EtatDesCartes): EncartDObjets | undefined {
   // Avant un choix, la carte montre la première réponse.
   const montree = reponseChoisie(defaut, etat) ?? defaut.reponses[0];
@@ -511,7 +518,7 @@ function objetsDe(defaut: DefautLu, etat: EtatDesCartes): EncartDObjets | undefi
     forme: 'objets', ...(defaut.etat === 'question' ? { titreAvant: T.aujourdhui, ...(titreApres === undefined ? {} : { titreApres }) } : {}), visibles: LIGNES_VISIBLES, ...(lignes.length > LIGNES_VISIBLES ? { suite: T.voirLesAutres(lignes.length - LIGNES_VISIBLES) } : {}),
     ...(defaut.etat === 'question' ? { lignes } : {
       cases: true, ...(etat.inactif ? { casesInactives: true } : {}),
-      lignes: lignes.map((ligne) => ({ ...ligne, ...(raisons.length === 1 && defaut.description.includes(raisons[0]) ? { raison: undefined } : {}), cochee: defaut.etat === 'corriger' ? !etat.decochees?.has(constatDeLaLigne(ligne.id)) : correctionsDeLaLigne(defaut, ligne.id).every(id => etat.cochees.has(id)), ...(parId.get(constatDeLaLigne(ligne.id))?.faits.genre === 'alias-attendu' ? { action: { id: `${ACTION_CHOISIR_LA_LIGNE}${ligne.id}`, libelle: T.choix.pourLaLigne, nomAccessible: T.garderPour(T.choix.pourLaLigne, ligne.nomAccessible), inactive: etat.inactif } } : {}) })).sort((a, b) => Number(a.cochee) - Number(b.cochee)),
+      lignes: lignes.map((ligne) => ({ ...ligne, ...(raisons.length === 1 && defaut.description.includes(raisons[0]) ? { raison: undefined } : {}), ...caseDeLaLigne(defaut, etat, ligne.id), ...(parId.get(constatDeLaLigne(ligne.id))?.faits.genre === 'alias-attendu' ? { action: { id: `${ACTION_CHOISIR_LA_LIGNE}${ligne.id}`, libelle: T.choix.pourLaLigne, nomAccessible: T.garderPour(T.choix.pourLaLigne, ligne.nomAccessible), inactive: etat.inactif } } : {}) })).sort((a, b) => Number(a.cochee) - Number(b.cochee)),
     }),
   };
 }

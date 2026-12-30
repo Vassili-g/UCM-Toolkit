@@ -95,20 +95,23 @@ export function controlerLesModesCroises(catalogue: CatalogueDeReference, dejaJu
   }
   const proposes: AliasProposes = new Map();
   for (const { correction, corrections } of dejaJuges) for (const faite of corrections ?? (correction ? [correction] : [])) noterLAliasPropose(proposes, faite);
-  return [...parVariable.values()].map(({ releve, ecarts }) => constatDUneVariable(catalogue, releve, ecarts, proposes));
+  return [...parVariable.values()].flatMap(({ releve, ecarts }) => constatsDUneVariable(catalogue, releve, ecarts, proposes));
 }
 
-function constatDUneVariable(catalogue: CatalogueDeReference, releve: Releve, ecarts: readonly Ecart[], proposes: AliasProposes): Constat {
+/**
+ * Un constat pour les modes qu'une correction relie, un autre pour ceux qui n'en ont pas : une seule réponse ne vaut pas pour les deux.
+ * Seul, chacun garde l'identifiant de la variable.
+ */
+function constatsDUneVariable(catalogue: CatalogueDeReference, releve: Releve, ecarts: readonly Ecart[], proposes: AliasProposes): Constat[] {
   const { variable } = ecarts[0];
   const collection = collectionParCle(catalogue, variable.collection)!;
   const tries = [...ecarts].sort((a, b) => collection.modes.findIndex(({ id }) => id === a.mode.id) - collection.modes.findIndex(({ id }) => id === b.mode.id));
   const id = `C63:${variable.cle}:mode-croise`;
-  let identique = true;
-  const corrections = tries.flatMap((ecart): Correction[] => {
+  const juges = tries.map((ecart): { ecart: Ecart; identique: boolean; correction?: Correction } => {
     const { mode, cible } = ecart;
     const attendue = memeCheminDansLeDossierDuMode(catalogue, ecart);
-    if (!attendue || fermeraitUneBoucle(catalogue, variable, attendue, mode.id, proposes)) { identique = false; return []; }
-    identique &&= memeRenduDAlias(catalogue, variable, mode.id, attendue);
+    if (!attendue || fermeraitUneBoucle(catalogue, variable, attendue, mode.id, proposes)) return { ecart, identique: false };
+    const identique = memeRenduDAlias(catalogue, variable, mode.id, attendue);
     const visee = collectionParCle(catalogue, attendue.collection)!;
     const correction: Correction = {
       id: `${id}:${mode.id}`, sorte: 'alias-de-mode', cible: { variable: variable.cle, mode: mode.id }, avant: cible.cle,
@@ -116,18 +119,25 @@ function constatDUneVariable(catalogue: CatalogueDeReference, releve: Releve, ec
       aRelire: { axes: { mode: mode.nom }, regle: 'Citer le même chemin dans le dossier de son mode.', avant: cible.cle },
     };
     noterLAliasPropose(proposes, correction);
-    return [correction];
+    return { ecart, identique, correction };
   });
-  return {
-    id, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
-    faits: {
-      genre: 'mode-croise', sorte: variable.type === 'COLOR' ? 'couleur' : 'variable', variable: variable.nom, cle: variable.cle, collection: collection.nom,
-      cibles: collectionParCle(catalogue, tries[0].cible.collection)!.nom,
-      modes: ecrireLesNoms(tries.map(({ mode }) => mode.nom)), nombreDeModes: tries.length, idsDesModes: tries.map(({ mode }) => mode.id).join('\n'),
-      dossiersAttendus: tries.map((ecart) => memeCheminDansLeDossierDuMode(catalogue, ecart)?.nom.split('/')[ecart.rang] ?? ecart.mode.nom).join('\n'),
-      citations: tries.map(({ mode, dossier }) => `${mode.nom}\t${dossier}`).join('\n'),
-      suivent: releve.suivent, sur: releve.total, renduIdentique: identique ? 'oui' : 'non',
-    },
-    ...(corrections.length > 0 ? { corrections } : {}),
+  const relies = juges.filter(({ correction }) => correction !== undefined);
+  const seuls = juges.filter(({ correction }) => correction === undefined);
+  const constatDe = (id: string, membres: typeof juges): Constat => {
+    const tries = membres.map(({ ecart }) => ecart);
+    const corrections = membres.flatMap(({ correction }) => correction ?? []);
+    return {
+      id, code: 'C63', type: 'verifier', famille: 'liaisons', variants: [], layers: [],
+      faits: {
+        genre: 'mode-croise', sorte: variable.type === 'COLOR' ? 'couleur' : 'variable', variable: variable.nom, cle: variable.cle, collection: collection.nom,
+        cibles: collectionParCle(catalogue, tries[0].cible.collection)!.nom,
+        modes: ecrireLesNoms(tries.map(({ mode }) => mode.nom)), nombreDeModes: tries.length, idsDesModes: tries.map(({ mode }) => mode.id).join('\n'),
+        dossiersAttendus: tries.map((ecart) => memeCheminDansLeDossierDuMode(catalogue, ecart)?.nom.split('/')[ecart.rang] ?? ecart.mode.nom).join('\n'),
+        citations: tries.map(({ mode, dossier }) => `${mode.nom}\t${dossier}`).join('\n'),
+        suivent: releve.suivent, sur: releve.total, renduIdentique: membres.every(({ identique }) => identique) ? 'oui' : 'non',
+      },
+      ...(corrections.length > 0 ? { corrections } : {}),
+    };
   };
+  return relies.length > 0 && seuls.length > 0 ? [constatDe(id, relies), constatDe(`${id}:sans-jumelle`, seuls)] : [constatDe(id, juges)];
 }

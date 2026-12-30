@@ -220,8 +220,8 @@ function creerContenuDObjet(donnee: LigneDObjet, textes: TextesDeCarte, gestes: 
 }
 
 /** La case d'une ligne d'objet et ses deux classes : la ligne est un `label`, un clic n'importe où coche. */
-function celluleDeCase(caseACocher: HTMLInputElement): HTMLElement {
-  const cellule = element('span', caseACocher);
+function celluleDeCase(...caseACocher: HTMLInputElement[]): HTMLElement {
+  const cellule = element('span', ...caseACocher);
   cellule.className = 'carte-constat-case';
   return cellule;
 }
@@ -251,7 +251,7 @@ function creerEncartDObjets(encart: EncartDObjets, gestes: GestesDeCarte, textes
 
   const cases: HTMLInputElement[] = [];
   let ensemble: ReturnType<typeof creerCaseDEnsemble> | null = null;
-  if (avecCases && caseDEnsemble && encart.lignes.length > 1) {
+  if (avecCases && caseDEnsemble && encart.lignes.filter((donnee) => donnee.sansCase !== true).length > 1) {
     ensemble = creerCaseDEnsemble(textes.toutCocher, () => cases, (cochee) => gestes.toutesCochees?.(cochee));
     ensemble.element.disabled = inactives;
     const mot = element('span', textes.toutCocher);
@@ -262,9 +262,10 @@ function creerEncartDObjets(encart: EncartDObjets, gestes: GestesDeCarte, textes
 
   const cachees: HTMLElement[] = [];
   encart.lignes.forEach((donnee, rang) => {
-    const ligne = element(avecCases ? 'label' : 'div');
+    const aUneCase = avecCases && donnee.sansCase !== true;
+    const ligne = element(aUneCase ? 'label' : 'div');
     ligne.className = 'carte-constat-objet';
-    if (avecCases) {
+    if (aUneCase) {
       const caseDeLigne = creerCaseACocher(donnee.nomAccessible, (cochee) => {
         ensemble?.synchroniser();
         gestes.ligneCochee?.(donnee.id, cochee);
@@ -274,6 +275,10 @@ function creerEncartDObjets(encart: EncartDObjets, gestes: GestesDeCarte, textes
       cases.push(caseDeLigne);
       ligne.classList.add('carte-constat-objet-cochable');
       ligne.append(celluleDeCase(caseDeLigne));
+    } else if (avecCases) {
+      // La cellule vide garde le nom sous celui des lignes à case.
+      ligne.classList.add('carte-constat-objet-cochable');
+      ligne.append(celluleDeCase());
     }
     ligne.append(...creerContenuDObjet(donnee, textes, gestes));
     if (encart.visibles !== undefined && rang >= encart.visibles) {

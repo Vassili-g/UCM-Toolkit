@@ -2,7 +2,7 @@
  * La même réponse pour les cartes dans le même cas (P58, 11.10). Après Valider, une carte réunit les autres composants qui posent la même
  * question, avec leur liste. Une question dont une réponse rend un texte illisible n'y figure jamais : le designer la lit seule.
  */
-import { lireLesContrastes } from '@ucm-kit/core/controles';
+import { blancheDansUnMode, lireLesContrastes } from '@ucm-kit/core/controles';
 import { morceauTexte, type CarteDeConstat } from '@ucm-kit/core/referentiel';
 
 import type { Constat } from '../../messages/commun';
@@ -31,7 +31,7 @@ function casDe(carte: CarteLue, { etat, constats, reponses }: DefautLu): string 
   if (etat !== 'question' || carte.composant === undefined || cles === undefined || constats.some(({ question }) => question !== undefined)) return null;
   const etats = lireLesContrastes(constats[0]).flatMap(({ lignes }) => lignes.map((ligne) => ligne.etat));
   if (etats.includes('perte')) return null;
-  return JSON.stringify([faits.genre, cles.map((cle) => faits[cle] ?? null), etats.includes('gain'), reponses.map(({ id }) => id)]);
+  return JSON.stringify([faits.genre, cles.map((cle) => faits[cle] ?? null), etats.includes('gain'), constats.every(blancheDansUnMode), reponses.map(({ id }) => id)]);
 }
 
 const enClair = (reponse: ReponseDAlias): string => reponse.texte.map((morceau) => ('texte' in morceau ? morceau.texte : '')).join('');

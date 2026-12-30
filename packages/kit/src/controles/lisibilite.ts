@@ -28,7 +28,13 @@ export const CONTRASTE_PERDU = SEUILS_PAR_USAGE.nonTexte;
 export const CONTRASTE_LISIBLE = SEUILS_PAR_USAGE.texte;
 
 /** La valeur d'une variable dans un mode, avant et après : une couleur en `#RRGGBB`, ou un texte. */
-export interface RenduDeMode { readonly mode: string; readonly avant: string; readonly apres: string }
+export interface RenduDeMode {
+  readonly mode: string;
+  readonly avant: string;
+  readonly apres: string;
+  /** Avec la réponse partielle, pour une variable qu'elle relie ; absent quand elle rend la même valeur que `apres`. */
+  readonly partielle?: string;
+}
 
 /** Les deux couleurs d'une paire dans un mode, et leur contraste tronqué à une décimale. */
 export interface PaireVue { readonly encre: string; readonly fond: string; readonly contraste: number }
@@ -118,6 +124,7 @@ export function collectionsAtteintes(catalogue: CatalogueDeReference, variables:
     if (collection) collections.set(collection.cle, collection);
     for (const [mode, entree] of Object.entries(variable.valeurs ?? {})) {
       if ('alias' in entree) suivre(entree.alias);
+      if (entree.opacite && 'alias' in entree.opacite) suivre(entree.opacite.alias);
       const cible = ecrites.get(cleDeLigne(cle, mode));
       if (cible !== undefined) suivre(cible);
     }
@@ -284,22 +291,20 @@ function poserLesEffetsDuDefaut(catalogue: CatalogueDeReference, constats: reado
   }));
   const ecritesPour = (cles?: ReadonlySet<string>): Ecrites => new Map(liens.flatMap(({ variable, mode, cible }) => (cles === undefined || cles.has(variable.cle) ? [[cleDeLigne(variable.cle, mode), cible] as const] : [])));
   const ecrites = ecritesPour();
-  const rendus = new Map<Constat, Record<string, RenduDeMode[]>>();
+  const lus: { constat: Constat; correction: string; variable: VariableDuCatalogue; vus: (RenduDeMode & { contexte: Contexte })[] }[] = [];
   // Les contextes d'un dossier de couleurs se lisent une fois pour toutes ses paires.
   const dossiers = new Map<readonly VariableDuCatalogue[], Set<string>>();
   for (const { constat, correction, variable, mode } of liens) {
     const collection = collectionParCle(catalogue, variable.collection);
     const lu = collection?.modes.find(({ id }) => id === mode);
     if (!collection || !lu) continue;
-    const vus = contextesDuMode(collection, lu, collectionsAtteintes(catalogue, [variable], ecrites)).flatMap(({ contexte, etiquette }): RenduDeMode[] => {
+    const vus = contextesDuMode(collection, lu, collectionsAtteintes(catalogue, [variable], ecrites)).flatMap(({ contexte, etiquette }) => {
       const [avant, apres] = [valeurEcrite(catalogue, variable, contexte, new Map()), valeurEcrite(catalogue, variable, contexte, ecrites)];
-      return avant === undefined || apres === undefined ? [] : [{ mode: etiquette, avant, apres }];
+      return avant === undefined || apres === undefined ? [] : [{ mode: etiquette, avant, apres, contexte }];
     });
-    const changes = vus.filter(({ avant, apres }) => avant !== apres);
-    if (vus.length > 0) rendus.set(constat, { ...rendus.get(constat), [correction.id]: changes.length > 0 ? changes : vus.slice(0, 1) });
+    if (vus.length > 0) lus.push({ constat, correction: correction.id, variable, vus });
     if (variable.type === 'COLOR') { const voisines = voisinesDe(variable); dossiers.set(voisines, (dossiers.get(voisines) ?? new Set()).add(mode)); }
   }
-  for (const [constat, lus] of rendus) constat.faits.rendus = JSON.stringify(lus);
 
   const corrigees = new Set(liens.map(({ variable }) => variable.cle));
   const paires: PaireDeDossier[] = [];
@@ -342,6 +347,17 @@ function poserLesEffetsDuDefaut(catalogue: CatalogueDeReference, constats: reado
   const lecteurAvec = (cles: ReadonlySet<string>): Lecteur => lecteurDeCouleurs(catalogue, ecritesPour(cles));
   const partielle = chercherLaReponsePartielle(lisibles, [...corrigees], avant, lecteurAvec);
   const enPartie = partielle && lecteurAvec(partielle);
+  const ecritesEnPartie = partielle && ecritesPour(partielle);
+  const rendus = new Map<Constat, Record<string, RenduDeMode[]>>();
+  for (const { constat, correction, variable, vus } of lus) {
+    const complets = vus.map(({ contexte, ...rendu }): RenduDeMode => {
+      const valeur = ecritesEnPartie && partielle.has(variable.cle) ? valeurEcrite(catalogue, variable, contexte, ecritesEnPartie) : undefined;
+      return valeur === undefined || valeur === rendu.apres ? rendu : { ...rendu, partielle: valeur };
+    });
+    const changes = complets.filter(({ avant, apres, partielle: valeur }) => avant !== apres || (valeur !== undefined && valeur !== avant));
+    rendus.set(constat, { ...rendus.get(constat), [correction]: changes.length > 0 ? changes : complets.slice(0, 1) });
+  }
+  for (const [constat, parCorrection] of rendus) constat.faits.rendus = JSON.stringify(parCorrection);
   // Sans scope, le fond d'une paire est la variable que le plus de couleurs du dossier rendent lisible.
   const partenaires = new Map<string, number>();
   for (const { encre, fond } of lisibles) for (const { cle } of [encre, fond]) partenaires.set(cle, (partenaires.get(cle) ?? 0) + 1);

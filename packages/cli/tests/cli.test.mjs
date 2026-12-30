@@ -516,6 +516,23 @@ test("icons liste les noms Figma réclamés, avec les contrats qui les citent", 
   }
 });
 
+test("`icons` liste aussi le glyphe qu'une vue échange, absent des définitions", () => {
+  const racine = repoVierge();
+  try {
+    const dossier = join(racine, "components", "Lanternon");
+    mkdirSync(dossier, { recursive: true });
+    writeFileSync(join(dossier, "Lanternon.contract.json"), JSON.stringify({
+      icons: { gauche: { figmaName: "etoile" } },
+      viewIcons: { ic1: { gauche: { figmaName: "soleil", slotPath: ["icone"] } } },
+    }), "utf8");
+    assert.deepEqual(iconesDuRepository(racine, "components"), ["etoile", "soleil"].map((figmaName) => ({
+      figmaName, contrats: ["components/Lanternon/Lanternon.contract.json"],
+    })));
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+});
+
 test("un contrat illisible n'est pas le problème de `icons`", () => {
   const racine = repoVierge();
   try {

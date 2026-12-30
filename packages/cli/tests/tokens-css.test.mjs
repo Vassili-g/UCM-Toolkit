@@ -9,6 +9,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
+import { axesDeTokens, contextesDesAxes, valeurDansLeContexte } from "@ucm-kit/core/lecteurs";
+
 import { attributsDesAxes, tokensCss } from "../src/tokens-css.mjs";
 import { executer } from "../src/ucm.mjs";
 import { DEUX_AXES, TROIS_AXES, avecOrdreDesAxes } from "./cascade/documents.mjs";
@@ -776,4 +778,35 @@ test("33 feuilles par chaîne gardent in display-p3", () => {
   assert.deepEqual(refus ?? [], []);
   assert.deepEqual(notes ?? [], []);
   assert.match(ligne(css), /in display-p3/, ligne(css));
+});
+
+function documentAvecSurcharge() {
+  const document = stylesDeVersion4();
+  document.$extensions["com.ucm.axes"].identite.extensions = { affiche: { parent: "base" } };
+  document.polices.style = {
+    $type: "string", $value: "Condensed Regular",
+    $extensions: {
+      "com.ucm.axis": "identite",
+      "com.ucm.modes": { aurore: "Condensed Regular", brume: "Condensed Regular" },
+      "com.ucm.extensions": { affiche: { aurore: "Expanded Italic", brume: "Expanded Italic" } },
+    },
+  };
+  document.styles.typography.prose.$extensions["com.ucm.figmaStyle"].fontStyle = "{polices.style}";
+  return document;
+}
+
+test("le style de police d'une typographie tient compte des surcharges d'extension", () => {
+  const document = documentAvecSurcharge();
+  const lecture = axesDeTokens(document);
+  assert.equal(lecture.etat, "complet");
+  // Le kit lit bien la surcharge dans le contexte de l'extension.
+  assert.equal(valeurDansLeContexte(document, "polices.style", { identite: "aurore", "identite-extensions": "affiche" }), "Expanded Italic");
+  const { attributs } = attributsDesAxes(contextesDesAxes(document, lecture.axes));
+  const resultat = feuilleDesTokens(document, { axes: lecture.axes, attributs });
+  assert.deepEqual(resultat.refus, []);
+  // Attendu : l'italique et la chasse varient selon l'extension, la feuille ne les fige pas et le dit.
+  assert.ok(!resultat.css.includes("--styles-typography-prose-font-style: normal;"), "font-style figé à normal malgré la surcharge italique");
+  assert.ok(!resultat.css.includes("--styles-typography-prose-font-stretch: condensed;"), "font-stretch figé à condensed malgré la surcharge élargie");
+  assert.equal(resultat.notes.filter((note) => /italique change/.test(note)).length, 1);
+  assert.equal(resultat.notes.filter((note) => /chasse change/.test(note)).length, 1);
 });

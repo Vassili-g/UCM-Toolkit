@@ -123,7 +123,7 @@ function litteral(type, valeur, repliDeFamille) {
   }
 }
 
-/** Les noms de style de police que la référence atteint, dans `$value` et chaque mode de chaque maillon. */
+/** Les noms de style de police que la référence atteint, dans `$value`, chaque mode et chaque surcharge de collection étendue de chaque maillon. */
 function nomsDeStyleAtteints(reference, index, vus = new Set()) {
   const chemin = cheminDeReference(reference);
   if (chemin === null) return typeof reference === "string" ? [reference] : [];
@@ -131,7 +131,8 @@ function nomsDeStyleAtteints(reference, index, vus = new Set()) {
   vus.add(chemin);
   const feuille = index.get(chemin);
   if (feuille === undefined) return [];
-  const valeurs = [feuille.$value, ...Object.values(feuille.$extensions?.[EXTENSION_MODES_TOKENS] ?? {})];
+  const surcharges = Object.values(feuille.$extensions?.[EXTENSION_SURCHARGES_TOKENS] ?? {}).flatMap((parMode) => Object.values(parMode ?? {}));
+  const valeurs = [feuille.$value, ...Object.values(feuille.$extensions?.[EXTENSION_MODES_TOKENS] ?? {}), ...surcharges];
   return valeurs.flatMap((valeur) => nomsDeStyleAtteints(valeur, index, vus));
 }
 

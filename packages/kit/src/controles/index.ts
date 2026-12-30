@@ -48,7 +48,7 @@ export { clesDesCandidatsDeRepliDeLAncienneLibrary } from './ancienneLibrary.js'
 export { candidatsDeModele, constatsDeModele, proposerLaPropagation, type CandidatDeModele, type SorteDeModele } from './propagation.js';
 export { controlerLeTheme, controlerLeThemeParEtapes, controlerLesModes } from './theme.js';
 export { modeDuDossier } from './modeDuDossier.js';
-export { aliasCocheParDefaut, cheminDeLAlias, composantDeLAlias, etatDuDefaut, GENRES_D_ALIAS, rangerLesAlias, type CarteDAlias, type DefautDAlias, type EtatDeDefaut } from './cartesDAlias.js';
+export { aliasCocheParDefaut, blancheDansUnMode, cheminDeLAlias, composantDeLAlias, etatDuDefaut, GENRES_D_ALIAS, rangerLesAlias, type CarteDAlias, type DefautDAlias, type EtatDeDefaut } from './cartesDAlias.js';
 export { SOUS_DOSSIERS_COMMUNS_MINIMUM, composantDuChemin, rangDuComposant, dossiersDeComposantsAProposer, lireLesDossiersDeComposants, texteDesDossiersDeComposants, type DossierDeComposants, type DossierDeComposantsPropose } from './dossiersDeComposants.js';
 export { lireLesValeursParMode, type ValeurParMode, CONTRASTE_LISIBLE, CONTRASTE_PERDU, lireLesContrastes, lireLesRendus, poserLesEffetsDAlias, type LigneDeContraste, type PaireComparee, type PaireVue, type RenduDeMode } from './lisibilite.js';
 export { ALIAS_MINIMUM_DU_MODE_SUIVI, PART_DES_MODES_SUIVIS, controlerLesModesCroises } from './modesCroises.js';

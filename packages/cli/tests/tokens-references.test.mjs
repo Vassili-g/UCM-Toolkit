@@ -340,3 +340,36 @@ test("un dégradé en losange ne conseille pas de citer un champ", () => {
   assert.match(erreur, /\{styles\.gradient\.losange\} reste en place, la feuille de tokens n'écrit aucune propriété pour ce style/);
   assert.doesNotMatch(erreur, /citez/);
 });
+
+test("un attribut JSX et le corps d'une flèche ne sont pas des arguments, même dans un appel", () => {
+  const sources = {
+    "Liste.tsx": 'export const Liste = ({ items }) => <ul>{items.map((item) => <Icon key={item} size="{a.b}" />)}</ul>;',
+    "Memo.tsx": 'export const Memo = memo(() => <Icon size="{a.b}" />);',
+    "Forward.tsx": 'export const Bouton = forwardRef<HTMLButtonElement, Props>((props, ref) => <button data-gap="{a.b}">Oui, <Icon size="{a.c}" /></button>);',
+    "Condition.tsx": 'const taille = useMemo(() => actif ? "{a.b}" : "{a.c}", [actif]);',
+    "Rendu.tsx": 'render(<Icon size="{a.b}" />, racine);',
+  };
+  for (const [fichier, source] of Object.entries(sources)) {
+    const { code, relus, erreur } = lancer({ [fichier]: source }, [fichier]);
+    assert.equal(code, 0, `${fichier} : ${erreur}`);
+    assert.equal(relus[fichier], source.replaceAll("{a.b}", "var(--a-b)").replaceAll("{a.c}", "var(--a-c)"));
+  }
+});
+
+test("après une flèche, l'argument suivant de l'appel reste en place", () => {
+  const source = 'lire(() => 1, "{a.b}");';
+  const { code, relus, erreur } = lancer({ "a.ts": source }, ["a.ts"]);
+  assert.equal(code, 1);
+  assert.match(erreur, /argument d'un appel/);
+  assert.equal(relus["a.ts"], source);
+});
+
+test("le // d'une url() sans guillemets n'ouvre pas de commentaire en .scss et .less", () => {
+  for (const fichier of ["a.scss", "a.less"]) {
+    const source = ".h { background: url(https://exemple.fr/i.png) no-repeat; color: {a.b}; } // {a.c}\n.i { background: url(//exemple.fr/*.png); color: {a.c}; }\n";
+    const { code, relus, erreur } = lancer({ [fichier]: source }, [fichier]);
+    assert.equal(code, 0, erreur);
+    assert.equal(relus[fichier], source.replaceAll("color: {a.b}", "color: var(--a-b)").replaceAll("color: {a.c}", "color: var(--a-c)"));
+    assert.equal(lancer({ [fichier]: source }, ["--verifier", fichier]).code, 1);
+  }
+});

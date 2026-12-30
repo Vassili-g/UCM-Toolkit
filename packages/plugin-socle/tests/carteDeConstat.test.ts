@@ -32,6 +32,14 @@ import { comme, poserLeDom, textes, type ElementDeTest } from './aides/domDeTest
 
 poserLeDom();
 
+test('dans un encart d’objets à cases, une ligne `sansCase` garde sa place sans case, et ne compte pas pour « Tout cocher »', () => {
+  const lignes = (sans: readonly string[]) => ['a', 'b', 'c'].map((id) => ({ id, nom: [morceauTexte(id)], nomAccessible: id, ...(sans.includes(id) ? { sansCase: true as const } : { cochee: true }) }));
+  const cases = (sans: readonly string[]) => creer({ id: 'cases', tete: { gabarit: 'correction' }, ou: [], objets: { forme: 'objets', cases: true, lignes: lignes(sans) } }).querySelectorAll('input').length;
+  assert.equal(cases([]), 4);
+  assert.equal(cases(['b']), 3);
+  assert.equal(cases(['b', 'c']), 1);
+});
+
 test('les objets ont des titres, une action par ligne et une liste secondaire dépliable', () => {
   const actions: string[] = [];
   const carte = creer({ id: 'contrastes', tete: { gabarit: 'question' }, ou: [],

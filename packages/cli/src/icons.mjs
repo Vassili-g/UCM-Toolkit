@@ -28,7 +28,8 @@ export function iconesDuRepository(racine, dossierComponents) {
       // dans une commande qui n'a pas mandat pour le rendre.
       continue;
     }
-    const catalogues = [contrat?.icons, ...Object.values(contrat?.pieces ?? {}).map((piece) => piece?.icons)];
+    // Une vue écrit le glyphe qu'une occurrence échange, absent des définitions de l'hôte et des pièces.
+    const catalogues = [contrat?.icons, ...Object.values(contrat?.pieces ?? {}).map((piece) => piece?.icons), ...Object.values(contrat?.viewIcons ?? {})];
     for (const definition of catalogues.flatMap((icons) => icons && typeof icons === "object" ? Object.values(icons) : [])) {
       const nom = definition?.figmaName;
       if (typeof nom !== "string" || nom === "") continue;

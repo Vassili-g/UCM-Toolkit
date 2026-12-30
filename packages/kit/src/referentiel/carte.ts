@@ -172,8 +172,8 @@ export type ValeurDeLigne =
   | { exemple: { encre: string; fond: string; contraste: string } }
   | { paire: { couleurs: readonly string[]; contraste: string } };
 
-/** Une variable d'un défaut. `detail` dit ses modes, en petit. Sans `apres`, la ligne n'a pas de flèche. `cochee` absente : cochée. */
-export interface LigneDObjet { id: string; nom: readonly Morceau[]; nomAccessible: string; detail?: string; raison?: string; avant?: ValeurDeLigne; apres?: ValeurDeLigne; cochee?: boolean; action?: ActionDeCarte }
+/** Une variable d'un défaut. `detail` dit ses modes, en petit. Sans `apres`, la ligne n'a pas de flèche. `cochee` absente : cochée. `sansCase` : la ligne n'a pas de case dans un encart à cases, car aucun geste ne la vise. */
+export interface LigneDObjet { id: string; sansCase?: true; nom: readonly Morceau[]; nomAccessible: string; detail?: string; raison?: string; avant?: ValeurDeLigne; apres?: ValeurDeLigne; cochee?: boolean; action?: ActionDeCarte }
 
 /** Les variables d'un défaut. Au-delà de `visibles` lignes, `suite` ouvre les autres sur place. */
 export interface EncartDObjets { forme: 'objets'; titreAvant?: string; titreApres?: string; cases?: boolean; casesInactives?: boolean; visibles?: number; suite?: string; lignes: readonly LigneDObjet[] }

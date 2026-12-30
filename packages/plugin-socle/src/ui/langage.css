@@ -1421,7 +1421,8 @@ details.brut[open] .chevron-svg.replie { transform: rotate(0deg); }
 .carte-constat-objets > * + .carte-constat-objet { border-top: 1px solid var(--filet); }
 .carte-constat-objets-sans-apres .carte-constat-objet { grid-template-columns: minmax(0, 1fr) auto; }
 .carte-constat-objet-valeurs { display: contents; }
-.carte-constat-objets .carte-constat-objet-cochable { grid-template-columns: 16px minmax(0, 1fr) auto; cursor: pointer; }
+.carte-constat-objets .carte-constat-objet-cochable { grid-template-columns: 16px minmax(0, 1fr) auto; }
+.carte-constat-objets label.carte-constat-objet-cochable { cursor: pointer; }
 .carte-constat-objet-cochable .carte-constat-objet-valeurs { display: flex; align-items: center; gap: var(--espace-controle); }
 .carte-constat-objet-nom { min-width: 0; overflow-wrap: anywhere; }
 .carte-constat-objet-detail { display: block; color: var(--texte-second); font-size: 10px; line-height: 14px; }
