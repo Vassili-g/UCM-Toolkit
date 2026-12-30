@@ -2,11 +2,11 @@
  * Écrit les corrections de sorte `mot-de-variante` (C32, mot inconnu du nom d'un token) : ce que le designer dit d'un mot se range dans
  * le choix du composant, jamais dans un nom (P55).
  *
- * La correction vise le jeu de variants (`cible.layer`), le mot écrit (`avant`) et la réponse (`apres.cle`). Une clé
+ * La correction vise le jeu de variants ou le composant autonome (`cible.layer`), le mot écrit (`avant`) et la réponse (`apres.cle`). Une clé
  * `<propriété>\u0000<valeur>` range `mots[<propriété>][<valeur>] = <mot>` : le mot vaut cette valeur de variante. Une clé vide ajoute le mot
  * à `decoratifs`, une seule fois : le kit ne le demande plus ni ne le contrôle. Un mot rangé pour une valeur sort des mots décoratifs, et le
  * choix garde ses `unites`, ses autres mots et ses autres mots décoratifs. Le choix s'écrit par `rangerLeChoixDuComposant`, sous la clé et
- * le nom que le jeu porte encore : un jeu retiré ou qui n'est plus un jeu de variants saute la correction (`objet-change`).
+ * le nom que le jeu porte encore : un nœud retiré, ou qui n'est plus ni un jeu de variants ni un composant autonome (un variant d'un jeu, par exemple), saute la correction (`objet-change`).
  */
 import type { Correction } from '@ucm-kit/core/controles';
 
@@ -18,6 +18,7 @@ export interface JeuDeMots {
   readonly removed?: boolean;
   readonly key?: string;
   readonly name: string;
+  readonly parent?: { readonly type: string } | null;
 }
 
 export interface ApiDeMotsDeVariantes extends PortDeLibraryChoisie {
@@ -30,6 +31,10 @@ export interface ResultatDesMotsDeVariantes {
 }
 
 const apiDeFigma = (): ApiDeMotsDeVariantes => figma as unknown as ApiDeMotsDeVariantes;
+
+/** Un jeu de variants, ou un composant autonome (un `COMPONENT` hors de tout jeu) : un variant d'un jeu ne porte pas de choix. */
+const estUnJeuOuUnAutonome = (noeud: JeuDeMots): boolean =>
+  noeud.type === 'COMPONENT_SET' || (noeud.type === 'COMPONENT' && noeud.parent?.type !== 'COMPONENT_SET');
 
 /** La propriété et la valeur d'une clé de candidat ; `null` pour « Aucune valeur » (clé vide) ou une clé que la forme ne lit pas. */
 function lireLaCle(cle: string): { propriete: string; valeur: string } | null | 'illisible' {
@@ -49,7 +54,7 @@ export async function ecrireLesMotsDeVariantes(corrections: readonly Correction[
       const jeu = identifiant ? await api.getNodeByIdAsync(identifiant).catch(() => null) : null;
       const mot = correction.avant;
       const reponse = correction.apres.cle === undefined ? 'illisible' : lireLaCle(correction.apres.cle);
-      if (!jeu || jeu.removed || jeu.type !== 'COMPONENT_SET' || !jeu.key || !mot || reponse === 'illisible') { sautees.push({ id: correction.id, motif: 'objet-change' }); continue; }
+      if (!jeu || jeu.removed || !estUnJeuOuUnAutonome(jeu) || !jeu.key || !mot || reponse === 'illisible') { sautees.push({ id: correction.id, motif: 'objet-change' }); continue; }
       const courant = lireLesChoixDesComposants(api).find(({ cle }) => cle === jeu.key);
       const decoratifs = (courant?.decoratifs ?? []).filter((autre) => autre !== mot);
       const mots = { ...courant?.mots };

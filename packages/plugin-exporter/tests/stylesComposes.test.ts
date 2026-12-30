@@ -498,3 +498,21 @@ test('les couleurs composées des variables liées restent des références dans
   });
   assert.deepEqual(valeurs.map((v) => v[0].color.alpha), [0.4, 0.3]);
 });
+
+// exporter-tokens-calcul-030
+test('un style de police lié dont le nom change entre les modes bloque le style quand la publication le perd', () => {
+  const cache = collection('cache', 'Cache', ['Clair', 'Sombre']);
+  const nom = variable(cache, 'police-style', 'police/style', 'STRING', ['Regular', 'Italic'], ['FONT_STYLE']);
+  const socle = collection('socle', 'Socle', ['Valeur']);
+  const lect = lectureDuFichier({ collections: [cache, socle], variables: [nom, variable(socle, 'espace', 'espace', 'FLOAT', [4])],
+    textStyles: [texte({ boundVariables: { fontStyle: alias(nom.id) } })] });
+  const choix = cocherUneCollection(rapprocherLeChoix(releverLesCollections(lect), null), cache.id, false);
+  const point = sortie(lect, choix).points.find((p) => p.severite === 'danger' && p.titre.includes('style de police'));
+  assert.ok(point, 'constat bloquant du style de police');
+  // Le même nom constant ne bloque pas : seule la perte d'Italic le fait.
+  const constant = variable(cache, 'police-style', 'police/style', 'STRING', ['Regular', 'Regular'], ['FONT_STYLE']);
+  const lectConstante = lectureDuFichier({ collections: [cache, socle], variables: [constant, variable(socle, 'espace', 'espace', 'FLOAT', [4])],
+    textStyles: [texte({ boundVariables: { fontStyle: alias(constant.id) } })] });
+  const choixConstant = cocherUneCollection(rapprocherLeChoix(releverLesCollections(lectConstante), null), cache.id, false);
+  assert.equal(sortie(lectConstante, choixConstant).points.filter((p) => p.severite === 'danger').length, 0);
+});

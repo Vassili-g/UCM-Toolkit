@@ -6,7 +6,7 @@ import { changementsDuContenu } from '../src/tokens/baseDesChangements';
 import { aplatirLesTokens, comparerLesTokens, type TokensAplatis } from '../src/tokens/changements';
 import { createBandeDesChangements } from '../src/ui/components/BandeDesChangements';
 import { monter } from './aides/interfaceMontee';
-import { collection, exporterLeFichier, extension, rgba, variable } from './fichierDeVariables';
+import { alias, collection, exporterLeFichier, extension, rgba, variable } from './fichierDeVariables';
 
 const ROSE = rgba(1, 0.5, 0.5, 1);
 const VERT = rgba(0, 1, 0, 1);
@@ -67,4 +67,35 @@ test('un envoi rangé avant ces champs garde une seule ligne pour la variable, e
   for (const feuille of ancien.f) delete feuille.x;
   const entrees = comparerLesTokens(ancien, await aplati({ corail: { 0: VERT }, ocre: {}, ocreSousMarque: true }));
   assert.deepEqual(entrees.map(({ nature, extension: nom }) => [nature, nom]), [['modifiee', undefined]]);
+});
+
+// exporter-tokens-changements-024 et 025
+async function documentAvecAlias(surcharges: Record<string, unknown>) {
+  const marque = collection('marque', 'Marque', ['Clair', 'Sombre']);
+  const palette = collection('palette', 'Palette', ['Clair', 'Sombre']);
+  const variables = [
+    variable(palette, 'rouge-bleu', 'rouge-bleu', 'COLOR', [rgba(1, 0, 0, 1), rgba(0, 0, 1, 1)]),
+    variable(marque, 'source', 'source', 'COLOR', [rgba(0, 0, 1, 1), rgba(0, 0, 1, 1)]),
+    variable(marque, 'fond', 'fond', 'COLOR', [alias('source'), alias('source')]),
+  ];
+  const corail = extension('corail', 'Corail', marque, marque, surcharges as never);
+  const sortie = await exporterLeFichier({ fichier: { collections: [marque, palette, corail], variables, textStyles: [] } });
+  return JSON.parse(sortie.content);
+}
+const ligneDeFond = (avant: unknown, apres: unknown) => comparerLesTokens(aplatirLesTokens(avant as never), aplatirLesTokens(apres as never))
+  .find((changement) => changement.apres?.p === 'marque.fond' && changement.extension === 'corail');
+
+test('exporter-tokens-changements-024 : l’ancienne couleur d’une surcharge est celle que l’extension rendait, alias résolu dans l’extension', async () => {
+  const source = { source: { 0: rgba(1, 0, 0, 1) } };
+  const ligne = ligneDeFond(await documentAvecAlias(source), await documentAvecAlias({ ...source, fond: { 0: rgba(0, 1, 0, 1) } }));
+  assert.ok(ligne);
+  assert.equal(ligne.lectures?.avant.h, '#FF0000FF');
+  assert.equal(ligne.lectures?.apres.h, '#00FF00FF');
+});
+
+test('exporter-tokens-changements-025 : l’alias d’une surcharge vers une autre collection se lit dans le même mode', async () => {
+  const ligne = ligneDeFond(await documentAvecAlias({ fond: { 1: rgba(0, 0, 0, 1) } }), await documentAvecAlias({ fond: { 1: alias('rouge-bleu') } }));
+  assert.ok(ligne);
+  assert.equal(ligne.mode, 'sombre');
+  assert.equal(ligne.lectures?.apres.h, '#0000FFFF');
 });

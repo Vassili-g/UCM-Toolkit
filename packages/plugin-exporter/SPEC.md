@@ -1338,7 +1338,8 @@ Une collection dont le mode par défaut change donne une ligne « Mode par défa
 avec l'ancien mode et le nouveau (`m` de l'aplati, absent des aplatis rangés avant).
 Une surcharge de collection étendue qui change donne une ligne par collection et par mode,
 avec la valeur que la collection étendue rendait et celle qu'elle rendra, héritée comprise
-(`x` de l'aplati). Une collection étendue rattachée à une autre parente donne une ligne
+(`x` de l'aplati). Un alias hérité se résout dans la collection étendue, chaque collection dans le mode de la ligne
+(`y` de l'aplati, absent des aplatis rangés avant). Une collection étendue rattachée à une autre parente donne une ligne
 « Collection parente de » suivie de son nom (`n` de l'aplati).
 Le pied de la feuille indique la base comparée, avec le dépôt et la branche
 quand ils sont connus. Sans changement, la bande passe en ton tenu.

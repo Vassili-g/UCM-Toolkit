@@ -62,3 +62,18 @@ test('la carte prend le nom de la version que le fichier publie', () => {
   assert.equal(prefixePublie, 'socle-neuf');
   assert.equal(carte.nom, 'Socle Neuf');
 });
+
+// exporter-tokens-calcul-029
+test('une ombre masquée liée à une variable de library ne publie pas la library', () => {
+  const couleurs = collection('couleurs', 'Couleurs', ['Clair']);
+  const locale = variable(couleurs, 'locale', 'locale', 'COLOR', [rgba(1, 0, 0, 1)]);
+  const c = collectionDistante('couleurs-lib', 'Couleurs', ['Clair'], 'cle-couleurs');
+  const v = variableDistante(c, 'remote-v', 'distante', 'COLOR', [rgba(0, 0, 1, 1)], 'cle-remote-v');
+  const l = lectureDuFichier({ collections: [couleurs], variables: [locale], textStyles: [] }, { collectionsDistantes: [c], variablesDistantes: [v] });
+  const ombre = (champs: Record<string, unknown>) => ({ type: 'DROP_SHADOW', color: rgba(0, 0, 0, 0.3), offset: { x: 1, y: 4 }, radius: 8, spread: 2, visible: true, blendMode: 'NORMAL', ...champs });
+  l.stylesDEffet = [{ id: 'ombre', key: 'ombre', name: 'Ombre', description: '', boundVariables: {},
+    effects: [ombre({}), ombre({ visible: false, boundVariables: { color: alias('remote-v') } })] }] as LectureDesVariables['stylesDEffet'];
+  const sortie = construireLesTokens(l, cocher(l, ['cle-couleurs']));
+  assert.equal(JSON.parse(sortie.content).couleurs.distante, undefined);
+  assert.deepEqual([...sortie.parties.values()].filter((p) => p.severite === 'danger'), []);
+});

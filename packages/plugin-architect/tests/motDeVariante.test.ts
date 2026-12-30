@@ -294,3 +294,19 @@ test('la correction « Aucune valeur » dit « Le mot … restera un mot de desc
   assert.equal(textes(prete.carte.quoi ?? []), 'Le mot Unselected restera un mot de description qu’Architect ne vérifie pas');
   assert.equal(resumeDuLot(0, [], [], 0, 0, 0, 0, 0, 2), '2 mots de nom retenus');
 });
+
+for (const [type, parent, attendu] of [['COMPONENT_SET', 'page', true], ['COMPONENT', 'page', true], ['COMPONENT', 'jeu', false]] as const) {
+  test(`architect-ecriture-024 : « Aucune valeur » range le mot pour un ${type} ${parent === 'jeu' ? 'variant d’un jeu (sauté)' : 'hors de tout jeu'}`, async () => {
+    const atelier = atelierDEcriture();
+    const jeu = atelier.layer('jeu-d', 'COMPONENT_SET', { key: 'jeu-cle', name: 'Jeu' });
+    atelier.layer('divider', type, { key: 'divider-cle', name: 'Divider' }, parent === 'jeu' ? jeu : undefined);
+    const api = atelier.api as unknown as ApiDeMotsDeVariantes;
+    const correction: Correction = {
+      id: 'C32:mot-inconnu:main', sorte: 'mot-de-variante', cible: { layer: 'divider', champ: 'mots' }, avant: 'Main',
+      apres: { nom: 'Aucune valeur', cle: '' }, aRelire: { regle: 'Le designer déclare Main décoratif.', avant: 'Main' },
+    };
+    const resultat = await ecrireLesMotsDeVariantes([correction], api);
+    assert.deepEqual(resultat, attendu ? { ecrites: [correction.id], sautees: [] } : { ecrites: [], sautees: [{ id: correction.id, motif: 'objet-change' }] });
+    assert.deepEqual(lireLesChoixDesComposants(api).filter(({ cle }) => cle === 'divider-cle').length, attendu ? 1 : 0);
+  });
+}

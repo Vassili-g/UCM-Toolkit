@@ -15,10 +15,14 @@ type PortDesStyles = {
   inserer(chemin: string, feuille: Feuille): boolean;
 };
 
+/** Un effet ou une peinture masqués ne se rendent pas : ni leur valeur ni leurs liaisons ne se publient. */
+const estVisible = (element: unknown): boolean => (element as { visible?: boolean } | null)?.visible !== false;
+
 /** Les copies contiennent aussi les liaisons des effets et des arrêts, hors des variables locales. */
 export function aliasDesStyles(styles: Pick<LectureDesVariables, 'stylesDeTexte' | 'stylesDEffet' | 'stylesDePeinture'>): VariableAlias[] {
   const resultat = new Map<string, VariableAlias>();
   const visiter = (valeur: unknown): void => {
+    if (!estVisible(valeur)) return;
     const alias = firstVariableAlias(valeur);
     if (alias) { resultat.set(alias.id, alias); return; }
     if (valeur && typeof valeur === 'object') for (const enfant of Object.values(valeur)) visiter(enfant);
@@ -35,8 +39,8 @@ export function aDesStylesAConstruire(lecture: LectureDesVariables): boolean {
 export function stylesAConstruire(lecture: LectureDesVariables) {
   return [
     ['typography', (lecture.stylesDeTexte ?? []).filter(style => style.fontName || style.fontSize !== undefined)],
-    ['shadow', (lecture.stylesDEffet ?? []).filter(style => style.effects.some(e => e.visible !== false))],
-    ['gradient', (lecture.stylesDePeinture ?? []).filter(style => style.paints.some(p => p.visible !== false && !peintureHorsPerimetre(p.type)))],
+    ['shadow', (lecture.stylesDEffet ?? []).filter(style => style.effects.some(estVisible))],
+    ['gradient', (lecture.stylesDePeinture ?? []).filter(style => style.paints.some(p => estVisible(p) && !peintureHorsPerimetre(p.type)))],
   ] as const;
 }
 
@@ -141,7 +145,12 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
         // Variable écartée (D2) : le nom du style de police reste, comme la référence qu'aurait écrite l'export complet.
         // Une graisse en nombre, publiée en `dimension` sans son scope, n'est pas un style de police : `fontStyle` ne la cite pas.
         const nom = port.resoudre(poidsLie).valeur;
-        if (typeof nom === 'string' && (poidsLie === liaisons.fontStyle || !liaisons.fontStyle)) extension.fontStyle = resultat.reference ?? nom;
+        if (typeof nom === 'string' && (poidsLie === liaisons.fontStyle || !liaisons.fontStyle)) {
+          extension.fontStyle = resultat.reference ?? nom;
+          // La conversion en graisse ramène Regular et Italic au même poids : le nom du style se compare avec son italique et sa chasse.
+          const lu = port.resoudre(poidsLie, (v) => [nombre(v) ? v : poidsDeGraisse(v) ?? v, estStyleItalique(v), chasseDuStyle(v)]);
+          if (!lu.conservable && resultat.constante) perdre('style de police');
+        }
       }
     } else {
       fontWeight = poidsDeGraisse(texte.fontName?.style);
@@ -230,13 +239,13 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
     commencer(effet);
     // Un effet masqué ne se rend pas : il ne se publie pas et n'avertit pas, comme dans le contrat.
     // Le rang d'un constat reste celui de la liste complète, masqués compris, que le designer voit dans Figma.
-    const ombres = effet.effects.map((e, rang) => (e.visible === false ? undefined : construireOmbre(e, rang)))
+    const ombres = effet.effects.map((e, rang) => (estVisible(e) ? construireOmbre(e, rang) : undefined))
       .filter((ombre) => ombre !== undefined);
     if (ombres.length) publier('shadow', ombres);
   }
   for (const peinture of lecture.stylesDePeinture) {
     commencer(peinture);
-    const peintures = peinture.paints.filter((p) => p.visible !== false);
+    const peintures = peinture.paints.filter(estVisible);
     const degrades = peintures.filter((p) => p.type.startsWith('GRADIENT_'));
     for (const p of peintures) if (!peintureHorsPerimetre(p.type) && !['GRADIENT_LINEAR', 'GRADIENT_RADIAL', 'GRADIENT_ANGULAR', 'GRADIENT_DIAMOND'].includes(p.type)) {
       constater('peinture', `le type « ${p.type} » ne peut pas être publié.`, 'Remplacez cette peinture par un dégradé pris en charge dans Figma, puis actualisez dans le plugin.');

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { correspondancesDeLaDependance, releveDesPeintures, type LecteursDeCorrespondance } from '../src/composant/contract/extractSlotTokens';
 import { analyserLeDessin } from './generateur/analyse';
-import { calqueDe, echanger, idDeCopie } from './generateur/capacites';
+import { calqueDe, echanger, idDeCopie, surcharger } from './generateur/capacites';
 import { dessinerLaboratoire, peintureLaboratoire } from './generateur/dessinsLaboratoires';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -70,3 +70,36 @@ test('12.15 la correspondance rend l’origine du glyphe remplacé, descendue ca
   for await (const { noeud, origine } of correspondancesDeLaDependance(dependance, maitre, lecteurs)) vus.push([noeud.id, origine?.id]);
   assert.deepEqual(vus.sort(), [['dep', undefined], ['glyphe-hote', 'glyphe-maitre'], ['glyphe-identique', undefined], ['trace-h', 'trace-m'], ['trace-i', undefined]].sort());
 });
+
+/** contrat-liaisons-couleurs-023 : une peinture libre que l'instance tient de son maître ne reçoit pas la perte « couleur sans variable ». */
+describe023();
+function describe023(): void {
+  const rouge = () => ({ type: 'SOLID', visible: true, opacity: 1, blendMode: 'NORMAL', color: { r: 1, g: 0, b: 0 }, boundVariables: {} });
+  const bleu = () => ({ ...rouge(), color: { r: 0, g: 0, b: 1 } });
+  const PERTE = /composant référencé « Signe » reçoit une couleur sans variable/;
+
+  function dessinRouge(hote: ((id: string) => unknown[]) | null): any {
+    const doc: any = dessinerLaboratoire('icone-hote');
+    for (const n of doc.noeuds) if (/(^|;)etoile-trace$/.test(n.id)) n.props.fills = [rouge()];
+    const traces = doc.noeuds.filter((n: any) => /^Iicone-v(-bis)?;.*etoile-trace$/.test(n.id)).map((n: any) => n.id);
+    assert.ok(traces.length >= 2);
+    if (hote) for (const id of traces) surcharger(doc, id.split(';')[0].slice(1), id, 'fills', hote(id));
+    return doc;
+  }
+  async function pertes(doc: any): Promise<string[]> {
+    const { interne } = await analyserLeDessin(doc);
+    const messages: string[] = [];
+    for (const vue of interne.pourLaPublication.extracted.vuesParVariant.values()) for (const perte of (vue as any).pertesDePeinture ?? []) messages.push(perte.message);
+    return messages.filter((m) => PERTE.test(m));
+  }
+
+  test('contrat-liaisons-couleurs-023 : le rouge hérité seul ne reçoit aucune perte', async () => {
+    assert.deepEqual(await pertes(dessinRouge(null)), []);
+  });
+  test('contrat-liaisons-couleurs-023 : un rouge changé en bleu par l’hôte reçoit la perte', async () => {
+    assert.ok((await pertes(dessinRouge(() => [bleu()]))).length >= 1);
+  });
+  test('contrat-liaisons-couleurs-023 : le rouge hérité suivi d’un fill lié ajouté par l’hôte ne reçoit aucune perte', async () => {
+    assert.deepEqual(await pertes(dessinRouge(() => [rouge(), peintureLaboratoire('troisieme')])), []);
+  });
+}

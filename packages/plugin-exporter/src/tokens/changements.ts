@@ -32,6 +32,8 @@ export interface FeuilleAplatie {
   r?: NonNullable<FeuilleAplatie['c']>[string];
   /** Les surcharges de chaque collection étendue, par mode : empreinte et lecture. Absent d'un aplati rangé avant ce champ, où `e` les compare seul. */
   x?: Record<string, Record<string, { v: string } & LectureDeValeur>>;
+  /** Par collection étendue et par mode, la pastille d'un alias que l'extension résout autrement que la collection : une surcharge de sa cible. Absent d'un aplati rangé avant ce champ, où la pastille de la collection sert. */
+  y?: Record<string, Record<string, string>>;
 }
 
 /** Une valeur telle que la bande l'écrit : `a` et `h` d'une feuille, pour un seul mode. */
@@ -136,16 +138,36 @@ function champsDuCompose(valeur: unknown): NonNullable<FeuilleAplatie['c']>[stri
 const propre = <T>(objet: Readonly<Record<string, T>> | undefined, cle: string): T | undefined => (
   objet !== undefined && Object.prototype.hasOwnProperty.call(objet, cle) ? objet[cle] : undefined);
 
+/** Le contexte de couleur d'un mode : chaque axe qui le déclare le lit, comme le fait la garde ; un alias vers une autre collection suit ainsi le même mode. */
+const contexteDuMode = (axes: ReturnType<typeof axesDeTokens>['axes'], mode: string): Record<string, string> =>
+  Object.fromEntries(axes.filter((axe) => axe.modes.includes(mode)).map((axe) => [axe.nom, mode]));
+
 /** Les surcharges d'une feuille par collection étendue et par mode ; une couleur se résout dans l'extension qui la porte. */
-function surchargesDe(document: DocumentDeTokens, feuille: TokenDeDocument): FeuilleAplatie['x'] {
+function surchargesDe(document: DocumentDeTokens, axes: ReturnType<typeof axesDeTokens>['axes'], feuille: TokenDeDocument): FeuilleAplatie['x'] {
   const axe = feuille.$extensions?.[EXTENSION_AXE_TOKENS];
   const surcharges = Object.entries(feuille.$extensions?.[EXTENSION_SURCHARGES_TOKENS] ?? {});
   return Object.fromEntries(surcharges.map(([extension, parMode]) => [extension, Object.fromEntries(Object.entries(parMode).map(([mode, valeur]) => {
     const couleur = feuille.$type === 'color';
     const a = couleur && cheminDeReference(valeur) === null ? undefined : lectureDeLaValeur(valeur);
-    const h = couleur ? hexadecimal(document, valeur, axe === undefined ? {} : { [axe]: mode, [axeDesExtensions(axe)]: extension }) : undefined;
+    const h = couleur ? hexadecimal(document, valeur, axe === undefined ? {} : { ...contexteDuMode(axes, mode), [axeDesExtensions(axe)]: extension }) : undefined;
     return [mode, { v: empreinte(valeur), ...lecture(a, h) }];
   }))]));
+}
+
+/** Les pastilles d'un alias de couleur lues dans chaque collection étendue, seulement là où elles diffèrent de celle de la collection. */
+function valeursHeriteesDesExtensions(document: DocumentDeTokens, axes: ReturnType<typeof axesDeTokens>['axes'], feuille: TokenDeDocument,
+  valeurs: Record<string, TokenDeDocument['$value']>, h: Record<string, string>): FeuilleAplatie['y'] {
+  const axe = feuille.$extensions?.[EXTENSION_AXE_TOKENS];
+  const extensions = Object.keys(axes.find((a) => a.nom === axe)?.extensions ?? {});
+  const resultat: NonNullable<FeuilleAplatie['y']> = {};
+  for (const extension of extensions) {
+    for (const [mode, valeur] of Object.entries(valeurs)) {
+      if (cheminDeReference(valeur) === null) continue;
+      const hexa = hexadecimal(document, valeur, { ...contexteDuMode(axes, mode), [axeDesExtensions(axe!)]: extension });
+      if (hexa !== undefined && hexa !== propre(h, mode)) (resultat[extension] ??= {})[mode] = hexa;
+    }
+  }
+  return Object.keys(resultat).length === 0 ? undefined : resultat;
 }
 
 /** Aplatit un document publié ; les empreintes lisent les références brutes et les pastilles seules les résolvent. */
@@ -167,19 +189,20 @@ export function aplatirLesTokens(document: DocumentDeTokens): TokensAplatis {
     }
     if (feuille.$type === 'color') {
       for (const [mode, valeur] of Object.entries(valeurs)) {
-        const contexte = Object.fromEntries(axes.filter((axe) => axe.modes.includes(mode)).map((axe) => [axe.nom, mode]));
-        const hexa = hexadecimal(document, valeur, contexte);
+        const hexa = hexadecimal(document, valeur, contexteDuMode(axes, mode));
         if (hexa !== undefined) Object.defineProperty(h, mode, { value: hexa, enumerable: true, writable: true, configurable: true });
       }
     }
+    const heritees = feuille.$type === 'color' ? valeursHeriteesDesExtensions(document, axes, feuille, valeurs, h) : undefined;
     f.push({
       p, t: feuille.$type,
       ...(extensions?.[EXTENSION_ID_TOKENS] === undefined ? {} : { i: extensions[EXTENSION_ID_TOKENS] }),
       v: Object.fromEntries(Object.entries(valeurs).map(([mode, valeur]) => [mode, empreinte(valeur)])),
       ...(extensions?.[EXTENSION_ALIAS_OPACITE_TOKENS] === undefined ? {} : { o: empreinte(extensions[EXTENSION_ALIAS_OPACITE_TOKENS]) }),
       ...(feuille.$description === undefined ? {} : { d: empreinte(feuille.$description) }),
-      ...(extensions?.[EXTENSION_SURCHARGES_TOKENS] === undefined ? {} : { e: empreinte(extensions[EXTENSION_SURCHARGES_TOKENS]), x: surchargesDe(document, feuille) }),
+      ...(extensions?.[EXTENSION_SURCHARGES_TOKENS] === undefined ? {} : { e: empreinte(extensions[EXTENSION_SURCHARGES_TOKENS]), x: surchargesDe(document, axes, feuille) }),
       ...(Object.keys(h).length === 0 ? {} : { h }),
+      ...(heritees === undefined ? {} : { y: heritees }),
       ...(Object.keys(a).length === 0 ? {} : { a }),
       ...(compose ? { c: Object.fromEntries(Object.entries(valeurs).map(([mode, valeur]) => [mode, champsDuCompose(valeur)])), r: champsDuCompose(extensions?.[EXTENSION_STYLE_FIGMA] ?? {}) } : {}),
     });
@@ -247,7 +270,7 @@ function lectureDansLExtension({ n }: TokensAplatis, feuille: FeuilleAplatie, ex
     const surcharge = propre(propre(feuille.x, courante), mode);
     if (surcharge) return lecture(surcharge.a, surcharge.h);
   }
-  return lecture(propre(feuille.a, mode), propre(feuille.h, mode));
+  return lecture(propre(feuille.a, mode), propre(propre(feuille.y, extension), mode) ?? propre(feuille.h, mode));
 }
 
 /** Une ligne par surcharge ajoutée, changée ou retirée ; aucune quand l'un des deux aplatis ne porte que l'empreinte `e`. */
