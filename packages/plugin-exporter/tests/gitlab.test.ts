@@ -462,3 +462,32 @@ test('la liste des merge requests ouvertes ne passe jamais par le cache du navig
   assert.ok(caches.length > 0);
   assert.deepEqual(caches, caches.map(() => 'no-store'));
 });
+
+// exporter-publication-forges-018, côté GitLab
+for (const [titre, existe] of [['la merge request créée garde sa branche', true], ['sans merge request, la branche est supprimée', false]] as const) {
+  test(`exporter-publication-forges-018 : réponse perdue de POST /merge_requests, ${titre}`, async () => {
+    const precedente = globalThis.fetch;
+    const appels: string[] = [];
+    globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+      const url = String(input);
+      const methode = init?.method ?? 'GET';
+      appels.push(`${methode} ${url}`);
+      if (methode === 'POST' && url.endsWith('/merge_requests')) throw new TypeError('fetch failed');
+      if (methode === 'GET' && url.includes('/merge_requests?')) {
+        return json(existe ? [{ web_url: 'https://gitlab.com/mon-groupe/design-system/-/merge_requests/3', created_at: '2026-12-30T10:00:00Z' }] : []);
+      }
+      return ecritureReussie({ url, method: methode, headers: {}, body: undefined }) ?? json({}, 204);
+    }) as typeof fetch;
+    try {
+      const ecriture = {
+        branche: 'ucm-exporter/export-20261230', base: 'main', fichiers: [{ chemin: 'a.json', contenu: '{}', version: null }],
+        message: 'Export', titre: 'Export', corps: 'corps',
+      };
+      if (existe) assert.equal((await forge.publier(ecriture)).url, 'https://gitlab.com/mon-groupe/design-system/-/merge_requests/3');
+      else await assert.rejects(forge.publier(ecriture), (e: unknown) => e instanceof ErreurDeForge && e.horsLigne);
+    } finally {
+      globalThis.fetch = precedente;
+    }
+    assert.equal(appels.some((a) => a.startsWith('DELETE ')), !existe, appels.join(' | '));
+  });
+}

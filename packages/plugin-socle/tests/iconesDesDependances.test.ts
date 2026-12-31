@@ -139,3 +139,39 @@ test('la vue B publie le glyphe que sa dépendance affiche quand le même calque
     assert.deepEqual(placements('v-bis'), ['Lune @ icone-gauche']);
   });
 });
+
+async function releverLIconeNommee(nom: string) {
+  const doc = dessinerLaboratoire('icones-bouton');
+  if (nom !== 'icone-gauche') {
+    for (const n of doc.noeuds) if (n.name === 'icone-gauche') n.name = nom;
+  }
+  assert.ok(calqueDe(doc, 'icone-gauche'));
+  let resultat: any;
+  await analyserLeDessin(doc, async ({ interne }) => {
+    const piece = [...interne.pourLaPublication.pieces.values()][0].pourLaPublication;
+    resultat = await releverLesIconesEn15({
+      matrix: piece.matrix, composed: piece.composed, chemins: piece.extracted.cheminsParVariant,
+      maitres: piece.mainByInstanceId, props: { iconLeft: { type: 'boolean', default: true } }, calquesOrdinaires: [], propres: [],
+      empruntees: [{ iconName: nom, policy: 'modifiable' }], decrites: new Set(),
+    });
+  });
+  return resultat;
+}
+
+test('témoin : le calque icone-gauche donne une entrée propre', async () => {
+  const sortie = await releverLIconeNommee('icone-gauche');
+  assert.deepEqual(Object.keys(sortie.icons), ['iconeGauche']);
+  assert.deepEqual(sortie.empruntees, ['iconeGauche']);
+});
+
+test('le calque « __proto__ » donne aussi une entrée propre de icons et calques', async () => {
+  const sortie = await releverLIconeNommee('__proto__');
+  // La règle est retenue : empruntees nomme la clé.
+  assert.deepEqual(sortie.empruntees, ['__proto__']);
+  // Chaque clé d'empruntees doit désigner une définition propre.
+  assert.ok(Object.prototype.hasOwnProperty.call(sortie.icons, '__proto__'), `icons propres : ${JSON.stringify(Object.keys(sortie.icons))}, prototype : ${JSON.stringify(Object.getPrototypeOf(sortie.icons))}`);
+  assert.ok(Object.prototype.hasOwnProperty.call(sortie.calques, '__proto__'), 'calques sans entrée propre');
+  assert.equal(sortie.icons['__proto__'].figmaName, 'Lune');
+  // Une copie par étalement, comme dans l'assemblage, garde la définition.
+  assert.ok(Object.prototype.hasOwnProperty.call({ ...sortie.icons }, '__proto__'), 'la copie étalée perd la définition');
+});

@@ -74,7 +74,14 @@ export function creerReglageDesFichiers({ auRegler }: { auRegler: (reglage: Regl
   ], (valeur) => emettre({ decoupage: valeur }));
   const dossier = creerChamp({ nom: 'dossier', etiquette: T.dossier });
   // Un dossier se range quand le designer a fini de le saisir, pas à chaque lettre : chaque envoi relit le dépôt.
-  dossier.saisie.addEventListener('change', () => emettre({ dossier: dossier.saisie.value }));
+  // Le dernier dossier écrit par `rendre` : une saisie qui en diffère et que `change` n'a pas encore envoyée survit à la réponse d'un autre geste.
+  let dossierPose = '';
+  let dossierEnvoye = true;
+  dossier.saisie.addEventListener('input', () => { dossierEnvoye = false; });
+  dossier.saisie.addEventListener('change', () => {
+    dossierEnvoye = true;
+    emettre({ dossier: dossier.saisie.value });
+  });
   const note = document.createElement('p');
   note.className = 'field-help';
   const sous = document.createElement('div');
@@ -97,7 +104,12 @@ export function creerReglageDesFichiers({ auRegler }: { auRegler: (reglage: Regl
     decoupage.bascule.poser(effectif.decoupage);
     for (const bascule of [format.bascule, decoupage.bascule]) for (const bouton of bascule.boutons.values()) bouton.disabled = impose !== null;
     // Un dossier refusé reste tel que le designer l'a écrit, sous son message : le remplacer par le dossier rangé cacherait la faute.
-    if (impose !== null || invalides.length === 0) dossier.saisie.value = effectif.dossier;
+    const saisieEnCours = dossier.saisie.value !== dossierPose && !dossierEnvoye;
+    if (impose !== null || invalides.length === 0 && !saisieEnCours) {
+      dossier.saisie.value = effectif.dossier;
+      dossierPose = effectif.dossier;
+      dossierEnvoye = false;
+    }
     if (impose !== null) dossier.saisie.setAttribute('readonly', '');
     else dossier.saisie.removeAttribute('readonly');
     dossier.poserErreur(impose === null && invalides.includes('dossier') ? T.dossierRefuse : undefined);

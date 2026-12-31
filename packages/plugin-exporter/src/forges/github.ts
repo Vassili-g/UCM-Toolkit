@@ -308,6 +308,17 @@ export function forgeGithub(config: ConfigurationDeForge): Forge {
         }),
       });
     } catch (error) {
+      // Une réponse perdue ne dit pas si GitHub a créé la PR : la branche ne se supprime que si la recherche prouve son absence.
+      if (error instanceof ErreurDeForge && error.horsLigne) {
+        const [proprietaire] = config.projet.split('/');
+        const existantes = await githubRequest<Array<{ html_url: string; created_at?: unknown }>>(
+          `/repos/${repository}/pulls?state=all&head=${encodeURIComponent(`${proprietaire}:${ecriture.branche}`)}`,
+        ).catch(() => undefined);
+        if (existantes === undefined) throw error;
+        if (existantes?.[0]?.html_url) {
+          return { url: existantes[0].html_url, creeeLe: typeof existantes[0].created_at === 'string' ? existantes[0].created_at : null };
+        }
+      }
       await deleteBranch(ecriture.branche);
       throw error;
     }

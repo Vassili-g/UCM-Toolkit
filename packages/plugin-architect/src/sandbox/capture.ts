@@ -14,12 +14,14 @@
  * `{ $: 'mixte' }` (`figma.mixed`), `{ $: 'indefini' }`, `{ $: 'erreur', message }` (la lecture a levé),
  * `{ $: 'noeud', id }` (référence de nœud), `{ $: 'nombre', valeur }` (NaN, infinis, -0) et, pour ce que JSON ne porte
  * pas, `symbole`, `fonction`, `octets`, `cycle` et `tronque`. `tests/outils/capture.ts` lit ce format et rebâtit le double.
- */import { CALQUES_DU_KIT_DE_REGLES, ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
+ */import { estUnePieceInterne } from '@ucm-kit/core/controles';
+import { CALQUES_DU_KIT_DE_REGLES, ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
 import { porteLeNom } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 
 import { passagesDuModeTokens, type ImportsEnregistres, type PassageDeTokens } from '../lecture';
 import { CLE_DU_NIVEAU } from './configuration';
 import type { Contexte } from './contexte';
+import { hotesDeLaPiece, portDesHotesDeFigma, type NoeudHote, type PortDesHotes } from './hotesDeLaPiece';
 
 export const VERSION_DE_CAPTURE = 1;
 
@@ -117,6 +119,8 @@ export interface CaptureArchitect {
   readonly noeuds: Record<string, CaptureDeNoeud>;
   /** `getNodeByIdAsync` pour les identifiants lus hors de l'arbre capturé : référence de nœud, `null` ou erreur. */
   readonly noeudsParIdentifiant: Record<string, unknown>;
+  /** `getInstancesAsync` des composants que la recherche d'hôtes d'une pièce interne a lus : liste de références de nœud ou erreur. */
+  readonly instances?: Record<string, unknown>;
   readonly variables: Record<string, unknown>;
   readonly collections: Record<string, unknown>;
   readonly locales: { readonly collections: unknown; readonly variables: unknown };
@@ -133,6 +137,7 @@ export interface CaptureArchitect {
 interface ApiCapturee {
   readonly mixed?: unknown;
   readonly fileKey?: unknown;
+  readonly skipInvisibleInstanceChildren?: boolean;
   readonly currentPage: LecturePage;
   readonly root: LectureRacine;
   readonly getNodeByIdAsync: (id: string) => Promise<LectureNoeud | null>;
@@ -274,7 +279,7 @@ export async function capturerLeComposant(figma: PluginAPI, options: OptionsDeCa
   const enregistrerUnePage = (page: LectureNoeud): void => {
     if (pages[page.id]) return;
     const proprietes: Record<string, unknown> = {};
-    for (const propriete of ['id', 'type', 'name']) lire(page, propriete, (valeur) => { proprietes[propriete] = valeur; });
+    for (const propriete of ['id', 'type', 'name', 'backgrounds']) lire(page, propriete, (valeur) => { proprietes[propriete] = valeur; });
     pages[page.id] = { id: page.id, proprietes, selection: [], criteres: {} };
     pagesVives.set(page.id, page);
   };
@@ -404,6 +409,57 @@ export async function capturerLeComposant(figma: PluginAPI, options: OptionsDeCa
   }
   await viderLaFile();
 
+  // La recherche d'hôtes d'une pièce interne : elle tourne sur un port qui note ce qu'elle lit, pour que le rejeu la refasse.
+  const instances: Record<string, unknown> = {};
+  if (estUnePieceInterne({ jeu: { cle: jeu.id, id: jeu.id, nom: String(jeu.name) } })) {
+    const demanderLesRencontres = (): void => {
+      for (const reference of rencontres.values()) { if (reference.type === 'PAGE') enregistrerUnePage(reference); else demander(reference, false); }
+      rencontres.clear();
+    };
+    const maitresDesHotes = new Map<string, unknown>();
+    const lecteur = {
+      skipInvisibleInstanceChildren: api.skipInvisibleInstanceChildren,
+      getNodeByIdAsync: async (id: string) => {
+        let lu: unknown;
+        try { lu = await api.getNodeByIdAsync(id); }
+        catch (erreur) { if (!noeuds[id] && !(id in noeudsParIdentifiant)) noeudsParIdentifiant[id] = erreurCapturee(erreur); throw erreur; }
+        if (!noeuds[id] && !(id in noeudsParIdentifiant)) {
+          noeudsParIdentifiant[id] = encoder(lu);
+          if (lu !== null) demander(lu as LectureNoeud, false);
+          demanderLesRencontres();
+        }
+        return lu;
+      },
+    } as unknown as Parameters<typeof portDesHotesDeFigma>[0];
+    const reel = portDesHotesDeFigma(lecteur, { leve: false });
+    const port: PortDesHotes = {
+      ...reel,
+      async instancesDe(composant) {
+        const parent = (composant as unknown as LectureNoeud).parent as LectureNoeud | null;
+        demander(composant as unknown as LectureNoeud, true);
+        if (parent?.type === 'COMPONENT_SET') demander(parent, true);
+        try {
+          const lues = await reel.instancesDe(composant);
+          instances[composant.id] = encoder(lues);
+          demanderLesRencontres();
+          return lues;
+        } catch (erreur) {
+          instances[composant.id] = erreurCapturee(erreur);
+          throw erreur;
+        }
+      },
+      async principalDe(instance) {
+        const principal = await reel.principalDe(instance);
+        maitresDesHotes.set(instance.id, encoder(principal));
+        demanderLesRencontres();
+        return principal;
+      },
+    };
+    try { await hotesDeLaPiece(jeu as unknown as NoeudHote, port); } catch { /* la recherche rend `incomplet` ; la capture garde ce qu'elle a lu */ }
+    await viderLaFile();
+    for (const [id, maitre] of maitresDesHotes) if (noeuds[id]) noeuds[id].maitre = maitre;
+  }
+
   // Les ressources : les alias et les styles que les nœuds portent, puis la fermeture des alias entre variables.
   const alias = new Set<string>();
   const identifiantsDeStyle = new Set<string>();
@@ -437,6 +493,7 @@ export async function capturerLeComposant(figma: PluginAPI, options: OptionsDeCa
     const lues = await api.variables.getLocalVariablesAsync();
     const encodees = lues.map((variable) => lireUnObjet(variable, PROPRIETES_DE_VARIABLE));
     (locales as { variables: unknown }).variables = encodees;
+    aliasDans(encodees, alias);
     for (const variable of encodees) { const id = (variable as { id?: unknown })?.id; if (typeof id === 'string') variablesLocales.set(id, variable); }
   } catch (erreur) { (locales as { variables: unknown }).variables = erreurCapturee(erreur); }
   try {
@@ -508,6 +565,7 @@ export async function capturerLeComposant(figma: PluginAPI, options: OptionsDeCa
     pages,
     noeuds,
     noeudsParIdentifiant,
+    instances,
     variables,
     collections,
     locales,

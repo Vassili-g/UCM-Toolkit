@@ -247,6 +247,16 @@ export function forgeGitlab(config: ConfigurationDeForge): Forge {
         }),
       });
     } catch (error) {
+      // Une réponse perdue ne dit pas si GitLab a créé la merge request : la branche ne se supprime que si la recherche prouve son absence.
+      if (error instanceof ErreurDeForge && error.horsLigne) {
+        const existantes = await gitlabRequest<Array<{ web_url?: string; created_at?: unknown }>>(
+          `${projet}/merge_requests?state=all&source_branch=${encodeURIComponent(ecriture.branche)}`,
+        ).catch(() => undefined);
+        if (existantes === undefined) throw error;
+        if (existantes?.[0]?.web_url) {
+          return { url: existantes[0].web_url, creeeLe: typeof existantes[0].created_at === 'string' ? existantes[0].created_at : null };
+        }
+      }
       await gitlabRequest(`${projet}/repository/branches/${encodeURIComponent(ecriture.branche)}`, {
         method: 'DELETE',
       }).catch(() => undefined);

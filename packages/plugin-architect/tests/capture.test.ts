@@ -14,6 +14,7 @@ import {
   BUDGET_DU_PARCOURS_MS, JEUX_DE_SEGMENTS, PROPRIETES_DE_NOEUD, capturerLeComposant, comparerLesParcours, capturerSiDemande, choisirLHorloge, mesurerLeCoutDesLectures, nomDeLaCapture,
   type CaptureArchitect, type MessageDeCapture,
 } from '../src/sandbox/capture';
+import { fondDeLaPageFigma } from '../src/catalogue';
 import { enregistrerLesImports, mesurerLePortDeLecture } from '../src/lecture';
 import { captureActive, estUneCapture, recevoirLaCapture } from '../src/ui/capture';
 import { classement, proprietesDuType, typesDeNoeud } from '../../plugin-socle/tests/couvertureFigma.lecture';
@@ -352,4 +353,77 @@ test('chaque propriété ajoutée à la capture pour la table de couverture fait
   assert.throws(() => (rejoue.noeud('sujet-leve') as Record<string, unknown>).transformModifiers, /Lecture refusée/);
   assert.equal((rejoue.noeud('sujet-leve') as Record<string, unknown>).reactions, undefined);
   assert.ok(!('scaleFactor' in (rejoue.noeud('sujet-sans') as Record<string, unknown>)));
+});
+
+
+test('le fond SOLID de la page courante survit à capturer puis recharger', async () => {
+  const monde = fabriquerLeMonde();
+  (monde.page as unknown as Record<string, unknown>).backgrounds = [{ type: 'SOLID', visible: true, opacity: 1, color: { r: 0.1, g: 0.2, b: 0.3 } }];
+  const original = fondDeLaPageFigma((monde.figma as unknown as { currentPage: object }).currentPage);
+  assert.deepEqual(original, { r: 0.1, g: 0.2, b: 0.3, a: 1 });
+  const capture = JSON.parse(JSON.stringify(await capturerLeComposant(monde.figma as unknown as PluginAPI, { jeu: monde.jeu, page: monde.page }))) as CaptureArchitect;
+  const rejoue = doubleDepuisCapture(capture);
+  const rejouee = fondDeLaPageFigma((rejoue.figma as unknown as { currentPage: object }).currentPage);
+  assert.deepEqual(rejouee, original);
+});
+
+const ID_DISTANT = 'VariableID:cle-primitive/9:9';
+
+test('la primitive distante que cite une variable locale non liée est capturée et lisible au rejeu', async () => {
+  const monde = fabriquerLeMonde();
+  const figma = monde.figma as unknown as { variables: Record<string, (...args: any[]) => Promise<any>> };
+  const locales = await figma.variables.getLocalVariablesAsync();
+  const bonus = {
+    id: 'bonus', name: 'carte/bonus', description: '', key: 'cle-bonus', remote: false, hiddenFromPublishing: false, variableCollectionId: 'c', resolvedType: 'COLOR',
+    scopes: ['ALL_SCOPES'], codeSyntax: {}, valuesByMode: { 'c:Valeur': { type: 'VARIABLE_ALIAS', id: ID_DISTANT } },
+  };
+  const primitive = {
+    id: ID_DISTANT, name: 'primitive/or', description: '', key: 'cle-primitive', remote: true, hiddenFromPublishing: false, variableCollectionId: 'c', resolvedType: 'COLOR',
+    scopes: ['ALL_SCOPES'], codeSyntax: {}, valuesByMode: { 'c:Valeur': { r: 1, g: 0.8, b: 0, a: 1 } },
+  };
+  const ancienneLecture = figma.variables.getVariableByIdAsync;
+  figma.variables.getLocalVariablesAsync = async () => [...locales, bonus];
+  figma.variables.getVariableByIdAsync = async (id: string) => (id === ID_DISTANT ? primitive : id === 'bonus' ? bonus : ancienneLecture(id));
+
+  // Témoin : sur l'original, la primitive se lit par son identifiant.
+  assert.equal((await figma.variables.getVariableByIdAsync(ID_DISTANT))?.name, 'primitive/or');
+
+  const capture = JSON.parse(JSON.stringify(await capturerLeComposant(monde.figma as unknown as PluginAPI, { jeu: monde.jeu, page: monde.page }))) as CaptureArchitect;
+  const locale = (capture.locales.variables as Array<{ id: string }>).find(({ id }) => id === 'bonus');
+  assert.ok(locale, 'bonus est dans locales.variables');
+  assert.ok(ID_DISTANT in capture.variables, 'la primitive distante visée par bonus doit être capturée');
+
+  const rejoue = doubleDepuisCapture(capture);
+  const lue = await (rejoue.figma as unknown as { variables: { getVariableByIdAsync(id: string): Promise<{ name?: string } | null> } }).variables.getVariableByIdAsync(ID_DISTANT);
+  assert.equal(lue?.name, 'primitive/or', 'le rejeu lit la primitive comme l’original');
+});
+
+const statutsDesHotes = (messages: Array<{ type: string; hotes?: { statut?: string; raison?: string } }>) =>
+  messages.filter((m) => m.hotes).map((m) => m.hotes!.statut);
+
+test('la recherche d’hôtes d’une pièce rend le même statut sur l’original et sur le rejeu de la capture', async () => {
+  const monde = fabriquerLeMonde();
+  const jeu = monde.jeu as unknown as Record<string, unknown> & { children: Array<Record<string, unknown>> };
+  jeu.name = '.Carte';
+  const instanceHote = noeud('instance-hote', 'INSTANCE', {
+    name: '.Carte', visible: true, componentProperties: {}, overrides: [], getMainComponentAsync: async () => monde.repos,
+  }, []);
+  const hote = noeud('hote', 'COMPONENT', { name: 'Hote', key: 'cle-hote', visible: true }, [instanceHote]);
+  (monde.page as unknown as { children: unknown[] }).children.push(hote);
+  hote.parent = monde.page as never;
+  for (const variante of jeu.children) variante.getInstancesAsync = async () => (variante.id === 'repos' ? [instanceHote] : []);
+  const figma = monde.figma as unknown as { getNodeByIdAsync(id: string): Promise<unknown> };
+  const lire = figma.getNodeByIdAsync;
+  figma.getNodeByIdAsync = async (id: string) => (id === 'hote' ? hote : id === 'instance-hote' ? instanceHote : lire(id));
+
+  const original = await analyserSur(monde.figma);
+  const statutOriginal = statutsDesHotes(original.messages as never);
+  assert.ok(statutOriginal.length > 0, 'l’analyse de la pièce dit son hôte');
+  assert.equal(statutOriginal[0], 'unique', JSON.stringify(statutOriginal));
+
+  const capture = JSON.parse(JSON.stringify(await capturerLeComposant(monde.figma as unknown as PluginAPI, { jeu: monde.jeu, page: monde.page }))) as CaptureArchitect;
+  const rejoue = doubleDepuisCapture(capture);
+  const rejouee = await analyserSur(rejoue.figma);
+  const statutRejoue = statutsDesHotes(rejouee.messages as never);
+  assert.deepEqual(statutRejoue, statutOriginal, `rejeu : ${JSON.stringify(statutRejoue)}`);
 });

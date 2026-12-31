@@ -174,7 +174,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
     },
   };
   /** Ce que la lecture des règles conclut du conteneur ; le test le choisit. */
-  const regles = { exploitables: true, aRediger: 0, lectureNative: false, conteneurPendantLAnalyse: null as unknown, homonymes: [] as string[] };
+  const regles = { exploitables: true, aRediger: 0, lectureNative: false, conteneurPendantLAnalyse: null as unknown, homonymes: [] as string[], homonymesPendantLAnalyse: [] as string[] };
   /** Le test de connexion, par configuration reçue. */
   const connexionDe = { traiter: async (_config: { projet: string; jeton: string }): Promise<Diagnostic> => ({ cause: 'connecte', layout: null }) };
   /** Les données partagées de la racine, par `espace|clé` : sans entrée, le fichier ne déclare rien. */
@@ -239,6 +239,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
         ? extractRules(...entree) : { releve: releve.actuel, aRediger: regles.aRediger, homonymes: regles.homonymes },
       hasUsableRules: () => regles.exploitables,
       conteneurSansAttendre: () => regles.conteneurPendantLAnalyse,
+      homonymesSansAttendre: () => regles.homonymesPendantLAnalyse,
     },
     'ucm-plugin-socle/src/composant/analyse/inventaires': inventaires,
     'ucm-plugin-socle/src/composant/contract/imbriques': { estUnePieceInterne },
@@ -608,6 +609,37 @@ test('un bloc de règles posé pendant la création arrête la pose avant un sec
   await h.envoyer({ type: 'creer-regles', operation: 1 });
   assert.equal(h.appels.cibles.length, 1);
   assert.throws(() => (h.appels.cibles[0] as { valider?: () => void }).valider?.(), { message: connexion.CIBLE_DES_REGLES_CHANGEE });
+});
+
+test('exporter-orchestration-015 : un homonyme apparu pendant l’analyse arrête la pose', async () => {
+  const h = ouvrir();
+  Object.assign(h.runtime.currentPage.selection[0], { parent: { type: 'PAGE' } });
+  h.exporte.traiter = async () => {
+    h.regles.homonymesPendantLAnalyse = ['exemple'];
+    return resultat('exemple.contract.json');
+  };
+  await h.envoyer({ type: 'creer-regles', operation: 1 });
+  assert.equal(h.appels.cibles.length, 1);
+  assert.throws(() => (h.appels.cibles[0] as { valider?: () => void }).valider?.(), { message: connexion.nomDejaPris(['exemple']) });
+});
+
+test('exporter-orchestration-016 : un composant déplacé loin de l’instance vierge retenue arrête la pose', async () => {
+  const h = ouvrir();
+  const pageA = { type: 'PAGE' };
+  const pageB = { type: 'PAGE' };
+  const vierge = { id: 'vierge', type: 'INSTANCE', parent: pageA };
+  const resoudre = h.resolution.traiter;
+  h.resolution.traiter = async () => {
+    const { sources, refus } = await resoudre();
+    return { sources: { ...(sources as object), aRemplir: vierge }, refus };
+  };
+  const composant = h.runtime.currentPage.selection[0];
+  Object.assign(composant, { parent: pageA });
+  await h.envoyer({ type: 'creer-regles', operation: 1 });
+  const valider = (h.appels.cibles[0] as { valider?: () => void }).valider;
+  assert.doesNotThrow(() => valider?.());
+  Object.assign(composant, { parent: pageB });
+  assert.throws(() => valider?.(), { message: connexion.CIBLE_DES_REGLES_CHANGEE });
 });
 
 test('le composant affiché puis supprimé donne le refus nommé, pas l’erreur de Figma', async () => {

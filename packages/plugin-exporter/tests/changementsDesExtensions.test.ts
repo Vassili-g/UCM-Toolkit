@@ -99,3 +99,35 @@ test('exporter-tokens-changements-025 : l’alias d’une surcharge vers une aut
   assert.equal(ligne.mode, 'sombre');
   assert.equal(ligne.lectures?.apres.h, '#0000FFFF');
 });
+
+// exporter-tokens-changements-026
+async function ligneHeritee(modes: string[], nomExtension: string) {
+  const marque = collection('marque', 'Marque', modes);
+  const variables = [
+    variable(marque, 'source', 'source', 'COLOR', [rgba(0, 0, 1, 1), rgba(0, 0, 1, 1)]),
+    variable(marque, 'fond', 'fond', 'COLOR', [alias('source'), alias('source')]),
+  ];
+  const exporter = async (surcharges: Record<string, unknown>) => {
+    const etendue = extension(nomExtension.toLowerCase(), nomExtension, marque, marque, surcharges as never);
+    return JSON.parse((await exporterLeFichier({ fichier: { collections: [marque, etendue], variables, textStyles: [] } })).content);
+  };
+  const source = { source: { 1: rgba(1, 0, 0, 1) } };
+  const lignes = comparerLesTokens(aplatirLesTokens(await exporter(source)), aplatirLesTokens(await exporter({ ...source, fond: { 1: VERT } })))
+    .filter((changement) => changement.apres?.p === 'marque.fond' && changement.extension !== undefined);
+  assert.equal(lignes.length, 1);
+  return lignes[0];
+}
+
+test('exporter-tokens-changements-026 : un mode « __proto__ » garde la valeur héritée de l’extension', async () => {
+  const ligne = await ligneHeritee(['Clair', '__proto__'], 'Corail');
+  assert.equal(ligne.mode, '__proto__');
+  assert.equal(ligne.lectures?.avant.h, '#FF0000FF');
+  assert.equal(ligne.lectures?.apres.h, '#00FF00FF');
+});
+
+test('exporter-tokens-changements-026 : une extension « constructor » garde la valeur héritée', async () => {
+  const ligne = await ligneHeritee(['Clair', 'Sombre'], 'Constructor');
+  assert.equal(ligne.extension, 'constructor');
+  assert.equal(ligne.lectures?.avant.h, '#FF0000FF');
+  assert.equal(ligne.lectures?.apres.h, '#00FF00FF');
+});

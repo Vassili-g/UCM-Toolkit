@@ -181,7 +181,7 @@ export function construireLesStyles(lecture: LectureDesVariables, port: PortDesS
           'Vérifiez la taille et l’interligne du style dans Figma, puis actualisez dans le plugin.');
         else lineHeight = brute / taille;
         extension.lineHeight = { unit: 'PIXELS', value: hauteur?.reference ?? brute };
-        if (hauteur && !hauteur.constante || tailleLiee && !tailleLiee.constante) perdre('interligne');
+        if (hauteur && !hauteur.constante || brute !== 0 && tailleLiee && !tailleLiee.constante) perdre('interligne');
       } else {
         lineHeight = nombre(brute) ? brute / 100 : null;
         if (hauteur && !hauteur.constante) perdre('interligne');

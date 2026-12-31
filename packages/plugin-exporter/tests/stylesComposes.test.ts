@@ -516,3 +516,19 @@ test('un style de police lié dont le nom change entre les modes bloque le style
   const choixConstant = cocherUneCollection(rapprocherLeChoix(releverLesCollections(lectConstante), null), cache.id, false);
   assert.equal(sortie(lectConstante, choixConstant).points.filter((p) => p.severite === 'danger').length, 0);
 });
+
+test('exporter-tokens-calcul-032 : un interligne PIXELS de 0 se publie quand la taille liée varie entre les modes', () => {
+  const c = collection('mesures', 'Mesures', ['Clair', 'Sombre']);
+  const variables = [variable(c, 'taille', 'taille', 'FLOAT', [20, 24], ['FONT_SIZE'])];
+  const style = texte({
+    lineHeight: { unit: 'PIXELS', value: 0 },
+    letterSpacing: { unit: 'PERCENT', value: 0 },
+    boundVariables: { fontSize: alias('taille') },
+  });
+  const exporte = construireLesTokens(lectureDuFichier({ collections: [c], variables, textStyles: [style] }));
+  assert.deepEqual([...exporte.parties.values()].filter((p) => p.severite === 'danger'), []);
+  const f = JSON.parse(exporte.content).styles.typography['écrans'].corps;
+  assert.equal(f.$value.lineHeight, 0);
+  assert.equal(f.$value.fontSize, '{mesures.taille}');
+  assert.deepEqual(f.$extensions[EXTENSION_STYLE_FIGMA].lineHeight, { unit: 'PIXELS', value: 0 });
+});

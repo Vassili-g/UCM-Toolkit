@@ -797,6 +797,11 @@ export function sorteDuPointDeRegles(
   return null;
 }
 
+/** Les homonymes du composant sur la page, lus comme `extractRules` les lit, sans lecture asynchrone avant la pose. */
+export function homonymesSansAttendre(composant: ComponentNode | ComponentSetNode, page: PageNode): string[] {
+  return homonymesDe(page.findAll((node) => node.type === 'COMPONENT' || node.type === 'COMPONENT_SET'), composant, nomCompacte(composant.name));
+}
+
 /** Même propriétaire que la lecture des règles, homonymes compris, sans lecture asynchrone avant la pose. */
 export function conteneurSansAttendre(composant: ComponentNode | ComponentSetNode, page: PageNode): InstanceNode | null {
   const porteurs = new Set<string>();

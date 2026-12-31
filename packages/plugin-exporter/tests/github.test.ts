@@ -1463,3 +1463,69 @@ for (const [nom, forge] of [
     });
   });
 }
+
+// exporter-publication-forges-018
+const jsonDeLaForge = (corps: unknown, status = 200) => new Response(JSON.stringify(corps), { status });
+
+function serveurGithubAvecReponsePerdue(perdreLaReponseDesPulls: boolean) {
+  const etat = { branches: new Set<string>(), pulls: [] as Array<{ head: string; html_url: string; state: string }>, appels: [] as string[] };
+  const faux = async (input: unknown, init?: RequestInit): Promise<Response> => {
+    const url = new URL(String(input));
+    const methode = init?.method ?? 'GET';
+    etat.appels.push(`${methode} ${url.pathname}${url.search}`);
+    if (methode === 'GET' && url.pathname.endsWith('/git/ref/heads/main')) return jsonDeLaForge({ object: { sha: 'base-sha' } });
+    if (methode === 'POST' && url.pathname.endsWith('/git/refs')) {
+      const { ref } = JSON.parse(String(init?.body)) as { ref: string };
+      etat.branches.add(ref.replace('refs/heads/', ''));
+      return jsonDeLaForge({ ref }, 201);
+    }
+    if (methode === 'PUT' && url.pathname.includes('/contents/')) return jsonDeLaForge({ content: { sha: 'file-sha' } }, 201);
+    if (methode === 'POST' && url.pathname.endsWith('/pulls')) {
+      const { head } = JSON.parse(String(init?.body)) as { head: string };
+      const pr = { head, html_url: 'https://github.com/o/r/pull/7', state: 'open' };
+      etat.pulls.push(pr);
+      // La PR existe côté GitHub ; la connexion coupe avant que la réponse n'arrive.
+      if (perdreLaReponseDesPulls) throw new TypeError('fetch failed');
+      return jsonDeLaForge({ ...pr, created_at: '2026-12-30T10:00:00Z' }, 201);
+    }
+    if (methode === 'GET' && url.pathname.endsWith('/pulls')) {
+      const head = url.searchParams.get('head')?.split(':').at(-1);
+      return jsonDeLaForge(etat.pulls.filter((pr) => !head || pr.head === head).map((pr) => ({ ...pr, head: { ref: pr.head } })));
+    }
+    if (methode === 'DELETE' && url.pathname.includes('/git/refs/heads/')) {
+      const branche = decodeURIComponent(url.pathname.split('/git/refs/heads/')[1]);
+      etat.branches.delete(branche);
+      // GitHub ferme la PR dont la branche de tête disparaît.
+      for (const pr of etat.pulls) if (pr.head === branche) pr.state = 'closed';
+      return new Response(null, { status: 204 });
+    }
+    return jsonDeLaForge({ message: 'Not Found' }, 404);
+  };
+  return { etat, faux };
+}
+
+const ecritureDePerteDeReponse = {
+  branche: 'ucm-exporter/export-component-20261230-102433',
+  base: 'main',
+  fichiers: [{ chemin: 'components/Button/Button.contract.json', contenu: '{}', version: null }],
+  message: 'Export Button',
+  titre: 'Export Button',
+  corps: 'corps',
+};
+
+test('exporter-publication-forges-018 : une réponse perdue de POST /pulls ne supprime pas la branche de la PR créée', async () => {
+  const { etat, faux } = serveurGithubAvecReponsePerdue(true);
+  const precedent = globalThis.fetch;
+  globalThis.fetch = faux as typeof fetch;
+  try {
+    const erreur = await forgeGithub({ projet: 'o/r', baseBranch: 'main', jeton: 'ghp_x' }).publier(ecritureDePerteDeReponse).then(() => null, (e: unknown) => e);
+    // Le plugin a bien vu une panne réseau.
+    assert.ok(erreur === null || erreur instanceof ErreurDeForge);
+  } finally {
+    globalThis.fetch = precedent;
+  }
+  assert.equal(etat.pulls.length, 1, 'GitHub a créé la pull request');
+  assert.equal(etat.branches.has(ecritureDePerteDeReponse.branche), true, `la branche de la PR créée a été supprimée ; appels : ${etat.appels.join(' | ')}`);
+  assert.equal(etat.pulls[0].state, 'open', 'la PR créée a été refermée par la suppression de sa branche');
+});
+

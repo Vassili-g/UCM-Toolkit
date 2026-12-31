@@ -8,7 +8,7 @@ import { pointsGardesDuMoteur } from './pointsGardes';
 import type { PointsDuMoteur } from 'ucm-plugin-socle/src/composant/contract/cleDUnConstatDuMoteur';
 import { componentOwner, IndexModifie, oublierLaPage, pageDe } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
 import { MARQUEUR_A_COMPLETER } from '@ucm-kit/core/referentiel';
-import { conteneurSansAttendre, extractRules, hasUsableRules } from 'ucm-plugin-socle/src/composant/contract/extractRules';
+import { conteneurSansAttendre, extractRules, hasUsableRules, homonymesSansAttendre } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { ExtractedRules, ReleveDeSource } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import { estUnePieceInterne } from 'ucm-plugin-socle/src/composant/contract/imbriques';
 import { ETAPES_DE_L_ANALYSE, analyserLeComposant, getSelectedComponent, refusDuComposantSupprime, refuserLaPieceSeule } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
@@ -2018,6 +2018,13 @@ async function creerRegles(operation: number): Promise<void> {
         const { composant: vise } = cible;
         const pageDuBloc = vise.removed ? null : pageDe(vise);
         if (vise.removed || vise.name !== nom || (pageDuBloc && conteneurSansAttendre(vise, pageDuBloc))) throw new Error(CIBLE_DES_REGLES_CHANGEE);
+        // L'instance vierge reste sur la page lue au clic : un composant déplacé ailleurs ne la remplirait pas à côté de lui.
+        const vierge = cible.sources.aRemplir;
+        if (vierge && pageDuBloc && pageDe(vierge) !== pageDuBloc) throw new Error(CIBLE_DES_REGLES_CHANGEE);
+        if (pageDuBloc) {
+          const homonymes = homonymesSansAttendre(vise, pageDuBloc);
+          if (homonymes.length > 0) throw new Error(nomDejaPris(homonymes));
+        }
       };
     }
     const resultat = await creerLesReglesEnUnGeste(cibles, annoncer);

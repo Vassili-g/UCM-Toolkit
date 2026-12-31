@@ -139,6 +139,9 @@ export function doubleDepuisCapture(capture: CaptureArchitect, options: OptionsD
     if ('maitre' in donnees) {
       ajouterUneMethode(noeud, id, 'getMainComponentAsync', (async () => decoder(donnees.maitre)) as never);
     }
+    if (capture.instances && id in capture.instances) {
+      ajouterUneMethode(noeud, id, 'getInstancesAsync', (async () => decoder(capture.instances![id])) as never);
+    }
     if ('children' in donnees.proprietes) poserLesRecherches(noeud, id, () => descendants(id));
   };
 

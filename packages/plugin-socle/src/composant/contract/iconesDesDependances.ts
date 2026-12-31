@@ -213,8 +213,7 @@ export async function releverLesIconesEn15(entrees: {
     const nomDuCalque = suivi.calques.get(cle);
     const regle = regles.find((candidate) => candidate.regle.iconName === nomDuCalque);
     if (nomDuCalque === undefined || !regle) continue;
-    sortie.icons[cle] = definition;
-    sortie.calques[cle] = nomDuCalque;
+    for (const [cible, valeur] of [[sortie.icons, definition], [sortie.calques, nomDuCalque]] as const) Object.defineProperty(cible, cle, { value: valeur, enumerable: true, writable: true, configurable: true });
     const actives = suivi.scindees.get(cle);
     if (actives) sortie.scindees.set(cle, actives);
     if (regle.emprunt) sortie.empruntees.push(cle);

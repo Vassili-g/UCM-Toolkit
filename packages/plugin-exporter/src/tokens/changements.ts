@@ -164,7 +164,14 @@ function valeursHeriteesDesExtensions(document: DocumentDeTokens, axes: ReturnTy
     for (const [mode, valeur] of Object.entries(valeurs)) {
       if (cheminDeReference(valeur) === null) continue;
       const hexa = hexadecimal(document, valeur, { ...contexteDuMode(axes, mode), [axeDesExtensions(axe!)]: extension });
-      if (hexa !== undefined && hexa !== propre(h, mode)) (resultat[extension] ??= {})[mode] = hexa;
+      if (hexa === undefined || hexa === propre(h, mode)) continue;
+      // Clés propres : une extension « constructor » ou un mode « __proto__ » ne touche pas le prototype.
+      let parMode = propre(resultat, extension);
+      if (parMode === undefined) {
+        parMode = {};
+        Object.defineProperty(resultat, extension, { value: parMode, enumerable: true, writable: true, configurable: true });
+      }
+      Object.defineProperty(parMode, mode, { value: hexa, enumerable: true, writable: true, configurable: true });
     }
   }
   return Object.keys(resultat).length === 0 ? undefined : resultat;

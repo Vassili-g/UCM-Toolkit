@@ -1476,7 +1476,9 @@ l'état de chaque fichier et les dépose.
   ne crée alors rien : l'adaptateur ne vérifie pas son absence avant. Le même
   statut sert aux règles de push du projet, si bien que le plugin affiche la
   réponse de GitLab et adresse le geste à un mainteneur du projet. La merge
-  request s'ouvre avec `remove_source_branch`, et son échec supprime la branche.
+  request s'ouvre avec `remove_source_branch`, et son échec supprime la branche. Après une réponse perdue (hors ligne),
+  l'adaptateur cherche d'abord la merge request de la branche : trouvée, elle est rendue et la branche reste ; la recherche
+  elle-même échouée, la branche reste aussi. GitHub applique la même règle à la pull request.
   Le projet, le chemin d'un fichier et le nom d'une branche forment chacun un
   seul segment d'URL, et le jeton part dans l'en-tête `PRIVATE-TOKEN`.
 
