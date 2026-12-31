@@ -20,7 +20,7 @@ import { cheminDeReference, indexerTokensDtcg, libelleNombre, lireConfiguration,
 
 import { catalogueDesAides } from "./aides.mjs";
 import { conventionsLesPlusProches, lireConventions } from "./conventions.mjs";
-import { declareSonNom, phrasesDesNomsRefuses, refusDuFormatDeTokens } from "./tokens-css.mjs";
+import { declareSonNom, phrasesDesNomsRefuses, refusDuFormatDeTokens, remplacer } from "./tokens-css.mjs";
 
 export const USAGE_REFERENCES = "ucm tokens references [--verifier] <fichiers…>";
 
@@ -392,7 +392,11 @@ export function tokensReferences(arguments_, {
       for (const { ligne, reference } of resultat.remplacees) alerter(`${nom}:${ligne} : ${reference} reste à remplacer.`);
       aSignaler += resultat.remplacees.length;
     } else if (resultat.texte !== original) {
-      ecrireFichier(fichier, resultat.texte, "utf8");
+      const echec = remplacer(fichier, resultat.texte, ecrireFichier);
+      if (echec) {
+        alerter(`${nom} n'a pas pu être écrit (${echec.code ?? echec.message}) : le fichier d'origine reste en place.`);
+        return 2;
+      }
       remplaceesAuTotal += resultat.remplacees.length;
       ecrire(`${nom} : ${remplacees(resultat.remplacees.length)}.`);
     }

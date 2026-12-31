@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 
 import { codeIdentifier } from "@ucm-kit/core/format";
 
-import { BASES_15 } from "../../kit/tests/banc/contrats-15.mjs";
+import { BASES_15, contratRiche15 } from "../../kit/tests/banc/contrats-15.mjs";
 import { FICHIERS_EPINGLES } from "../src/fichiers-du-consommateur.mjs";
 import { guide, noyauEnDesaccord } from "../src/guide.mjs";
 import { textesDuComposant } from "../src/textes.mjs";
@@ -683,6 +683,16 @@ test("D3 : une taille que la pièce n'a pas s'imprime avec la cause du kit, sans
   const section = vuesResoluesDesPieces(valeur);
   assert.match(section, /\*\*size=geant\*\*\n\n- non résolue : selection-non-unique\n?$/);
   assert.doesNotMatch(section.slice(section.indexOf("**size=geant**")), /taille\.geant|taille\.small\.gap/);
+});
+
+test("D3 : le guide imprime chaque état de la pièce, même sans prop de l'hôte qui expose son axe d'état", () => {
+  const section = vuesResoluesDesPieces(contratRiche15());
+  assert.match(section, /\*\*state=default\*\*/);
+  assert.match(section, /\*\*state=hover\*\*/);
+  const survol = section.slice(section.indexOf("**state=hover**"));
+  assert.match(survol, /\{groupe\.segment\.fond\.survol\}/);
+  assert.match(survol, /\{groupe\.segment\.bordure\.survol\}/);
+  assert.doesNotMatch(section, /seule la variante que le renvoi cite est atteinte/);
 });
 
 test("D3 : un hôte sans pièce n'imprime aucune section de vues résolues", () => {

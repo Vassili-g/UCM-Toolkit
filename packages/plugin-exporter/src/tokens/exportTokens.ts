@@ -805,7 +805,11 @@ export function buildLeaf(
     return formater(raw, mode);
   };
 
-  const leaf: DtcgLeaf = { $value: valueForMode(collection.defaultModeId), $type };
+  // `$value` porte la valeur du mode que `default` nomme dans l'axe : une autre version de la collection d'une library, qui
+  // prend l'axe de la principale, peut avoir un autre mode par défaut que lui.
+  const axe = ctx.axes.get(collection.id);
+  const modeDeValue = (axe && collection.modes.find((mode) => normalizeName(mode.name) === axe.defaut)) || undefined;
+  const leaf: DtcgLeaf = { $value: valueForMode(modeDeValue?.modeId ?? collection.defaultModeId), $type };
   if (typeof variable.description === 'string' && variable.description.trim() !== '') leaf.$description = variable.description;
   // Ordre des clés de `$extensions`, stable : identité, axe, modes, surcharges, puis
   // `com.ucm.aliasOpacity`, toujours en dernier.
@@ -833,7 +837,6 @@ export function buildLeaf(
     // Une feuille ne nomme son axe que si l'export l'a retenu : sans axe, un
     // lecteur sait que la collection a été écartée et que le compte rendu dit
     // pourquoi.
-    const axe = ctx.axes.get(collection.id);
     const surcharges = axe ? surchargesDeLaVariable(variable, axe, formaterSurcharge) : null;
     if (axe) {
       extensions[EXTENSION_AXE_TOKENS] = axe.cle;

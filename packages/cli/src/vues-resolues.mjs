@@ -4,13 +4,15 @@
  * `resoudreOccurrence` du kit.
  *
  * Les combinaisons sont les valeurs des axes de la pièce que l'hôte expose par
- * une prop (`source` de la prop), croisées avec les variants de l'hôte qui
- * posent le slot. Un axe non exposé garde la valeur que le renvoi cite. Les
+ * une prop (`source` de la prop) et les états de son `stateModel`, croisées avec
+ * les variants de l'hôte qui posent le slot. Un axe non exposé garde la valeur
+ * que le renvoi cite ; l'état choisi remplace l'axe d'état. Les
  * variants de l'hôte qui rendent la même vue pour une combinaison se regroupent :
  * la couleur d'une peinture, que le renvoi pose, ne distingue pas deux vues.
  * Une résolution refusée ou non unique s'imprime avec la cause que le kit rend.
  */
 import {
+  axesAtteignables,
   contratDeLaPiece,
   nomFigmaDuVariant,
   resoudreOccurrence,
@@ -65,6 +67,17 @@ function vueDeLaResolution(resolution, renvoi, { racine = true } = {}) {
   return { fixes, peintures: racine ? (resolution.peintures ?? []).map((peinture) => lignePeinture(peinture, renvoi)) : [] };
 }
 
+/**
+ * L'axe d'état de la pièce que l'hôte atteint à ce slot, avec ses états : le kit (`axesAtteignables`) décide s'il est
+ * atteignable. Un axe que l'hôte expose aussi par une prop prend les états du `stateModel`.
+ */
+function axeDEtat(contrat, cle, slotPath) {
+  const piece = contratDeLaPiece(contrat, cle);
+  const axe = piece?.stateModel?.axis;
+  const etats = axesAtteignables(contrat, piece, slotPath).get(axe);
+  return etats === undefined ? undefined : { axe, valeurs: [...etats] };
+}
+
 /** Les axes de la pièce que l'hôte expose par une prop posée sur ce slot, avec les valeurs de cette prop. */
 function axesExposes(contrat, cle, slotPath) {
   const axes = contratDeLaPiece(contrat, cle)?.structure?.variantAxes ?? [];
@@ -105,9 +118,15 @@ function posesDesPieces(contrat) {
   return poses;
 }
 
-function resoudre(contrat, pose, { renvoi, slot }, valeurs) {
+function resoudre(contrat, pose, { renvoi, slot }, valeurs, axeEtat) {
   try {
-    return vueDeLaResolution(resoudreOccurrence(contrat, pose.cle, renvoi, { slot, valeurs }), renvoi);
+    const reglages = { ...valeurs };
+    const options = { slot, valeurs: reglages };
+    if (axeEtat) {
+      options.etat = reglages[axeEtat.axe];
+      delete reglages[axeEtat.axe];
+    }
+    return vueDeLaResolution(resoudreOccurrence(contrat, pose.cle, renvoi, options), renvoi);
   } catch (erreur) {
     return { fixes: [`refusée : ${erreur.message}`], peintures: [] };
   }
@@ -157,9 +176,9 @@ function regrouper(entrees, cle) {
 }
 
 /** La vue d'une combinaison : les lignes communes, puis les peintures par groupe de variants de l'hôte. */
-function lignesDeLaCombinaison(contrat, pose, valeurs) {
+function lignesDeLaCombinaison(contrat, pose, valeurs, axeEtat) {
   const tous = pose.renvois.map(({ variant }) => variant);
-  const vues = pose.renvois.map((entree) => ({ ...resoudre(contrat, pose, entree, valeurs), variant: entree.variant }));
+  const vues = pose.renvois.map((entree) => ({ ...resoudre(contrat, pose, entree, valeurs, axeEtat), variant: entree.variant }));
   const posees = Object.keys(valeurs).length === 0 ? "variante citée par le renvoi" : coordonnees(valeurs);
   const lignes = [];
   const parFixes = regrouper(vues, ({ fixes }) => fixes.join("\n"));
@@ -180,13 +199,14 @@ function lignesDeLaCombinaison(contrat, pose, valeurs) {
 }
 
 function lignesDUnePose(contrat, pose) {
-  const axes = axesExposes(contrat, pose.cle, pose.slotPath);
+  const etat = axeDEtat(contrat, pose.cle, pose.slotPath);
+  const axes = axesExposes(contrat, pose.cle, pose.slotPath).filter(({ axe }) => axe !== etat?.axe);
   const lignes = [`### ${pose.cle}, slot \`${nomDuChemin(pose.slotPath)}\``, ""];
-  lignes.push(axes.length === 0
+  if (axes.length > 0 || etat === undefined) lignes.push(axes.length === 0
     ? "Aucun axe de la pièce n'est exposé par une prop de l'hôte : seule la variante que le renvoi cite est atteinte."
     : `Axes de la pièce que l'hôte expose : ${axes.map(({ axe, prop, valeurs }) => `\`${axe}\` (prop \`${prop}\` : ${valeurs.join(", ")})`).join(" ; ")}. Les autres axes gardent la valeur que le renvoi cite.`);
-  lignes.push("");
-  for (const valeurs of combinaisons(axes)) lignes.push(...lignesDeLaCombinaison(contrat, pose, valeurs));
+  if (axes.length > 0 || etat === undefined) lignes.push("");
+  for (const valeurs of combinaisons(etat ? [...axes, { axe: etat.axe, valeurs: etat.valeurs }] : axes)) lignes.push(...lignesDeLaCombinaison(contrat, pose, valeurs, etat));
   return lignes;
 }
 

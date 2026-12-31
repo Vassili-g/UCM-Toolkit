@@ -1014,7 +1014,9 @@ Les variables atteintes et celles que leurs chaînes traversent sortent sous le
 préfixe de leur collection, avec tous leurs modes. Une library à plusieurs modes
 devient un axe. Les versions d'une collection de même `key` publient sous le
 préfixe de la version principale, celle qui porte le plus de variables
-(`versionPrincipale`). Elles prennent son axe quand leurs modes se concilient.
+(`versionPrincipale`). Elles prennent son axe quand leurs modes se concilient, et `$value` de leurs
+feuilles porte alors le mode que `default` nomme dans cet axe, même quand le mode
+par défaut de leur version diffère.
 Une library décochée ne publie rien et donne ses valeurs (D2).
 `conflitsDePublication` rend deux conflits bloquants. Le premier vient d'une
 library publiée au même préfixe qu'une autre collection publiée. Le second vient

@@ -46,13 +46,30 @@ function nomDeBinding(noeud) {
     : null;
 }
 
-/** Fonction ou classe portée par une expression, à travers les emballages usuels. */
-function fonctionEmballee(noeud) {
+/**
+ * Fonction ou classe portée par une expression, à travers les emballages usuels.
+ * Avec un vérificateur, un identifiant se résout vers la fonction du même fichier qu'il désigne
+ * (`forwardRef(ButtonImpl)`, `export default ButtonImpl`) ; `vus` coupe un cycle d'alias.
+ */
+function fonctionEmballee(noeud, verificateur, vus = new Set()) {
   if (!noeud) return null;
   if (ts.isArrowFunction(noeud) || ts.isFunctionExpression(noeud) || ts.isClassExpression(noeud)) return noeud;
+  if (ts.isIdentifier(noeud) && verificateur) {
+    const symbole = verificateur.getSymbolAtLocation(noeud);
+    if (!symbole || vus.has(symbole)) return null;
+    vus.add(symbole);
+    for (const declaration of symbole.declarations ?? []) {
+      if (estDeclarationDeComposant(declaration)) return declaration;
+      if (ts.isVariableDeclaration(declaration)) {
+        const fonction = fonctionEmballee(declaration.initializer, verificateur, vus);
+        if (fonction) return fonction;
+      }
+    }
+    return null;
+  }
   if (!ts.isCallExpression(noeud)) return null;
   for (const argument of noeud.arguments) {
-    const fonction = fonctionEmballee(argument);
+    const fonction = fonctionEmballee(argument, verificateur, vus);
     if (fonction) return fonction;
   }
   return null;
@@ -65,7 +82,7 @@ const estDeclarationDeComposant = (noeud) => ts.isFunctionDeclaration(noeud) || 
 const corpsDuComposant = (composant) => (composant && ts.isClassLike(composant) ? composant : composant?.body);
 
 /** Recherche la fonction ou la classe qui porte le même nom que le fichier, ou l'export par défaut. */
-function trouverFonctionComposant(source, nomComposant) {
+function trouverFonctionComposant(source, nomComposant, verificateur) {
   let nommee = null;
   let parDefaut = null;
 
@@ -84,13 +101,13 @@ function trouverFonctionComposant(source, nomComposant) {
       return;
     }
     if (ts.isExportAssignment(noeud) && !noeud.isExportEquals) {
-      parDefaut = fonctionEmballee(noeud.expression);
+      parDefaut = fonctionEmballee(noeud.expression, verificateur);
       return;
     }
     if (!ts.isVariableStatement(noeud)) return;
     for (const declaration of noeud.declarationList.declarations) {
       if (ts.isIdentifier(declaration.name) && declaration.name.text === nomComposant) {
-        nommee = fonctionEmballee(declaration.initializer) ?? nommee;
+        nommee = fonctionEmballee(declaration.initializer, verificateur) ?? nommee;
       }
     }
   });
@@ -140,8 +157,15 @@ function propsConsommees(fonction, nomsProps, verificateur) {
   if (!parametre && !enClasse) return consommees;
 
   // Une prop décomposée compte si la variable locale est lue.
+  // Le reste d'une décomposition (`...rest`) n'est pas lu en bloc : ses lectures `rest.label` ou `const { label } = rest` comptent.
+  const restes = new Set();
   const releverLaDecomposition = (motif) => {
     for (const element of motif.elements) {
+      if (element.dotDotDotToken && ts.isIdentifier(element.name)) {
+        const reste = verificateur.getSymbolAtLocation(element.name);
+        if (reste) restes.add(reste);
+        continue;
+      }
       if (element.dotDotDotToken || !ts.isIdentifier(element.name)) continue;
       const nom = nomDeBinding(element.propertyName ?? element.name);
       const symbole = verificateur.getSymbolAtLocation(element.name);
@@ -151,28 +175,30 @@ function propsConsommees(fonction, nomsProps, verificateur) {
 
   if (parametre && ts.isObjectBindingPattern(parametre.name)) {
     releverLaDecomposition(parametre.name);
-    if (!enClasse) return consommees;
+    if (!enClasse && restes.size === 0) return consommees;
   }
 
   const symboleParametre = parametre && ts.isIdentifier(parametre.name)
     ? verificateur.getSymbolAtLocation(parametre.name)
     : undefined;
-  if (!symboleParametre && !enClasse) return consommees;
+  if (!symboleParametre && !enClasse && restes.size === 0) return consommees;
 
   const estLeParametre = (expression) => (
     (enClasse && estThisProps(expression))
     || (ts.isIdentifier(expression) && nomsDesProps.has(verificateur.getSymbolAtLocation(expression)))
   );
+  const estLeReste = (expression) => ts.isIdentifier(expression) && restes.has(verificateur.getSymbolAtLocation(expression));
+  const estUneSourceDeProps = (expression) => estLeParametre(expression) || estLeReste(expression);
   // Une constante locale peut reprendre les props entières : `const p = this.props`.
   const nomsDesProps = new Set(symboleParametre ? [symboleParametre] : []);
   const visiter = (noeud) => {
     if (ts.isVariableDeclaration(noeud) && ts.isIdentifier(noeud.name) && noeud.initializer && estLeParametre(noeud.initializer)) {
       nomsDesProps.add(verificateur.getSymbolAtLocation(noeud.name));
-    } else if (ts.isPropertyAccessExpression(noeud) && estLeParametre(noeud.expression)) {
+    } else if (ts.isPropertyAccessExpression(noeud) && estUneSourceDeProps(noeud.expression)) {
       consommees.add(noeud.name.text);
     } else if (
       ts.isElementAccessExpression(noeud)
-      && estLeParametre(noeud.expression)
+      && estUneSourceDeProps(noeud.expression)
       && noeud.argumentExpression
       && ts.isStringLiteral(noeud.argumentExpression)
     ) {
@@ -195,7 +221,7 @@ function propsConsommees(fonction, nomsProps, verificateur) {
       ts.isVariableDeclaration(noeud)
       && ts.isObjectBindingPattern(noeud.name)
       && noeud.initializer
-      && estLeParametre(noeud.initializer)
+      && estUneSourceDeProps(noeud.initializer)
     ) {
       releverLaDecomposition(noeud.name);
     }
@@ -238,11 +264,11 @@ function maximumRendus(...releves) {
 }
 
 /** Fonction ou classe portée par le symbole d'une balise locale. */
-function fonctionLocale(symbole) {
+function fonctionLocale(symbole, verificateur) {
   for (const declaration of symbole?.declarations ?? []) {
     if (estDeclarationDeComposant(declaration)) return declaration;
     if (ts.isVariableDeclaration(declaration)) {
-      const fonction = fonctionEmballee(declaration.initializer);
+      const fonction = fonctionEmballee(declaration.initializer, verificateur);
       if (fonction) return fonction;
     }
   }
@@ -269,8 +295,30 @@ function estMembreDUnEspaceImporte(balise, verificateur) {
  * comme le `composes` global du contrat. Une vue locale est dépliée jusqu'aux
  * composants importés et n'est jamais prise pour une dépendance contractuelle.
  */
-function composantsRendus(fonction, verificateur, nomsDePieces = new Set(), piecesIntrouvables = new Set()) {
+function composantsRendus(fonction, verificateur, nomsDePieces = new Set(), piecesIntrouvables = new Set(), sourcesDesPieces = new Map()) {
   const enCours = new Set();
+  // Une fonction locale écrite dans le corps et posée comme balise se compte par sa balise, pas aussi par son écriture.
+  let balisesPosees = null;
+  const estPoseeCommeBalise = (symbole) => {
+    if (!symbole) return false;
+    if (balisesPosees === null) {
+      balisesPosees = new Set();
+      const lire = (noeud) => {
+        const nom = ts.isJsxSelfClosingElement(noeud) || ts.isJsxOpeningElement(noeud) ? noeud.tagName : null;
+        if (nom && ts.isIdentifier(nom)) balisesPosees.add(verificateur.getSymbolAtLocation(nom));
+        ts.forEachChild(noeud, lire);
+      };
+      lire(fonction.getSourceFile());
+    }
+    return balisesPosees.has(symbole);
+  };
+  // Le nom d'un export par défaut est celui de sa déclaration : `getName()` rend alors « default ».
+  const nomDeLaCible = (cible, repli) => {
+    const nom = cible.getName();
+    if (nom !== "default") return nom;
+    const declaration = cible.declarations?.[0]?.name;
+    return declaration && ts.isIdentifier(declaration) ? declaration.text : repli;
+  };
 
   const releverFonction = (fonctionLue) => {
     const corps = corpsDuComposant(fonctionLue);
@@ -289,24 +337,24 @@ function composantsRendus(fonction, verificateur, nomsDePieces = new Set(), piec
     const symbole = verificateur.getSymbolAtLocation(balise);
     const alias = Boolean(symbole && symbole.flags & ts.SymbolFlags.Alias);
     const cible = alias ? verificateur.getAliasedSymbol(symbole) : symbole;
-    const nomDeLaPiece = [alias && cible.getName() !== "default" ? cible.getName() : balise.text, balise.text]
+    const nomDeLaPiece = [alias ? nomDeLaCible(cible, balise.text) : balise.text, balise.text]
       .find((nom) => nomsDePieces.has(nom));
     if (nomDeLaPiece) {
-      const fonctionDeLaPiece = fonctionLocale(cible);
-      if (corpsDuComposant(fonctionDeLaPiece)) return releverFonction(fonctionDeLaPiece);
+      const fonctionDeLaPiece = fonctionLocale(cible, verificateur);
+      if (corpsDuComposant(fonctionDeLaPiece)) {
+        sourcesDesPieces.set(nomDeLaPiece, fonctionDeLaPiece.getSourceFile());
+        return releverFonction(fonctionDeLaPiece);
+      }
       piecesIntrouvables.add(nomDeLaPiece);
       return new Map();
     }
     const locale = symbole && !alias && !membreImporte
-      ? fonctionLocale(symbole)
+      ? fonctionLocale(symbole, verificateur)
       : null;
     if (locale) return releverFonction(locale);
 
     let nom = balise.text;
-    if (alias) {
-      const nomOriginal = cible.getName();
-      if (nomOriginal !== "default") nom = nomOriginal;
-    }
+    if (alias) nom = nomDeLaCible(cible, nom);
     return new Map([[nom, 1]]);
   };
 
@@ -355,6 +403,13 @@ function composantsRendus(fonction, verificateur, nomsDePieces = new Set(), piec
   }
 
   function releverNoeud(noeud) {
+    if (ts.isFunctionDeclaration(noeud) && noeud.name && estPoseeCommeBalise(verificateur.getSymbolAtLocation(noeud.name))) return new Map();
+    if (
+      ts.isVariableDeclaration(noeud)
+      && ts.isIdentifier(noeud.name)
+      && fonctionEmballee(noeud.initializer)
+      && estPoseeCommeBalise(verificateur.getSymbolAtLocation(noeud.name))
+    ) return new Map();
     if (ts.isBlock(noeud)) return releverLaSuite([...noeud.statements]);
     if (ts.isIfStatement(noeud) || ts.isSwitchStatement(noeud)) return releverLaSuite([noeud]);
     if (ts.isConditionalExpression(noeud)) {
@@ -524,13 +579,20 @@ function relevePropsDeLInterface(noeud, fonction, verificateur, usageInconnuSans
  * premier nom rencontré l'emporte. La fonction d'une pièce porte le nom de
  * l'interface sans son suffixe, dans le fichier qui déclare l'interface.
  */
-function interfacesDeProps(sourceHote, nomHote, declarations) {
+function interfacesDeProps(sourceHote, nomHote, declarations, sourcesDesPieces = new Map()) {
   const interfaces = {};
   const hote = declarations.filter(({ source }) => source === sourceHote);
   for (const { source, nom, relever } of [...hote, ...declarations]) {
     // Une déclaration de l'hôte passe deux fois : la seconde trouve son nom déjà pris.
     if (nom === nomHote || nom in interfaces || (source !== sourceHote && horsDuProjet(source))) continue;
     interfaces[nom] = relever();
+  }
+  // Une pièce rendue se compare à l'interface du module qui porte sa fonction, jamais à celle d'un homonyme d'un autre module.
+  for (const [piece, sourceDeLaPiece] of sourcesDesPieces) {
+    const nom = `${piece}Props`;
+    const declaration = declarations.find((candidate) => candidate.source === sourceDeLaPiece && candidate.nom === nom);
+    if (declaration) interfaces[nom] = declaration.relever();
+    else delete interfaces[nom];
   }
   return interfaces;
 }
@@ -549,7 +611,7 @@ function declarationsDeProps(programme, verificateur, hotes) {
       const relever = () => {
         if (releve === null) {
           mesuresDeLecture.interfaces += 1;
-          const fonction = trouverFonctionComposant(source, nom.slice(0, -"Props".length));
+          const fonction = trouverFonctionComposant(source, nom.slice(0, -"Props".length), verificateur);
           releve = { props: relevePropsDeLInterface(noeud, fonction, verificateur, true), fonctionTrouvee: Boolean(fonction) };
         }
         return releve;
@@ -589,7 +651,7 @@ export function lireApiPublique(fichiers, racine, identifiants = new Map(), piec
     if (!source) continue;
     const nomComposant = identifiants.get(fichier) ?? basename(fichier, extname(fichier));
     const attendue = nomInterfaceAttendue(fichier, nomComposant);
-    const fonction = trouverFonctionComposant(source, nomComposant);
+    const fonction = trouverFonctionComposant(source, nomComposant, verificateur);
     let props = null;
 
     ts.forEachChild(source, (noeud) => {
@@ -598,7 +660,8 @@ export function lireApiPublique(fichiers, racine, identifiants = new Map(), piec
     });
 
     const piecesIntrouvables = new Set();
-    const composants = composantsRendus(fonction, verificateur, new Set(pieces.get(fichier) ?? []), piecesIntrouvables);
+    const sourcesDesPieces = new Map();
+    const composants = composantsRendus(fonction, verificateur, new Set(pieces.get(fichier) ?? []), piecesIntrouvables, sourcesDesPieces);
     api.set(fichier, {
       props,
       fonctionTrouvee: Boolean(fonction),
@@ -606,7 +669,7 @@ export function lireApiPublique(fichiers, racine, identifiants = new Map(), piec
       piecesIntrouvables: [...piecesIntrouvables].sort(),
       // Lu seulement quand un contrat déclare une pièce : chaque `relever` garde
       // son relevé, donc une lecture répétée ne relit aucune interface.
-      get interfaces() { return interfacesDeProps(source, attendue, declarations); },
+      get interfaces() { return interfacesDeProps(source, attendue, declarations, sourcesDesPieces); },
     });
   }
 

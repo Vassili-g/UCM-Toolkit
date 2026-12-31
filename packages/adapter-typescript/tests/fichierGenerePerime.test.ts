@@ -32,3 +32,24 @@ test("un contrat qui perd tous ses enums ne laisse pas un fichier dérivé péri
     rmSync(racine, { recursive: true, force: true });
   }
 });
+
+test("un fichier généré précédé d'un BOM reste reconnu comme généré et se réécrit", () => {
+  const racine = mkdtempSync(join(tmpdir(), "ucm-bom-"));
+  try {
+    mkdirSync(join(racine, "design", "Button"), { recursive: true });
+    writeFileSync(join(racine, "ucm.config.json"), JSON.stringify({ components: "design" }), "utf8");
+    writeFileSync(join(racine, "design", "Button", "Button.contract.json"), JSON.stringify({
+      name: "Button",
+      props: { size: { type: "enum", values: ["sm", "lg"] } },
+    }), "utf8");
+    genererTypes(racine, { dossierSortie: "generated" });
+    const fichier = join(racine, "generated", "Button.ts");
+    writeFileSync(fichier, `﻿${readFileSync(fichier, "utf8")}`, "utf8");
+
+    const resultat = genererTypes(racine, { dossierSortie: "generated" });
+    assert.deepEqual(resultat.omis, [], "un fichier généré avec BOM n'est pas un fichier du développeur");
+    assert.ok(!readFileSync(fichier, "utf8").startsWith("\uFEFF"));
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+});

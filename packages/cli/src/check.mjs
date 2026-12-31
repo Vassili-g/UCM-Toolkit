@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
-import { CHEMIN_DES_DEROGATIONS, axesDeTokens, controlerRepository, lireConfiguration, lireJsonDuDepot, rapportAvecSection, rendreDiagnostic } from "@ucm-kit/core/lecteurs";
+import { CHEMIN_DES_DEROGATIONS, axesDeTokens, cheminImplementation, controlerRepository, lireConfiguration, lireJsonDuDepot, rapportAvecSection, rendreDiagnostic } from "@ucm-kit/core/lecteurs";
 import { NOM_CONFIGURATION, etatDuFormatDeTokens } from "@ucm-kit/core/format";
 import { contratsDuDossier } from "./contrats.mjs";
 import { memeFichier, refusDuGrapheDesTokens } from "./tokens-css.mjs";
@@ -140,7 +140,7 @@ export function check(arguments_, {
       resolve(racine, NOM_CONFIGURATION),
       resolve(racine, configuration.tokens),
       resolve(racine, CHEMIN_DES_DEROGATIONS),
-      ...contratsDuDossier(resolve(racine, configuration.components)),
+      ...contratsDuDossier(resolve(racine, configuration.components)).flatMap((contrat) => [contrat, resolve(racine, cheminImplementation(contrat, configuration.implementation))]),
     ];
     if (cible.toLowerCase().endsWith('.contract.json') || entrees.some((entree) => memeFichier(cible, entree))) {
       alerter('--report désigne une entrée du contrôle. Choisissez un fichier Markdown séparé.');

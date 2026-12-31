@@ -146,6 +146,20 @@ for (const chemin of ['tokens.json', 'ucm.config.json', '.ucm/derogations.json',
   }
 }
 
+test("--report refuse l'implémentation d'un contrat, qui est une entrée du contrôle", () => {
+  const racine = repoJouet();
+  try {
+    writeFileSync(join(racine, 'ucm.config.json'), JSON.stringify({ implementation: '{id}.tsx' }));
+    writeFileSync(join(racine, 'Widget.tsx'), 'export const Widget = 1;\n');
+    const { code, tout } = lancer(racine, ['--report', 'Widget.tsx']);
+    assert.equal(readFileSync(join(racine, 'Widget.tsx'), 'utf8'), 'export const Widget = 1;\n');
+    assert.equal(code, 2);
+    assert.match(tout, /--report désigne une entrée du contrôle/);
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+});
+
 test("un repository aux emplacements par défaut est contrôlé sans configuration", () => {
   const racine = repoJouet();
   try {

@@ -271,6 +271,30 @@ test('deux versions de mêmes modes à plusieurs modes donnent un seul axe, et c
   for (const cle of ['a-key', 'b-key']) assert.equal(feuillesParCle(arbre).get(cle)!.feuille.$extensions?.[EXTENSION_AXE_TOKENS], 'système');
 });
 
+test('deux versions de mêmes modes mais de modes par défaut différents : `$value` de chaque feuille porte le mode par défaut de l’axe', () => {
+  const locale = collection('locale', 'Theme', ['Clair']);
+  const versionA = collectionDistante('version-a', 'Système', ['Clair', 'Sombre'], 'systeme-key');
+  const versionB = collectionDistante('version-b', 'Système', ['Clair', 'Sombre'], 'systeme-key');
+  Object.assign(versionB, { defaultModeId: versionB.modes.find((mode) => mode.name === 'Sombre')!.modeId });
+  const a = variableDistante(versionA, 'VariableID:a/1', 'Fond/a', 'COLOR', [rgba(1, 0, 0, 1), rgba(0.5, 0, 0, 1)], 'a-key');
+  const b = variableDistante(versionB, 'VariableID:b/1', 'Fond/b', 'COLOR', [rgba(0, 0, 1, 1), rgba(0, 0, 0.5, 1)], 'b-key');
+  const fichier = {
+    collections: [locale],
+    variables: [variable(locale, 'fond', 'fond', 'COLOR', [alias(a.id)]), variable(locale, 'bord', 'bord', 'COLOR', [alias(b.id)])],
+    textStyles: [],
+  };
+  const lecture = lectureDuFichier(avecDesCles(fichier), { collectionsDistantes: [versionA, versionB], variablesDistantes: [a, b] });
+  const { arbre, sortie } = exporter(lecture, ['systeme-key']);
+  const defaut = arbre.$extensions[EXTENSION_AXES_TOKENS]['système'].default;
+  assert.equal(defaut, 'clair');
+  for (const cle of ['a-key', 'b-key']) {
+    const { feuille } = feuillesParCle(arbre).get(cle)!;
+    assert.equal(feuille.$extensions?.[EXTENSION_AXE_TOKENS], 'système', cle);
+    assert.deepEqual(feuille.$value, feuille.$extensions?.[EXTENSION_MODES_TOKENS][defaut], cle);
+  }
+  assert.deepEqual(sortie.warnings, []);
+});
+
 /**
  * Empreintes du format 3 pour la petite fixture, library décochée. La marque seule est ramenée à 3 avant comparaison.
  */

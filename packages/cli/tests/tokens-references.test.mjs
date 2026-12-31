@@ -117,6 +117,31 @@ test("un préfixe réservé ou un chemin sans nom CSS arrête la commande avant 
   }
 });
 
+test("un disque qui échoue pendant l'écriture laisse le fichier complet", () => {
+  const racine = mkdtempSync(join(tmpdir(), "ucm-references-"));
+  try {
+    writeFileSync(join(racine, "ucm.config.json"), "{}");
+    writeFileSync(join(racine, "tokens.json"), JSON.stringify(TOKENS));
+    const original = "const x = \"{a.b}\";\n";
+    writeFileSync(join(racine, "a.ts"), original);
+    const erreurs = [];
+    const code = tokensReferences(["a.ts"], {
+      racine,
+      ecrire: () => {},
+      alerter: (t) => erreurs.push(t),
+      ecrireFichier: (chemin, contenu, codage) => {
+        writeFileSync(chemin, contenu.slice(0, 5), codage);
+        throw Object.assign(new Error("disque plein"), { code: "ENOSPC" });
+      },
+    });
+    assert.equal(code, 2);
+    assert.equal(readFileSync(join(racine, "a.ts"), "utf8"), original);
+    assert.match(erreurs.join("\n"), /ENOSPC/);
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+});
+
 test("G8 : un second passage ne change rien, et --verifier sort en 0 puis en 1 sur un reste", () => {
   const premier = lancer({ "a.ts": "const x = \"{a.b}\";\n" }, ["a.ts"]);
   const apres = premier.relus["a.ts"];

@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 
-import { codeIdentifier } from "@ucm-kit/core/format";
+import { codeIdentifier, sansBom } from "@ucm-kit/core/format";
 import { libelleNombre, lireConfiguration, lireJsonDuDepot, trouverContrats } from "@ucm-kit/core/lecteurs";
 
 import { donneUneUnion, nomLibre, nomsEnumsDeVariantes, typePropsDeLHote, typeVariantesExactes } from "./types-variants.mjs";
@@ -14,7 +14,7 @@ const GLYPHES = Object.fromEntries(TYPES_D_ALERTE.map(({ id, texte }) => [id, te
 const TETE = "/**\n * Types dérivés de ";
 
 /** Vrai d'un fichier que ce générateur a écrit, reconnu à son en-tête : lui seul se réécrit ou se supprime. */
-const estGenere = (chemin) => readFileSync(chemin, "utf8").replaceAll("\r\n", "\n").startsWith(TETE);
+const estGenere = (chemin) => sansBom(readFileSync(chemin, "utf8")).replaceAll("\r\n", "\n").startsWith(TETE);
 
 /** Props enum à valeurs textuelles, dans l'ordre du contrat. */
 function enumsDe(props) {
