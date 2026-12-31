@@ -326,7 +326,11 @@ export function comparerLesTokens(ancien: TokensAplatis, nouveau: TokensAplatis)
     const apres = nommerLeModeUnique(publiee, connue, ancien);
     const changement = ecarts(avant, apres);
     const parMode = modesSansVisAVis(avant, apres);
-    if (avant.p !== apres.p) changements.push({ nature: 'renommee', avant, apres, ...changement, ...(parMode.length > 0 ? { mode: parMode[0] } : {}) });
+    if (avant.p !== apres.p) {
+      // Un mode ajouté, retiré ou renommé donne une ligne par mode changé, renommage compris.
+      changements.push(...(parMode.length > 0 ? parMode : [undefined]).map((mode): ChangementDeToken => ({ nature: 'renommee', avant, apres, ...changement, ...(mode === undefined ? {} : { mode }) })));
+      changements.push(...lignesDesSurcharges(ancien, nouveau, avant, apres));
+    }
     else if (changement.modifiee) {
       const lignes: ChangementDeToken[] = [];
       if (avant.c && apres.c) {

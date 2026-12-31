@@ -701,7 +701,8 @@ async function ecrireLesCorrections(corrections: readonly Correction[], options:
     try { renommes = renommerLesVariablesLocales(demandes, locales, collections, api); } catch { /* Le motif `erreur` le dit pour chaque nom. */ }
     for (const plan of noms) {
       const ids = plan.ids ?? [plan.correction.id];
-      if (renommes?.has(plan.ligne.variable)) { faites.push(plan.ligne); ecrites.push(...ids); }
+      // Une seconde correction du même nom est écartée comme doublon : seule la première demande est écrite.
+      if (renommes?.has(plan.ligne.variable) && admis.find(p => p.ligne.variable === plan.ligne.variable) === plan) { faites.push(plan.ligne); ecrites.push(...ids); }
       else sautees.push(...ids.map(id => ({ id, motif: !admis.includes(plan) ? 'non-ucm' as const : renommes === null ? 'erreur' as const : 'objet-change' as const })));
     }
   }

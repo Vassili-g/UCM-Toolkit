@@ -65,3 +65,41 @@ test('un terme refusé à la simulation dit sa raison, et Enregistrer reste dés
   assert.deepEqual(feuille.querySelectorAll('.etat-erreur').map((alerte: any) => alerte.textContent), [TEXTES.erreur['mot-refuse']]);
   assert.equal(bouton(TEXTES.enregistrer).disabled, true);
 });
+
+/** Audit architect-ui-nomenclature-gestes-015 : tant que la règle de l'étape « Remplace d'autres termes… » attend son bilan, aucun second Enregistrer n'est possible. */
+test('une saisie corrigée pendant l’attente du bilan ne réactive pas Enregistrer et ne part pas en seconde règle', (contexte) => {
+  contexte.mock.timers.enable({ apis: ['setTimeout'] });
+  const { envoyes, coquille, gestes, bilan, feuille, derniere } = monter();
+  const generation = bilan.bilan.generation ?? 1;
+  gestes.terme({ mot: 'radius', forme: 'radius', statut: 'sans-regle' });
+  coquille.frontiere.recevoir({ type: 'fiche', demande: derniere('fiche'), generation, fiche: {
+    mot: 'radius', forme: 'radius', nature: null, origine: null, categorieUcm: null, definition: null, remplace: [], emploi: { nombre: 3, exemples: [] },
+    aRenommer: { nombre: 0, exemples: [] }, ecart: false, voulu: false, ordinaire: false, distincts: [], question: null,
+  } } as never);
+  const bouton = (libelle: string): any => feuille.querySelectorAll('button').find((b) => b.textContent === libelle);
+  bouton(TEXTES.remplaceDAutresTermes).clic();
+  const saisie = feuille.querySelector('input') as any;
+  const effet = { sorte: 'terme', nombre: 0, avant: 'foo', apres: 'radius', exemple: null };
+
+  saisie.value = 'foo';
+  saisie.dispatchEvent({ type: 'input' });
+  contexte.mock.timers.tick(1_000);
+  coquille.frontiere.recevoir({ type: 'simulation', demande: derniere('simuler'), generation, conflit: null, effet } as never);
+  assert.equal(bouton(TEXTES.enregistrer).disabled, false, 'la première simulation rend Enregistrer actif');
+
+  bouton(TEXTES.enregistrer).clic();
+  assert.equal(envoyes.filter((m) => m.type === 'regle').length, 1);
+  assert.equal(bouton(TEXTES.enregistrer).disabled, true, 'figer(true) désactive Enregistrer');
+
+  // Avant le bilan, le designer corrige la saisie ; la simulation répond sur la même génération.
+  saisie.value = 'foo bar';
+  saisie.dispatchEvent({ type: 'input' });
+  contexte.mock.timers.tick(1_000);
+  const simulations = envoyes.filter((m) => m.type === 'simuler');
+  const derniereSimulation = simulations.at(-1).demande;
+  coquille.frontiere.recevoir({ type: 'simulation', demande: derniereSimulation, generation, conflit: null, effet } as never);
+
+  assert.equal(bouton(TEXTES.enregistrer).disabled, true, 'Enregistrer doit rester désactivé tant que la règle attend son bilan');
+  bouton(TEXTES.enregistrer).clic();
+  assert.equal(envoyes.filter((m) => m.type === 'regle').length, 1, 'aucune seconde règle ne doit partir');
+});

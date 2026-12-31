@@ -15,8 +15,9 @@ import { champsInvalidesDuContrat, refusDesPieces, valideurDeSchema } from '@ucm
 import type { Contract, IconDefinition, PieceEntry, PieceReference } from '@ucm-kit/core/format';
 import { CONTRACT_VERSION } from '@ucm-kit/core/format';
 import { ajouterUneRegleIcone, dessinerLaboratoire, exposerLeSigne, GLYPHE_DE_SIGNE, type DessinLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
-import { calqueDe, echanger, idDeCopie, instancier, poserUnCalque } from '../../plugin-socle/tests/generateur/capacites';
-import { ref } from '../../plugin-socle/tests/generateur/modele';
+import { ajouterUnJeu, calqueDe, echanger, idDeCopie, instancier, poserUnCalque } from '../../plugin-socle/tests/generateur/capacites';
+import { actualiserInventaires, actualiserLesCouleurs, ref, resoudreLesModes } from '../../plugin-socle/tests/generateur/modele';
+import { ecrireReglesDuBanc } from '../../plugin-socle/tests/generateur/regles';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
 import { assemblerLeDocument as assemblerLeDocumentBrut } from './aides/documentDuBanc';
 
@@ -477,3 +478,49 @@ test('une icône de dépendance modifiable que nulle prop d’échange ne pilote
   assert.equal(contrat15.icons?.iconeGauche.runtimeProp, 'iconLeftName');
   assert.deepEqual(contrat15.props?.iconLeftName, { type: 'icon', policy: 'modifiable', visibilityProp: 'iconLeft' });
 });
+
+/**
+ * `.Branche` (Etat = Vide | Pleine) n'expose `.Perle` que dans son variant Pleine, que l'hôte ne pose pas, et porte `@icons Pastille`
+ * modifiable. L'hôte pose `.Branche` Vide avant ou après `.Cellule`, qui expose `.Pastille`, qui expose `.Perle`.
+ */
+function dessinDeLaBranche(brancheAvant: boolean): DocumentGenere {
+  const doc = dessinerLaboratoire('trois-niveaux');
+  const racine = { layoutMode: 'HORIZONTAL', primaryAxisSizingMode: 'AUTO', counterAxisSizingMode: 'AUTO', layoutSizingHorizontal: 'HUG', layoutSizingVertical: 'HUG' };
+  ajouterUnJeu(doc, {
+    id: 'branche', nom: '.Branche',
+    variantes: [
+      { id: 'branche-0', valeurs: { Etat: 'Vide' }, props: { ...racine } },
+      { id: 'branche-1', valeurs: { Etat: 'Pleine' }, props: { ...racine } },
+    ],
+  });
+  instancier(doc, { id: 'perle-dans-branche', parent: 'branche-1', maitre: 'perle-0', name: '.Perle', props: { isExposedInstance: true } });
+  calqueDe(doc, 'branche-1').props.exposedInstances = [ref('perle-dans-branche')];
+  let compteur = 50000;
+  ecrireReglesDuBanc(
+    (id, type, name, parent, props = {}) => poserUnCalque(doc, parent, { id, type, name, props }),
+    () => compteur++,
+    '.Branche', 'bibliotheque',
+    [{ nom: 'Etat', role: 'libre', valeurs: ['Vide', 'Pleine'] }],
+    [],
+    [{ nom: 'Pastille', strict: false }],
+  );
+  const pose = instancier(doc, { id: 'pose-branche', parent: 'v', maitre: 'branche-0', name: '.Branche' });
+  if (brancheAvant) {
+    const enfants = calqueDe(doc, 'v').children;
+    enfants.splice(enfants.indexOf(pose.id), 1);
+    enfants.unshift(pose.id);
+  }
+  resoudreLesModes(doc);
+  actualiserLesCouleurs(doc);
+  actualiserInventaires(doc);
+  return doc;
+}
+
+for (const [ordre, brancheAvant] of [['avant', true], ['après', false]] as const) {
+  test(`un poseur découvert dans un variant non posé prête sa règle @icons à la pièce, posé ${ordre} .Cellule`, async () => {
+    const { contrat15 } = await assemblerLeDocument(dessinDeLaBranche(brancheAvant));
+    assert.equal(contrat15.pieces?.Perle?.icons?.pastille?.figmaName, 'Pastille', 'Perle décrit l’icône que Branche lui prête');
+    const sourcees = Object.values(contrat15.pieces?.Branche?.props ?? {}).filter((prop) => prop.type === 'icon' && prop.source);
+    assert.equal(sourcees.length, 1, 'Branche source sa prop d’icône vers Perle');
+  });
+}

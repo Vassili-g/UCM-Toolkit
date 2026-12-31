@@ -63,3 +63,10 @@ for (const [avant, apres] of [['jeu-invente:fleche-vers-avant', 'jeu-invente:fle
     assert.deepEqual(lignes(publication('nom', { Light: avant }, 'string'), publication('nom', { Light: apres }, 'string')), [`${avant} → ${apres}`]);
   });
 }
+
+test('une variable renommée dont un mode est renommé donne une ligne par mode (audit exporter-tokens-changements-027)', () => {
+  const avant = publication('marge', { Light: 8, Dark: 4 });
+  const apres = publication('ecart', { Light: 8, Night: 4 });
+  assert.deepEqual(comparerLesTokens(aplatirLesTokens(avant), aplatirLesTokens(apres)).map(({ mode }) => mode).sort(), ['Dark', 'Night']);
+  assert.deepEqual(lignes(avant, apres), ['Dark : 4 → —', 'Night : — → 4']);
+});

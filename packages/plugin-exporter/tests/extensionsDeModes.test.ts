@@ -8,7 +8,10 @@ import test from 'node:test';
 import { tokenCssVariable } from '@ucm-kit/core/format';
 import { axesDeTokens, contextesDesAxes, valeurDansLeContexte } from '@ucm-kit/core/lecteurs';
 
-import { modeCollisionWarnings } from '../src/tokens/exportTokens';
+import { cocherUneCollection, rapprocherLeChoix } from '../src/tokens/choix';
+import { releverLesCollections } from '../src/tokens/collections';
+import { construireLesTokens, modeCollisionWarnings } from '../src/tokens/exportTokens';
+import { avecDesCles, lectureDuFichier } from './aides/lectureDuFichier';
 import { alias, collection, exporterLeFichier, extension, rgba, variable } from './fichierDeVariables';
 
 async function exporter(collections: VariableCollection[], variables: Variable[]) {
@@ -232,4 +235,19 @@ test('une collection étendue ne devient pas un axe, et ses modes hérités ne r
   const couleur = collection('couleur', 'Color', ['Light', 'light']);
   const marque = extension('marque', 'Marque B', couleur, couleur);
   assert.equal(modeCollisionWarnings([couleur, marque]).length, 1);
+});
+
+test('une surcharge dans un mode d’extension renommé résout l’alias dans le mode de la racine (audit exporter-tokens-calcul-035)', () => {
+  const racine = collection('racine', 'Theme', ['Clair', 'Sombre']);
+  const source = collection('source', 'Source', ['Clair', 'Sombre'], 'Clair');
+  const variables = [
+    variable(source, 'src-espace', 'spacing/espace', 'FLOAT', [10, 20]),
+    variable(racine, 'espace', 'spacing/espace', 'FLOAT', [1, 2]),
+  ];
+  const marque = extension('marque', 'Marque', racine, racine, { espace: { 1: alias('src-espace') } });
+  (marque.modes as { name: string }[])[1].name = 'Nuit';
+  const lecture = lectureDuFichier(avecDesCles({ collections: [racine, source, marque], variables, textStyles: [] }));
+  const etat = cocherUneCollection(rapprocherLeChoix(releverLesCollections(lecture), null), 'source', false);
+  const arbre = JSON.parse(construireLesTokens(lecture, etat).content);
+  assert.deepEqual(arbre.theme.spacing.espace.$extensions['com.ucm.extensions'].marque.sombre, { value: 20, unit: 'px' });
 });

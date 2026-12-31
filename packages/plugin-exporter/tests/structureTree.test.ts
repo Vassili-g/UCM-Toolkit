@@ -162,6 +162,20 @@ test('une seule liaison suffit à ouvrir un conteneur, et rien de moins', () => 
   assert.equal(publishesChildren(peint as unknown as SceneNode, new Set(), new Map()), true);
 });
 
+test('un calque dont seule la visibilité est liée à une variable ouvre son cadre et reste publié', async () => {
+  const pastille = node('RECTANGLE', 'Pastille', [], { visible: false, boundVariables: { visible: alias('v') } });
+  const cadre = rangee('Cadre', [pastille]);
+  const racine = node('COMPONENT', 'Carte', [cadre], {
+    layoutMode: 'HORIZONTAL',
+    primaryAxisAlignItems: 'MIN',
+    counterAxisAlignItems: 'MIN',
+  }) as unknown as ComponentNode;
+
+  assert.equal(publishesChildren(cadre as unknown as SceneNode, new Set(), new Map()), true);
+  const layout = await extractLayout(racine, resolverFor({}), []);
+  assert.deepEqual(layout.children[0].children?.map((enfant) => enfant.figmaLayer), ['Pastille']);
+});
+
 test('une grille imbriquée publie ses pistes, ses deux gaps et la place de ses enfants', async () => {
   const tuile = (name: string, extra: Record<string, unknown> = {}) =>
     node('FRAME', name, [], {

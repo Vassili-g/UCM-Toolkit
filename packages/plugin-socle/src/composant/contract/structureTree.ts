@@ -61,6 +61,7 @@ const CONTRACTUAL_BINDINGS = [
   'maxHeight',
   'opacity',
   'strokeWeight',
+  'visible',
 ] as const;
 
 /**

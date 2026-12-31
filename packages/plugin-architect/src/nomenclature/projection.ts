@@ -586,9 +586,20 @@ export function projeter(entree: EntreeDeProjection): Projection {
       const marques: number[] = [];
       const nouveau = nom.nom.split('/').map((segment, rang) => {
         const mots = motsDuSegment(lexique, segment);
-        const place = placeDeLaSuite(mots, voulus);
         const categorie = nom.categoriesDesSegments?.[rang] ?? nom.categorie;
-        const reecrit = place ? reecrireLeSegment(segment, mots, place, par, conventionDe(categorie)) : null;
+        const convention = conventionDe(categorie);
+        // Le renommage réel remplace chaque occurrence : de la dernière à la première, les rangs des précédentes restent valides.
+        const places: (readonly [number, number])[] = [];
+        for (let depart = 0; depart < mots.length;) {
+          const place = placeDeLaSuite(mots.slice(depart), voulus);
+          if (!place) break;
+          places.push([depart + place[0], depart + place[1]]);
+          depart += place[1];
+        }
+        let reecrit: string | null = places.length > 0 ? segment : null;
+        for (const place of places.reverse()) {
+          reecrit = reecrit === null ? null : reecrireLeSegment(reecrit, reecrit === segment ? mots : decouperSegment(reecrit), place, par, convention);
+        }
         if (reecrit === null || reecrit === segment) return segment;
         marques.push(rang);
         return reecrit;

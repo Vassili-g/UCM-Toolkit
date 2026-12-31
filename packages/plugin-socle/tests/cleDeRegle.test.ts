@@ -98,3 +98,45 @@ test('une clé publiée égale à la cible passe avant une clé qui se relit par
   assert.equal(cleViseeParLaRegle({ 'àÉÀb': 1, 'àÉàb': 1 }, 'àéàb'), 'àéàb');
   assert.equal(cleViseeParLaRegle({ iconLeft: 1 }, 'iconleft'), 'iconleft');
 });
+
+test('deux props qui se relisent pareil gardent chacune sa documentation, son défaut et sa règle @fixed écrits à la clé exacte', () => {
+  const booleens = extractContractPropertyModel({
+    'Is A Button#1:1': { type: 'BOOLEAN', defaultValue: true },
+    'Is Abutton#1:2': { type: 'BOOLEAN', defaultValue: false },
+  } as never, []).props;
+  assert.deepEqual(Object.keys(booleens).sort(), ['isAButton', 'isAbutton']);
+  const reglesBooleennes = buildRules([{ tag: 'boolean', prop: 'isAButton', content: 'Documentation de Is A Button.' }]);
+  const avertissementsBooleens: string[] = [];
+  mergeBooleanDescriptions(booleens, reglesBooleennes.booleanDescriptions, avertissementsBooleens);
+  assert.deepEqual(avertissementsBooleens, []);
+  assert.equal((booleens.isAButton as { description?: string }).description, 'Documentation de Is A Button.');
+  assert.equal((booleens.isAbutton as { description?: string }).description, undefined);
+
+  const axes = extractContractPropertyModel({
+    'Type Élément': { type: 'VARIANT', defaultValue: 'Carte', variantOptions: ['Carte', 'Liste'] },
+    'Typeélément': { type: 'VARIANT', defaultValue: 'Carte', variantOptions: ['Carte', 'Liste'] },
+  } as never, []).props;
+  assert.deepEqual(Object.keys(axes).sort(), ['typeÉlément', 'typeélément']);
+  const reglesDAxe = buildRules([
+    { tag: 'prop', prop: 'typeÉlément.carte', content: 'Doc de la carte.' },
+    { tag: 'default', prop: 'typeÉlément.liste', content: '' },
+  ]);
+  const avertissementsDAxe: string[] = [];
+  mergePropDescriptions(axes, null, reglesDAxe.propDescriptions, avertissementsDAxe);
+  mergeEnumDefaults(axes, reglesDAxe.enumDefaults, avertissementsDAxe);
+  assert.deepEqual(avertissementsDAxe, []);
+  assert.deepEqual(axes['typeÉlément'], { type: 'enum', values: ['carte', 'liste'], default: 'liste', descriptions: { carte: 'Doc de la carte.' } });
+  assert.deepEqual(axes['typeélément'], { type: 'enum', values: ['carte', 'liste'] });
+
+  assert.deepEqual(buildRules([{ tag: 'fixed', prop: 'isAButton', content: '' }]).fixedProps, ['isAButton']);
+  assert.deepEqual(buildRules([{ tag: 'fixed', prop: 'icon-left-size', content: '' }]).fixedProps, ['iconLeftSize']);
+});
+
+test('une cible qui n’a pas la forme d’une clé publiée se range toujours par cleDeRegle', () => {
+  const regles = buildRules([
+    { tag: 'boolean', prop: 'Is A Button#1:1', content: 'a' },
+    { tag: 'boolean', prop: 'Label', content: 'b' },
+    { tag: 'boolean', prop: 'icon-left', content: 'c' },
+  ]);
+  assert.deepEqual(Object.keys(regles.booleanDescriptions), ['isAButton', 'label', 'iconLeft']);
+});

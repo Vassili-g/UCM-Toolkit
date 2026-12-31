@@ -56,7 +56,9 @@ export function renommerLesVariablesLocales(
   const demandesLues: RenommageDemande[] = demandes.map(({ variable, nouveauNom, ancienNom }) => ({ id: variable.id, type: 'variable', figmaId: variable.id, collectionId: variable.variableCollectionId ?? '', ancienNom, nouveauNom }));
   const controle = controler(demandesLues, inventaire, session, true, reglesRangeesMaintenant(stockage));
   // Un objet resté sur un nom provisoire n'est pas renommé.
-  const vises = new Map(demandes.map(({ variable, nouveauNom }) => [variable.id, nouveauNom]));
+  // `controler` garde la première demande d'une variable et écarte les suivantes comme doublons.
+  const vises = new Map<string, string>();
+  for (const { variable, nouveauNom } of demandes) if (!vises.has(variable.id)) vises.set(variable.id, nouveauNom);
   return new Set(ecrire(controle).renommes.filter(({ id, nouveauNom }) => vises.get(id) === nouveauNom).map(({ id }) => id));
 }
 

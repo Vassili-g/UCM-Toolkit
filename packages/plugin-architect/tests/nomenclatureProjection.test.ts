@@ -1129,3 +1129,41 @@ test('proteges garde son sens : toute variable protégée, même celle dont le n
   assert.deepEqual(bilan.protections, [{ cause: 'marque-absente', nombre: 1 }]);
   assert.deepEqual(bilan.groupes, []);
 });
+
+function monterOutlien(termes: readonly TermePersonnalise[], questions: readonly Question[]) {
+  const noms = ['group/outlien-outlien', 'g0/outline', 'g1/outline', 'g2/outline', 'g3/outline', 'g4/outline'];
+  const entrees: EntreeInventaire[] = [{ nom: { id: 'c:c1', categorie: 'collections', portee: 'document', nom: 'Library' }, cible: { type: 'collection', collectionId: 'c1' }, renommable: true, protegee: false }];
+  noms.forEach((nom, i) => {
+    entrees.push({
+      nom: { id: `v${i}`, categorie: 'variables', portee: 'c:c1', nom, categoriesDesSegments: ['groupes', null] },
+      cible: { type: 'variable', variableId: `v${i}`, collectionId: 'c1' }, renommable: true, protegee: false,
+    });
+  });
+  const lexique = lexiqueDe(entrees.map((e) => e.nom));
+  const conventions: ConventionsParCategorie = { ...ecritureParDefaut, collections: minusculesTirets };
+  const { index } = indexerVocabulaire({ personnalises: termes, ecartsUcm: [] });
+  const resultat = normaliserLeLexique(lexique, conventions, index, { nonRenommables: [] });
+  const entree: EntreeDeProjection = {
+    generation: 1, lexique, resultat, ecriture: ecritureParDefaut, inventaire: { entrees },
+    questions: { questions: [...questions], autres: [] },
+    regles: { ...reglesVides, architecture: 'ucm', ecriture: ecritureParDefaut, ecritureDeLaV1: false, termes: [...termes], ecartsUcm: [] },
+  };
+  return { entree, resultat };
+}
+
+test('(audit architect-nomenclature-011) l’effet de ecriture-du-terme montre le même nom que le renommage après le oui', () => {
+  const question: Question = {
+    type: 'ecriture-du-terme', cle: 'ecriture-du-terme:faute:outlien|outline', indice: 'faute',
+    terme: { mot: 'outlien', nombre: 2, exemples: ['v0'], ucm: false }, proposition: ['outline'], reference: { mot: 'outline', nombre: 5 }, score: 3,
+  };
+  const { entree } = monterOutlien([], [question]);
+  const q = projeter(entree).bilan().questions[0];
+  assert.equal(q.type, 'ecriture-du-terme');
+  if (q.type !== 'ecriture-du-terme') return;
+
+  // Le renommage réel après la réponse « corriger avec [outline] » : terme personnalisé qui remplace outlien.
+  const apres = monterOutlien([{ terme: ['outline'], remplace: [['outlien']] }], []);
+  const reel = apres.resultat.renommages.find((r: { id: string }) => r.id === 'v0');
+  assert.equal(reel?.nouveauNom, 'group/outline-outline');
+  assert.equal(q.effet?.nouveau, reel?.nouveauNom);
+});

@@ -6,7 +6,7 @@
  */
 import { pousserSansNode } from './localisation';
 import { normalizePropKey, normalizePropValue } from './parsers';
-import type { IconPolicy, Intent } from '@ucm-kit/core/format';
+import { sansSuffixeDePropriete, type IconPolicy, type Intent } from '@ucm-kit/core/format';
 
 import { nomDIcone, TAGS_DES_REGLES, type RuleTag } from '@ucm-kit/core/referentiel';
 export { TAGS_D_INTENTION, type RuleTag } from '@ucm-kit/core/referentiel';
@@ -21,6 +21,20 @@ const tagDeCalque = new RegExp(`^@(${TAGS_DES_REGLES.join('|')})$`, 'i');
  */
 export function cleDeRegle(texte: string): string {
   return normalizePropKey(texte.trim());
+}
+
+/** La forme que `normalizePropKey` donne à une clé publiée : un premier mot en minuscules, puis des mots à initiale majuscule. */
+const FORME_D_UNE_CLE_PUBLIEE = /^[\p{Ll}\p{Nd}]+(?:\p{Lu}[\p{Ll}\p{Nd}]*)*$/u;
+
+/**
+ * La cible qu'une règle `@boolean`, `@default`, `@fixed` ou `@prop` range dans `RulesResult`. Une cible qui a déjà la forme d'une clé publiée
+ * reste telle que le designer l'a écrite, parce que `cleDeRegle` ne la rend pas toujours égale (`isAButton` devient `isAbutton`) et que
+ * `cleViseeParLaRegle` donne priorité à la clé exacte : seule elle distingue deux props qui se relisent pareil. Toute autre écriture
+ * (`icon-left`, `Label`) passe par `cleDeRegle`.
+ */
+export function cibleDeRegle(texte: string): string {
+  const ecrite = sansSuffixeDePropriete(texte.trim());
+  return FORME_D_UNE_CLE_PUBLIEE.test(ecrite) ? ecrite : cleDeRegle(texte);
 }
 
 /**
@@ -143,7 +157,7 @@ export function buildRules(entries: RuleEntry[]): RulesResult {
         if (!pairs.includes(pair)) pairs.push(pair);
       }
     } else if (entry.tag === 'boolean') {
-      const propName = cleDeRegle(entry.prop ?? '');
+      const propName = cibleDeRegle(entry.prop ?? '');
       if (!propName) {
         pousserSansNode(warnings, 'Règle @boolean', {
           famille: 'regles',
@@ -175,7 +189,7 @@ export function buildRules(entries: RuleEntry[]): RulesResult {
         });
         continue;
       }
-      const propName = cleDeRegle(cible.slice(0, separator));
+      const propName = cibleDeRegle(cible.slice(0, separator));
       const value = normalizePropValue(cible.slice(separator + 1));
       // Deux défauts pour une même propriété se contredisent. Choisir en
       // silence rendrait au contrat un défaut que personne n'a décidé, ce
@@ -191,7 +205,7 @@ export function buildRules(entries: RuleEntry[]): RulesResult {
       }
       enumDefaults.set(propName, value);
     } else if (entry.tag === 'fixed') {
-      const propName = cleDeRegle(entry.prop ?? '');
+      const propName = cibleDeRegle(entry.prop ?? '');
       if (!propName) {
         pousserSansNode(warnings, 'Règle @fixed', {
           famille: 'regles',
@@ -246,7 +260,7 @@ export function buildRules(entries: RuleEntry[]): RulesResult {
         });
         continue;
       }
-      const propName = cleDeRegle(key.slice(0, separator));
+      const propName = cibleDeRegle(key.slice(0, separator));
       const value = normalizePropValue(key.slice(separator + 1));
       let valueDescriptions = propDescriptions.get(propName);
       if (!valueDescriptions) {

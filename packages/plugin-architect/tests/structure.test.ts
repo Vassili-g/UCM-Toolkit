@@ -830,3 +830,33 @@ for (const [nom, declaration] of [['illisible', '{'], ['future', '{"version":2,"
     assert.notEqual(await ACCES_DE_FIGMA.catalogue({ figma } as Contexte), null);
   });
 }
+
+const COLLECTION_DE_DOUBLONS = 'C:1';
+
+test('(audit architect-ecriture-026) deux corrections C94 du même nom : le renommage effectué reste annoncé et annulable', async () => {
+  const a = atelierDEcriture({
+    locales: [{ id: 'V:1', key: 'k-defaut', name: 'body/md/fontsize', type: 'FLOAT', scopes: [], collection: COLLECTION_DE_DOUBLONS, valuesByMode: { 'C:1:light': 16 } }],
+    collections: [{ id: COLLECTION_DE_DOUBLONS, name: 'typography', modes: ['light'] }],
+  });
+  const port = stockageEnMemoire().port;
+  const api = a.api as unknown as ApiDeStructure;
+  let rang = 0;
+  const choix = { api, stockage: port, heure: () => 'h', lot: () => `lot${rang++}` };
+  const premiere: Correction = {
+    id: 'C94:k-defaut:1', sorte: 'variable', cible: { variable: 'k-defaut' }, avant: 'body/md/fontsize',
+    apres: { nom: 'body/medium/fontsize' }, aRelire: { avant: 'body/md/fontsize', regle: 'Le nom emploie le terme validé.' },
+  };
+  const seconde: Correction = {
+    id: 'C94:k-defaut:2', sorte: 'variable', cible: { variable: 'k-defaut' }, avant: 'body/md/fontsize',
+    apres: { nom: 'body/md/font-size' }, aRelire: { avant: 'body/md/fontsize', regle: 'Le nom emploie le terme validé.' },
+  };
+  const resultat = await ecrireLaStructure([premiere, seconde], choix);
+  const nom = a.variable('V:1')?.name;
+  assert.equal(nom, 'body/medium/fontsize');
+  {
+    assert.ok(resultat.ecrites.length > 0, 'le nom a changé mais aucune correction n’est annoncée écrite');
+    assert.ok(lireLeJournalDeStructure(port), 'le nom a changé mais le journal de structure a disparu');
+    await annulerLeDernierLotDeStructure(choix);
+    assert.equal(a.variable('V:1')?.name, 'body/md/fontsize', 'l’annulation ne rend pas le nom initial');
+  }
+});

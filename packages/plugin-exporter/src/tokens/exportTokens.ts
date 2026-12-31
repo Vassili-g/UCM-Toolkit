@@ -793,7 +793,7 @@ export function buildLeaf(
    * graisse ne lit pas les surcharges : un nom qu'elle ne connaît pas reste la
    * chaîne de Figma dans une feuille `number`, ce que le designer doit savoir.
    */
-  const formaterSurcharge = (raw: VariableValue, extension: ExtensionDeCollection, mode: string): unknown => {
+  const formaterSurcharge = (raw: VariableValue, extension: ExtensionDeCollection, mode: string, nomRacine: string): unknown => {
     if (graisse && typeof raw === 'string' && (poidsDeGraisse(raw) === null || estStyleItalique(raw) || chasseDuStyle(raw) !== null)) {
       pousserSansNode(warnings, `Variable « ${variable.name} »`, {
         famille: 'fichier',
@@ -802,7 +802,8 @@ export function buildLeaf(
         action: 'Choisissez un nom de graisse standard, comme Regular ou Bold, puis réexportez.',
       });
     }
-    return formater(raw, mode);
+    // La chaîne D2 garde le nom du mode racine ; le nom Figma ne sert qu'aux messages.
+    return formater(raw, nomRacine);
   };
 
   // `$value` porte la valeur du mode que `default` nomme dans l'axe : une autre version de la collection d'une library, qui
@@ -874,7 +875,7 @@ export function buildLeaf(
 function surchargesDeLaVariable(
   variable: Variable,
   axe: AxeDeCollection,
-  formater: (raw: VariableValue, extension: ExtensionDeCollection, nomFigmaDuMode: string) => unknown,
+  formater: (raw: VariableValue, extension: ExtensionDeCollection, nomFigmaDuMode: string, nomRacine: string) => unknown,
 ): Record<string, Record<string, unknown>> | null {
   const surcharges = new Map<string, Record<string, unknown>>();
   for (const extension of axe.extensions) {
@@ -886,7 +887,7 @@ function surchargesDeLaVariable(
     for (const [modeId, raw] of Object.entries(parMode)) {
       const mode = extension.modeRacine.get(modeId);
       const nomFigma = extension.collection.modes.find((candidat) => candidat.modeId === modeId)?.name ?? modeId;
-      if (mode !== undefined && !valeurs.has(mode)) valeurs.set(mode, formater(raw, extension, nomFigma));
+      if (mode !== undefined && !valeurs.has(mode)) valeurs.set(mode, formater(raw, extension, nomFigma, mode));
     }
     if (valeurs.size > 0) surcharges.set(extension.nom, Object.fromEntries(valeurs));
   }

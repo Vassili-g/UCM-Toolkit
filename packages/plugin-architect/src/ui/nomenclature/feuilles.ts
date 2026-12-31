@@ -735,6 +735,7 @@ export function monterFeuilles(coquille: Coquille, regles: ReglesMontees): void 
         label: TEXTES.enregistrer,
         disabled: true,
         onClick: () => {
+          if (attente !== null) return;
           const geste = gesteDeLEtape();
           if (geste) envoyer(geste, 'fermer');
         },
@@ -771,7 +772,8 @@ export function monterFeuilles(coquille: Coquille, regles: ReglesMontees): void 
             pret = genre !== 'remplacer-par' || motsSaisis(saisie.value)[0] !== donnees.mot;
             zone.replaceChildren(creerEffetDeTerme(message.effet));
           }
-          enregistrer.disabled = !pret;
+          // Une règle en attente de son bilan garde le bouton figé, même si la saisie corrigée vient d'être simulée.
+          enregistrer.disabled = !pret || attente !== null;
         },
         relancer: simuler,
         figer(oui) {

@@ -131,3 +131,16 @@ test('exporter-tokens-changements-026 : une extension « constructor » garde la
   assert.equal(ligne.lectures?.avant.h, '#FF0000FF');
   assert.equal(ligne.lectures?.apres.h, '#00FF00FF');
 });
+
+test('une variable renommée dont la surcharge change garde la ligne de la surcharge (audit exporter-tokens-changements-030)', async () => {
+  const fichier = async (nom: string, surcharge: ReturnType<typeof rgba>) => {
+    const marque = collection('marque', 'Marque', ['Clair', 'Sombre']);
+    const variables = [{ ...variable(marque, 'cle-fond-stable', nom, 'COLOR', [rgba(1, 0, 0, 1), rgba(0, 0, 1, 1)]), key: 'cle-fond-stable' } as ReturnType<typeof variable>];
+    const corail = extension('corail', 'Corail', marque, marque, { 'cle-fond-stable': { 0: surcharge } });
+    return aplatirLesTokens(JSON.parse((await exporterLeFichier({ fichier: { collections: [marque, corail], variables, textStyles: [] } })).content));
+  };
+  const avant = await fichier('fond', ROSE);
+  const apres = await fichier('surface', VERT);
+  assert.ok(comparerLesTokens(avant, apres).some((c) => c.extension === 'corail' && c.mode === 'clair'));
+  assert.ok(lignesAffichees(avant, apres).some((ligne) => /corail · clair.*#FF8080.*#00FF00/s.test(ligne)));
+});

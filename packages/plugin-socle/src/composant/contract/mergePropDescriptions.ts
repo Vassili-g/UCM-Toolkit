@@ -69,7 +69,7 @@ export function mergePropDescriptions(
   cibles?: { readonly composant: string; readonly redigees: readonly string[] },
 ): void {
   for (const [propName, valueDescriptions] of Object.entries(propDescriptions)) {
-    if (stateModel && cleDeRegle(propName) === stateModel.axis) {
+    if (stateModel && (propName === stateModel.axis || cleDeRegle(propName) === stateModel.axis)) {
       mergeStateDescriptions(stateModel, valueDescriptions, warnings);
       continue;
     }

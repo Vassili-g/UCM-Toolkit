@@ -433,6 +433,9 @@ export async function calculerLAnalyse(
   const poseurs = new Map<string, Set<string>>();
   const faits = new Set<string>();
   const ordreDAnalyse: string[] = [];
+  // Les règles prêtées que chaque propriétaire avait reçues quand l'analyse l'a lu : un exposant découvert plus tard (dans un variant
+  // non posé d'un autre propriétaire) lui en prête d'autres, et il se relit alors, pour que le résultat ne dépende pas de l'ordre des calques.
+  const luAvec = new Map<string, { regles: number; tailles: number }>();
   let hote: ResultatInterne | undefined;
   while (faits.size < file.length) {
     verifierLAnnulation(jeton);
@@ -440,6 +443,7 @@ export async function calculerLAnalyse(
     const proprietaire = restants.find(({ composant }) => [...(poseurs.get(composant.id) ?? [])].every((id) => faits.has(id))) ?? restants[0];
     const id = proprietaire.composant.id;
     faits.add(id);
+    luAvec.set(id, { regles: (contexte.empruntees.get(id) ?? []).length, tailles: (contexte.taillesEmpruntees.get(id) ?? []).length });
     const resultat = await calculerUnProprietaire(annoncer, proprietaire.composant, proprietaire.page, contexte, jeton);
     if (!resultat) continue;
     contexte.resultats.set(id, resultat);
@@ -480,6 +484,15 @@ export async function calculerLAnalyse(
       contexte.taillesEmpruntees.set(pieceId, [...taillesConnues, ...taillesPretees.filter(({ iconName }) => !taillesConnues.some((r) => r.iconName === iconName))]);
       const connues = contexte.empruntees.get(pieceId) ?? [];
       contexte.empruntees.set(pieceId, [...connues, ...pretees.filter(({ iconName }) => !connues.some((regle) => regle.iconName === iconName))]);
+      const lu = luAvec.get(pieceId);
+      if (faits.has(pieceId) && lu && (lu.regles !== (contexte.empruntees.get(pieceId) ?? []).length || lu.tailles !== (contexte.taillesEmpruntees.get(pieceId) ?? []).length)) {
+        faits.delete(pieceId);
+        contexte.resultats.delete(pieceId);
+        contexte.exposes.delete(pieceId);
+        contexte.pretees.delete(pieceId);
+        const rang = ordreDAnalyse.indexOf(pieceId);
+        if (rang >= 0) ordreDAnalyse.splice(rang, 1);
+      }
     }
   }
   if (!hote) throw new Error('analyse sans variant de référence');
