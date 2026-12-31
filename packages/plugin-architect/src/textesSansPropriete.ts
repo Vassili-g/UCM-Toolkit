@@ -143,7 +143,10 @@ export function controlerLesTextesSansPropriete(releve: ReleveDeComposant): Cons
       });
     }
   }
-  return [...constats, ...textesDesInstances(proprietaires)];
+  // Un « : » d'un nom de calque n'est pas échappé (les identifiants déjà rangés restent valables) : seul un texte d'instance qui prendrait l'identifiant d'un calque texte reçoit un suffixe.
+  const pris = new Set(constats.map(({ id }) => id));
+  const instances = textesDesInstances(proprietaires).map((constat) => (pris.has(constat.id) ? { ...constat, id: `${constat.id}:instance` } : constat));
+  return [...constats, ...instances];
 }
 
 /**

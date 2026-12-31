@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@ucm-kit/core": "*",
+    "ucm-couleur": "*",
     "ucm-plugin-socle": "*"
   },
   "devDependencies": {

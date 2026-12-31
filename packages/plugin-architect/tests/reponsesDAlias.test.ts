@@ -306,3 +306,22 @@ test('la règle du fichier se dit une fois, en tête d’Alias', async () => {
   const textes = b.racine.querySelectorAll('.section-regle').map(({ textContent }) => textContent);
   assert.deepEqual(textes, ['2 règles d’alias s’appliquent dans ce fichier.']);
 });
+
+test('le choix annulé de la ligne claire ne se reporte pas sur la ligne sombre', async () => {
+  const b = await modeTokensDuFichier(catalogueDe(
+    brute('ton/a', '#112233'), brute('ton/b', '#445566'), brute('ton/c', '#778899'),
+    deuxModes('carte/a', '#112233', '#445566'),
+  ), { regles: [regle] });
+  const ouvrir = (rang: number) => b.cartes()[0].querySelectorAll('button').filter(x => x.textContent === 'Choisir la variable')[rang].clic();
+  ouvrir(0);
+  b.repondre(b.cartes()[0], 'ton/c');
+  b.bouton(b.cartes()[0], 'Annuler').clic();
+  assert.equal(b.envoyes.length, 0, 'Annuler n’écrit rien');
+  ouvrir(1);
+  const cochees = b.cartes()[0].querySelectorAll('.carte-constat-reponse').filter(x => x.querySelector('input')?.checked).map(x => x.textContent);
+  assert.deepEqual(cochees, [], 'aucune variable choisie d’avance sur la ligne sombre');
+  assert.equal(b.bouton(b.cartes()[0], 'Valider').disabled, true, 'Valider reste inactif sans choix');
+  b.bouton(b.cartes()[0], 'Valider').clic();
+  await b.repartir();
+  assert.notEqual(b.lien('carte/a', 'sombre'), 'ton/c', 'le mode sombre ne reçoit pas le lien annulé');
+});

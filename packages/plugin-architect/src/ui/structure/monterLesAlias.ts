@@ -121,7 +121,7 @@ export function monterLesAlias({ lecture, noms, tableau, cochees, cocher, repond
       action(id) {
         if (id === ACTION_VOIR) montrer();
         if (id === ACTIONS_DU_CHOIX.passer) passees.add(constat.id);
-        if (id === ACTIONS_DU_CHOIX.annuler) for (const { id: suivi } of defaut.constats) aRelier.delete(suivi);
+        if (id === ACTIONS_DU_CHOIX.annuler) for (const { id: suivi } of defaut.constats) { aRelier.delete(suivi); choisies.delete(suivi); }
         if (id === ACTIONS_DU_CHOIX.passer || id === ACTIONS_DU_CHOIX.annuler) dessinerDeNouveau(carte());
         const choix = choisies.get(constat.id);
         if (id === ACTIONS_DU_CHOIX.valider && !figees && choix !== undefined) {

@@ -518,7 +518,7 @@ function objetsDe(defaut: DefautLu, etat: EtatDesCartes): EncartDObjets | undefi
     forme: 'objets', ...(defaut.etat === 'question' ? { titreAvant: T.aujourdhui, ...(titreApres === undefined ? {} : { titreApres }) } : {}), visibles: LIGNES_VISIBLES, ...(lignes.length > LIGNES_VISIBLES ? { suite: T.voirLesAutres(lignes.length - LIGNES_VISIBLES) } : {}),
     ...(defaut.etat === 'question' ? { lignes } : {
       cases: true, ...(etat.inactif ? { casesInactives: true } : {}),
-      lignes: lignes.map((ligne) => ({ ...ligne, ...(raisons.length === 1 && defaut.description.includes(raisons[0]) ? { raison: undefined } : {}), ...caseDeLaLigne(defaut, etat, ligne.id), ...(parId.get(constatDeLaLigne(ligne.id))?.faits.genre === 'alias-attendu' ? { action: { id: `${ACTION_CHOISIR_LA_LIGNE}${ligne.id}`, libelle: T.choix.pourLaLigne, nomAccessible: T.garderPour(T.choix.pourLaLigne, ligne.nomAccessible), inactive: etat.inactif } } : {}) })).sort((a, b) => Number(a.cochee) - Number(b.cochee)),
+      lignes: lignes.map((ligne) => ({ ...ligne, ...(raisons.length === 1 && defaut.description.includes(raisons[0]) ? { raison: undefined } : {}), ...caseDeLaLigne(defaut, etat, ligne.id), ...(parId.get(constatDeLaLigne(ligne.id))?.faits.genre === 'alias-attendu' ? { action: { id: `${ACTION_CHOISIR_LA_LIGNE}${ligne.id}`, libelle: T.choix.pourLaLigne, nomAccessible: T.garderPour(T.choix.pourLaLigne, ligne.nomAccessible), inactive: etat.inactif } } : {}) })).sort((a, b) => Number(a.cochee !== false) - Number(b.cochee !== false)),
     }),
   };
 }

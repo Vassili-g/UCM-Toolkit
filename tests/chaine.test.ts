@@ -98,6 +98,8 @@ test('donneesDeLaChaine() ne s\'écarte de la sortie de A3 que par les écarts a
     'KIT kit>palettes : ["architecture","theme"] -> ["format","architecture"]',
     'KIT kit>pcli : ["format","theme","controles"] -> ["format","architecture"]',
     'KIT kit>socle : absent -> ["format","architecture","controles"]',
+    // L'Exporter importe ucm-couleur pour la pastille sRGB d'une couleur Display P3 (exporter-tokens-changements-031).
+    'KIT moteur>exporter : absent -> []',
   ];
   // Les dépendances viennent des `dependencies` des package.json (le kit, le moteur, le socle, le paquet de l'adaptateur), des paquets
   // que cite un module, de la carte de paquet d'un outil, et des traits `requis`.
@@ -106,7 +108,8 @@ test('donneesDeLaChaine() ne s\'écarte de la sortie de A3 que par les écarts a
     'NOEUDS architect deps : absent -> ["kit","moteur","socle"]',
     'NOEUDS architecture deps : absent -> ["kit"]',
     'NOEUDS cli deps : ["exporter"] -> ["exporter","kit","pcli"]',
-    'NOEUDS exporter deps : absent -> ["kit","socle"]',
+    'NOEUDS exporter deps : absent -> ["kit","moteur","socle"]',
+    'MARQUES exporter : ["core","socle"] -> ["core","couleur","socle"]',
     'NOEUDS implementer deps : ["contrat"] -> ["contrat","pimpl","pcli"]',
     'NOEUDS linter deps : ["contrat"] -> ["contrat","kit","padapt"]',
     'NOEUDS padapt deps : absent -> ["kit"]',
@@ -400,7 +403,7 @@ test('le kit envoie ses puces à ucm-couleur et à plugin-socle, le linter ne re
 test('les paquets d\'une carte du flux viennent des dependencies ou du champ paquets', () => {
   const { MARQUES } = donneesDeLaChaine();
   assert.deepEqual(MARQUES.palettes, ['core', 'couleur', 'socle']);
-  assert.deepEqual(MARQUES.exporter, ['core', 'socle']);
+  assert.deepEqual(MARQUES.exporter, ['core', 'couleur', 'socle']);
   assert.deepEqual(MARQUES.architecture, ['core']);
   assert.deepEqual(MARQUES.cli, ['cli']);
   assert.deepEqual(MARQUES.implementer, ['implementer', 'cli']);

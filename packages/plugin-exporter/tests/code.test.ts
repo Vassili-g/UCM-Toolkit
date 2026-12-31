@@ -399,7 +399,8 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false, workerAbsent 
         if (publication) publicationEnAttente = true;
         try { await runtime.ui.onmessage(message); } finally { if (publication) publicationEnAttente = false; }
       }
-      if (message?.type === 'mode' && message.mode === 'composant') circuit.invalider();
+      // Comme l'écran : une publication en cours garde son circuit à la bascule.
+      if (message?.type === 'mode' && message.mode === 'composant' && !publicationEnAttente) circuit.invalider();
       await Promise.all(reprises.splice(0));
       if (message?.type !== 'choix') viderLeWorker();
     },
@@ -4130,6 +4131,39 @@ test('P48 2.4 un verdict ancien ou de génération périmée ne déclenche aucun
   assert.equal(h.appels.publications, avant + 1);
   await h.envoyer(ancien);
   assert.equal(h.appels.publications, avant + 1);
+});
+
+test('exporter-orchestration-017 : une bascule en mode Composant pendant la vérification des tokens laisse finir la publication', async () => {
+  const h = ouvrirModeTokens();
+  await h.envoyer({ type: 'ui-ready' });
+  const avant = h.appels.publications;
+  h.worker.retenir = true;
+  const publication = publierLesTokens(h, 3);
+  await tourner();
+  assert.equal(h.worker.verdicts.length, 1, 'la vérification est demandée à l’écran');
+  await h.envoyer({ type: 'mode', mode: 'composant' });
+  await tourner();
+  assert.equal(h.messages.some((m) => m.type === 'status' && m.state === 'error'), false, 'la bascule n’a pas terminé la publication');
+  h.worker.retenir = false;
+  for (const message of h.worker.verdicts) h.circuit.recevoir(message);
+  h.viderLeWorker();
+  await publication;
+  assert.equal(h.appels.publications, avant + 1);
+  assert.equal(h.messages.some((m) => m.type === 'status' && m.state === 'error'), false);
+});
+
+test('exporter-orchestration-019 : une liste de dépôts illisible à l’ouverture en mode Tokens ne renvoie aucun statut générique, et la réinitialisation relit les tokens', async () => {
+  const h = ouvrir([]);
+  h.stockage.set('depots', 'corrompu');
+  await h.envoyer({ type: 'ui-ready' });
+  assert.equal(h.messages.filter((m) => m.type === 'mode').at(-1)?.mode, 'tokens');
+  assert.ok(h.messages.some((m) => m.type === 'depots-illisibles'));
+  assert.equal(statuts(h).length, 0, 'aucun statut générique ne recouvre le constat');
+  assert.equal(h.messages.some((m) => m.type === 'lecture-tokens'), false);
+  const avant = h.messages.length;
+  await h.envoyer({ type: 'reinitialiser-depots' });
+  await tourner();
+  assert.ok(h.messages.slice(avant).some((m) => m.type === 'lecture-tokens'), 'la réinitialisation relit le mode Tokens');
 });
 
 /** Le jeu et les signatures fabriqués pour la relecture, sans projection du sceau. */

@@ -427,3 +427,31 @@ test('la recherche d’hôtes d’une pièce rend le même statut sur l’origin
   const statutRejoue = statutsDesHotes(rejouee.messages as never);
   assert.deepEqual(statutRejoue, statutOriginal, `rejeu : ${JSON.stringify(statutRejoue)}`);
 });
+
+async function capturerUneChaine(longueur: number) {
+  const monde = fabriquerLeMonde();
+  const api = monde.figma as any;
+  const locales = await api.variables.getLocalVariablesAsync();
+  const chaine = Array.from({ length: longueur }, (_, i) => ({
+    ...locales[1], id: `distant-${i}`, key: `cle-distant-${i}`, remote: true,
+    valuesByMode: { 'c:Valeur': i === longueur - 1 ? { r: 1, g: 1, b: 1, a: 1 } : { type: 'VARIABLE_ALIAS', id: `distant-${i + 1}` } },
+  }));
+  monde.repos.fills = [{ type: 'SOLID', color: { r: 1, g: 1, b: 1 }, boundVariables: { color: { type: 'VARIABLE_ALIAS', id: 'distant-0' } } }];
+  const ancien = api.variables.getVariableByIdAsync;
+  api.variables.getVariableByIdAsync = async (id: string) => chaine.find((v) => v.id === id) ?? ancien(id);
+  const capture = await capturerLeComposant(api, { jeu: monde.jeu, page: monde.page });
+  const rejoue = doubleDepuisCapture(JSON.parse(JSON.stringify(capture))).figma as any;
+  return { capture, rejoue };
+}
+
+test('une chaîne de 10 variables distantes (9 renvois) se capture en entier', async () => {
+  const { capture, rejoue } = await capturerUneChaine(10);
+  assert.equal(capture.limites.noeudsTronques, false);
+  assert.equal(capture.limites.textesDePageTronques, false);
+  assert.ok(await rejoue.variables.getVariableByIdAsync('distant-9'), 'distant-9 doit se rejouer');
+});
+
+test('une chaîne de 11 variables distantes (10 renvois) se capture en entier', async () => {
+  const { rejoue } = await capturerUneChaine(11);
+  assert.ok(await rejoue.variables.getVariableByIdAsync('distant-10'), 'distant-10 doit se rejouer');
+});

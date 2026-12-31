@@ -290,3 +290,19 @@ test('un composant autonome sans propriété VARIANT reçoit la fonction à conf
   assert.deepEqual(b.derniere().fonction?.proprietes, []);
   reinitialiserLAnalyse();
 });
+
+for (const fonction of [
+  { couleursDesPieces: { 'icone-gauche': 'composant', Roue: 'teinte' } },
+  { interactif: { clic: true }, proprieteDesEtats: 'Etat' },
+]) {
+  test(`retirer un mot décoratif conserve la fonction rangée par une version plus récente ${JSON.stringify(fonction)}`, async () => {
+    reinitialiserLAnalyse();
+    const choix = { cle: 'bouton', nom: 'Bouton', unites: ['Tokens'], decoratifs: ['fond', 'nominatif'], fonction };
+    const b = banc(new Map([[CLE_COLLECTIONS, JSON.stringify([choix])]]));
+    await traiter({ type: 'retirer-mot-decoratif', composant: 'bouton', nom: 'Bouton', mot: 'fond' }, b.contexte);
+    const apres = JSON.parse(b.donnees.get(CLE_COLLECTIONS) ?? 'null')[0];
+    assert.deepEqual(apres.decoratifs, ['nominatif']);
+    assert.deepEqual(apres.fonction, fonction);
+    reinitialiserLAnalyse();
+  });
+}

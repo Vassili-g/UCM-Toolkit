@@ -3006,7 +3006,7 @@ function construire(lecture: LectureDesVariables, choix: EtatDuChoix | undefined
   // library dont la collection ne se lit pas n'en fait pas partie : sa valeur ne s'écrirait pas.
   const cheminsDeLibrary = new Map(lecture.variablesDistantes.flatMap((variable): [string, string][] => {
     const proprietaire = collectionConnueById.get(variable.variableCollectionId);
-    if (!proprietaire) return [];
+    if (!proprietaire || index.ambiguous.has(variable.id)) return [];
     const { name } = lecture.autresCopies?.[variable.id] === undefined ? variable : nommerLAutreCopie(variable);
     return [[variable.id, joinTokenPath(proprietaire.name, name)]];
   }));

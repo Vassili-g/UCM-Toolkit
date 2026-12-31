@@ -287,3 +287,15 @@ test('une liaison que Figma refuse retire la propriété créée et saute la car
   assert.deepEqual(definitions, {});
   assert.ok(a.journal.includes('retirer:label#9:1'));
 });
+
+test('un calque TEXT « close:Label#9:0 » et une instance « close » écrivant Label#9:0 gardent deux identifiants distincts', () => {
+  const lu = releve([variant('a', [
+    layer('ra', null, 'Root', 'FRAME', { autoLayout: true }),
+    layer('t', 'ra', 'close:Label#9:0', 'TEXT', { texte: { style: null, plages: [], contenu: 'X' } }),
+    layer('i', 'ra', 'close', 'INSTANCE', { instanceDe: { cle: 'k-btn', nom: 'Button', distante: false, pilotee: null, exposee: false, textesPoses: [{ propriete: 'Label#9:0', valeur: 'Fermer' }] } }),
+  ])]);
+  const constats = controlerLesTextesSansPropriete(lu);
+  assert.equal(constats.length, 2);
+  assert.deepEqual(constats.map(({ layers }) => layers).sort(), [['i'], ['t']]);
+  assert.equal(new Set(constats.map(({ id }) => id)).size, 2, constats.map(({ id }) => id).join(' | '));
+});

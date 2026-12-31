@@ -281,7 +281,9 @@ export const traiterAvec = (controles: (contexte: Contexte) => ControlesDistants
       const courant = choix.find((c) => c.cle === demande.composant);
       if (courant?.decoratifs?.includes(demande.mot)) {
         const decoratifs = courant.decoratifs.filter((mot) => mot !== demande.mot);
-        if (rangerLeChoixDuComposant(contexte.figma, demande.composant, { ...courant, decoratifs }) && JSON.stringify(choix) !== JSON.stringify(lireLesChoixDesComposants(contexte.figma))) perimerApresUneEcriture(contexte, 'configuration');
+        // Sans `fonction`, l'écriture garde la fonction brute rangée, y compris ce que cette version ne lit pas.
+        const { fonction: _fonction, ...sansFonction } = courant;
+        if (rangerLeChoixDuComposant(contexte.figma, demande.composant, { ...sansFonction, decoratifs }) && JSON.stringify(choix) !== JSON.stringify(lireLesChoixDesComposants(contexte.figma))) perimerApresUneEcriture(contexte, 'configuration');
       }
       await lireLaConfiguration(contexte);
       return;

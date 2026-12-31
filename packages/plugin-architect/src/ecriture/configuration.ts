@@ -132,10 +132,13 @@ interface SousListe {
  * remplace une entrée illisible de même identité.
  */
 function avecLesSousEntreesInconnues(nouvelles: unknown, rangee: unknown, { champs, lisible, identite }: SousListe): unknown {
-  if (!Array.isArray(nouvelles) || !Array.isArray(rangee)) return nouvelles;
+  if (!Array.isArray(rangee) || (nouvelles !== undefined && !Array.isArray(nouvelles))) return nouvelles;
   const illisibles = rangee.filter((entree) => !lisible(entree));
-  if (nouvelles.some((nouvelle) => illisibles.some((entree) => identite(entree) === identite(nouvelle)))) return null;
-  const liste = nouvelles.map((nouvelle) => (
+  // Un champ absent (dernière entrée lisible retirée) garde les entrées illisibles de la liste rangée.
+  if (nouvelles === undefined && illisibles.length === 0) return nouvelles;
+  const entrees: unknown[] = nouvelles ?? [];
+  if (entrees.some((nouvelle) => illisibles.some((entree) => identite(entree) === identite(nouvelle)))) return null;
+  const liste = entrees.map((nouvelle) => (
     estUnObjet(nouvelle) ? { ...nouvelle, ...champsInconnus(rangee.find((entree) => lisible(entree) && identite(entree) === identite(nouvelle)), champs) } : nouvelle
   ));
   return [...liste, ...illisibles];

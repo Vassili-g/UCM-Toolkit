@@ -258,7 +258,7 @@ function etatDuPiedDesTokens(ici: { quoi: string; alerte?: string }): EtatDuPied
 const barre = createBarre({
   onMode: (mode) => {
     if (enConfiguration) showExports(false);
-    if (mode === 'composant') quitterLesTokens();
+    if (mode === 'composant' && operationEnCours !== 'publication') quitterLesTokens();
     modeCourant = mode;
     versSandbox({ type: 'mode', mode });
     rafraichirLaBarre();
@@ -477,6 +477,7 @@ function finirLaRelecture(): void {
   tokens.finirLaRelecture();
 }
 
+/** Les deux bascules en mode Composant ne l'appellent pas pendant une publication : le circuit rend la vérification qu'elle attend. */
 function quitterLesTokens() {
   empreinteDuPied = null;
   lecturePendantPublication = false;
@@ -565,7 +566,7 @@ function traiterLeMessage(message: PluginMessage): void {
   }
 
   if (message.type === 'mode') {
-    if (message.mode === 'composant') quitterLesTokens();
+    if (message.mode === 'composant' && operationEnCours !== 'publication') quitterLesTokens();
     modeCourant = message.mode;
     modeRecu = true;
     if (chargementEnCours && message.mode === 'composant') chargement.suivre({ texte: TEXTES.chargement.selection, fait: 0, total: 0 });

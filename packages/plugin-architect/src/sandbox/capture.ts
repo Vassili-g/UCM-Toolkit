@@ -14,7 +14,7 @@
  * `{ $: 'mixte' }` (`figma.mixed`), `{ $: 'indefini' }`, `{ $: 'erreur', message }` (la lecture a levé),
  * `{ $: 'noeud', id }` (référence de nœud), `{ $: 'nombre', valeur }` (NaN, infinis, -0) et, pour ce que JSON ne porte
  * pas, `symbole`, `fonction`, `octets`, `cycle` et `tronque`. `tests/outils/capture.ts` lit ce format et rebâtit le double.
- */import { estUnePieceInterne } from '@ucm-kit/core/controles';
+ */import { estUnePieceInterne, PROFONDEUR_D_ALIAS } from '@ucm-kit/core/controles';
 import { CALQUES_DU_KIT_DE_REGLES, ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
 import { porteLeNom } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 
@@ -78,7 +78,6 @@ export const PROPRIETES_DE_STYLE: readonly string[] = [
 const PLAFOND_DE_NOEUDS = 150_000;
 const PLAFOND_DE_TEXTES_DE_PAGE = 30_000;
 const PROFONDEUR_DE_VALEUR = 24;
-const TOURS_DE_VARIABLES = 8;
 
 export interface CaptureDeNoeud {
   readonly id: string;
@@ -503,7 +502,7 @@ export async function capturerLeComposant(figma: PluginAPI, options: OptionsDeCa
   const variables: Record<string, unknown> = {};
   const collections: Record<string, unknown> = {};
   let attendus = new Set(alias);
-  for (let tour = 0; tour < TOURS_DE_VARIABLES && attendus.size > 0; tour += 1) {
+  for (let tour = 0; tour <= PROFONDEUR_D_ALIAS && attendus.size > 0; tour += 1) {
     const suivants = new Set<string>();
     for (const id of attendus) {
       if (id in variables) continue;

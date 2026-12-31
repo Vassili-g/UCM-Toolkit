@@ -310,6 +310,8 @@ let generationDeConnexion = 0;
 
 /** La dernière clé de destination envoyée à l'interface dans `settings`. */
 let destinationAnnoncee: string | null = null;
+/** Vrai quand la liste des dépôts illisible a empêché la lecture d'ouverture du mode Tokens : le premier `settings` la relance. */
+let lectureDOuvertureEmpechee = false;
 /** Le dépôt actif du dernier `settings`. */
 let actifAnnonce: string | null = null;
 
@@ -341,7 +343,10 @@ function annoncerReglages(instantane: Instantane): void {
     },
   });
   void annoncerLesSorties(instantane);
-  if (destinationChangee && instantane.tokens && mode === 'tokens') void lireLeModeTokens().catch(signalerEchec);
+  if ((destinationChangee || lectureDOuvertureEmpechee) && instantane.tokens && mode === 'tokens') {
+    lectureDOuvertureEmpechee = false;
+    void lireLeModeTokens().catch(signalerEchec);
+  }
 }
 
 /**
@@ -996,17 +1001,21 @@ async function changerLeChoix(choix: SelectionDeTokens): Promise<void> {
 
 async function changerMode(nouveauMode: Mode): Promise<void> {
   const change = nouveauMode !== mode;
+  // Une publication des tokens garde sa lecture et sa vérification : la bascule ne l'interrompt pas (SPEC, « Changer de mode »).
+  const publieDesTokens = publicationEnCours && operationEnCours === 'tokens';
   if (nouveauMode !== mode) {
-    interrompreLaVerificationDesTokens();
-    generationDuModeTokens += 1;
-    lectureDuModeTokens = null;
+    if (!publieDesTokens) {
+      interrompreLaVerificationDesTokens();
+      generationDuModeTokens += 1;
+      lectureDuModeTokens = null;
+    }
     mode = nouveauMode;
     selectionEnAttente = null;
     if (operationEnCours === 'component' && !publicationEnCours) annulation ??= 'demandee';
   }
   versUi({ type: 'mode', mode });
   if (mode === 'composant') void reportSelectionState().catch(signalerEchec);
-  else if (change) await lireLeModeTokens();
+  else if (change && !publieDesTokens) await lireLeModeTokens();
 }
 
 /** La destination de l'analyse en cours, `null` hors analyse. */
@@ -1764,7 +1773,7 @@ async function lireEtVerifierLesTokens(lu: NonNullable<typeof lectureDuModeToken
   let lecture: LectureDesVariables | null = null;
   try {
     lecture = await lireEtCopierLesVariables(mesure);
-    if (lectureDuModeTokens !== lu || mode !== 'tokens' || lu.generation !== generationDuModeTokens) return null;
+    if (lectureDuModeTokens !== lu || (mode !== 'tokens' && !publicationEnCours) || lu.generation !== generationDuModeTokens) return null;
     const instantane = serialiserLInstantane(lecture);
     // Comparés ici seulement : écrire les deux textes à l'ouverture retarderait l'affichage.
     if (JSON.stringify(instantane) !== JSON.stringify(lu.instantane)) {
@@ -1908,6 +1917,11 @@ async function publierLesTokens(operation: number, empreinte: string | null, tel
   } finally {
     operationEnCours = null;
     publicationEnCours = false;
+    // La bascule vers le mode Composant a laissé la lecture à la publication : elle la rend avec l'opération.
+    if (mode !== 'tokens' && lectureDuModeTokens === lu) {
+      generationDuModeTokens += 1;
+      lectureDuModeTokens = null;
+    }
     void analyserLaSelectionEnAttente().catch(signalerEchec);
   }
 }
@@ -2148,7 +2162,13 @@ async function traiterMessage(message: UiRequest): Promise<void> {
       const demandes = await ouverture?.demandes ?? null;
       if (!gestionDesTokens) await changerMode('composant');
       lectures = [
-        gestionDesTokens && mode === 'tokens' ? lireLeModeTokens('ouverture', demandes) : Promise.resolve(),
+        gestionDesTokens && mode === 'tokens'
+          // `refreshConfiguration` dit déjà cette panne par `depots-illisibles` : aucun statut générique ne la recouvre.
+          ? lireLeModeTokens('ouverture', demandes).catch((erreur: unknown) => {
+            if (!(erreur instanceof DepotsIllisibles)) throw erreur;
+            lectureDOuvertureEmpechee = true;
+          })
+          : Promise.resolve(),
         reportSelectionState(),
         refreshConfiguration(),
       ];

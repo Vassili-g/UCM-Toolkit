@@ -6,6 +6,7 @@ import {
 } from '@ucm-kit/core/format';
 import { axesDeTokens, cheminDeReference, indexerTokensDtcg, valeurDansLeContexte } from '@ucm-kit/core/lecteurs/navigateur';
 import { hexaDeFigma } from '@ucm-kit/core/emplois';
+import { p3VersRgb8 } from 'ucm-couleur';
 import { empreinteDuTexte } from 'ucm-plugin-socle/src/composant/contract/mesure';
 
 /** Clés rangées sur le poste : chemin, identifiant, type, valeurs, opacité, description, surcharges, hexadécimaux, lecture des valeurs. */
@@ -99,7 +100,10 @@ function hexadecimal(document: DocumentDeTokens, valeur: unknown, contexte: Reco
   }
   const couleur = valeurDuToken('color', valeur);
   if ('refus' in couleur) return undefined;
-  const [r, g, b] = couleur.valeur.components;
+  // Une pastille CSS en hexadécimal est du sRGB : les canaux Display P3 passent par la conversion de Palettes.
+  const [r, g, b] = couleur.valeur.colorSpace === 'display-p3'
+    ? p3VersRgb8(couleur.valeur.components).couleur.map((canal) => canal / 255)
+    : couleur.valeur.components;
   const hexa = hexaDeFigma({ r, g, b, a: couleur.valeur.alpha }, { alpha: true });
   return hexa.length === 7 ? `${hexa}FF` : hexa;
 }

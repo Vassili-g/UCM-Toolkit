@@ -7,6 +7,7 @@ import {
   EXTENSION_SURCHARGES_TOKENS, EXTENSION_VERSION_TOKENS, TOKENS_FORMAT_VERSION,
   type DocumentDeTokens, type TokenDeDocument, type SelectionDeTokens,
 } from '@ucm-kit/core/format';
+import { ecrireHexa, p3VersRgb8 } from 'ucm-couleur';
 import { construireLesTokens } from '../src/tokens/exportTokens';
 import { fichierDeTaille } from './aides/fichierDeTaille';
 
@@ -253,4 +254,16 @@ test('un mode par défaut remplacé par un autre mode publié donne une ligne pa
   const { aplatirLesTokens, comparerLesTokens } = await charger();
   const { m: _modes, ...ancien } = aplatirLesTokens(avecAxe(['clair', 'sombre'], 'clair'));
   assert.deepEqual(comparerLesTokens(ancien, aplatirLesTokens(avecAxe(['clair', 'sombre'], 'sombre'))), []);
+});
+
+test('exporter-tokens-changements-031 : la pastille d’une couleur Display P3 est son équivalent sRGB', async () => {
+  const { aplatirLesTokens } = await charger();
+  const p3 = (components: [number, number, number]) => ({
+    primitives: { color: { red: { $type: 'color' as const, $value: { colorSpace: 'display-p3' as const, components, alpha: 1 } } } },
+  }) as unknown as DocumentDeTokens;
+  for (const composantes of [[0.8, 0.2, 0.2], [0.7, 0.3, 0.2]] as [number, number, number][]) {
+    const pastille = aplatirLesTokens(p3(composantes)).f.find((f) => f.p === 'primitives.color.red')?.h?.[''];
+    assert.equal(pastille, `${ecrireHexa(p3VersRgb8(composantes).couleur).toUpperCase()}FF`);
+  }
+  assert.equal(aplatirLesTokens(p3([0.8, 0.2, 0.2])).f[0].h?.[''], '#DE1829FF');
 });

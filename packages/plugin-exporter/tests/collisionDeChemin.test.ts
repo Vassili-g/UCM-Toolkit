@@ -5,14 +5,14 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cocherUneCollection, rapprocherLeChoix } from '../src/tokens/choix';
+import { cocherUneCollection, cocherUneLibrary, rapprocherLeChoix } from '../src/tokens/choix';
 import type { EtatDuChoix } from '../src/tokens/choix';
 import { releverLesCollections } from '../src/tokens/collections';
 import { construireLeContenu } from '../src/tokens/contenuConstruit';
 import { construireLesTokens } from '../src/tokens/exportTokens';
 import { phraseDe } from 'ucm-plugin-socle/src/composant/contract/localisation';
 import type { LectureDesVariables, TokensExport } from '../src/tokens/exportTokens';
-import { collection, rgba, variable } from './fichierDeVariables';
+import { alias, collection, collectionDistante, rgba, variable, variableDistante } from './fichierDeVariables';
 import type { FichierDeVariables } from './fichierDeVariables';
 import { fichierDeTaille } from './aides/fichierDeTaille';
 import { avecDesCles, lectureDuFichier } from './aides/lectureDuFichier';
@@ -118,4 +118,21 @@ test('`warnings` du contenu construit garde les avertissements non bloquants et 
   assert.deepEqual(construit.warnings.filter((phrase) => phrasesDanger.includes(phrase)), []);
   assert.equal(construit.warnings.filter((phrase) => /profil de couleur/.test(phrase)).length, 1, 'l’avertissement non bloquant reste');
   assert.equal(construit.warnings.length, sortie.warnings.length - phrasesDanger.length);
+});
+
+test('exporter-tokens-calcul-033 : l’alias vers la perdante d’une collision dans une library cochée garde null et son constat', () => {
+  const lib = collectionDistante('lib', 'Lib', ['Mode 1'], 'lib-key');
+  const petite = variableDistante(lib, 'VariableID:lib/0', 'taille', 'FLOAT', [18], 'k-petite');
+  const grande = variableDistante(lib, 'VariableID:lib/1', 'Taille', 'FLOAT', [24], 'k-grande');
+  const theme = collection('theme', 'Theme', ['Mode 1']);
+  const variables = [
+    variable(theme, 'lien', 'lien', 'FLOAT', [alias(grande.id)]),
+    variable(theme, 'lien2', 'lien2', 'FLOAT', [alias(petite.id)]),
+  ];
+  const lecture = lectureDuFichier(avecDesCles({ collections: [theme], variables, textStyles: [] }), { collectionsDistantes: [lib], variablesDistantes: [petite, grande] });
+  const sortie = construireLesTokens(lecture, cocherUneLibrary(rapprocherLeChoix(releverLesCollections(lecture), null), 'lib-key', true));
+  const arbre = JSON.parse(sortie.content);
+  const valeurs = [arbre.theme.lien.$value, arbre.theme.lien2.$value];
+  assert.equal(valeurs.filter((v) => v === null).length, 1, `un seul alias vise la perdante : ${JSON.stringify(valeurs)}`);
+  assert.ok(sortie.warnings.some((w) => /introuvable/.test(w)), 'le constat d’alias manquant est attendu');
 });

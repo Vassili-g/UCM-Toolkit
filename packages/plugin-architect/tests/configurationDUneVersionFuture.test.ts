@@ -133,3 +133,11 @@ test('répondre à une question de fonction garde une réponse de couleur inconn
   assert.equal(rangerLeChoixDuComposant(b.api, 'btn', { ...courant, fonction: fonctionAvecLaCouleur(courant.fonction, 'icone:gauche', 'sienne')! }), true);
   assert.deepEqual((b.lire() as typeof brut)[0].fonction.couleursDesPieces, { 'icone:gauche': 'sienne', puce: 'degrade' });
 });
+
+test('retirer la dernière réponse de dossier lisible garde la réponse rangée par une version plus récente', () => {
+  const future = { dossier: 'fond', choix: 'deleguer' };
+  const b = banc('reglesDAlias', [{ ...REGLE, dossiers: [{ dossier: 'texte', choix: 'voulu' }, future] }]);
+  const lues = lireLesReglesRangees(b.api);
+  assert.equal(rangerLesRegles(b.api, choisirUnDossier(lues, 'Marque', 'COLOR', 'texte', null)), true);
+  assert.deepEqual(b.lire(), [{ ...REGLE, dossiers: [future] }]);
+});
