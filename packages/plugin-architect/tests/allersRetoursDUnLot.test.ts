@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { Correction } from '@ucm-kit/core/controles';
-import { texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
+import { ESPACE_ARCHITECT, texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 
-import { creerPortDeRegles } from '../src/ecriture/noms';
+import { creerPortDeRegles, reglesFuturesDuStockage } from '../src/ecriture/noms';
 import { annulerLeDernierLotDeStructure, ecrireLaStructure, type ApiDeStructure } from '../src/ecriture/structure';
 import { atelierDEcriture, type VariableDEcriture } from './figmaDeTest';
 
@@ -47,4 +47,42 @@ test('annuler cent alias lit les variables locales une fois', async () => {
   const avant = lectures();
   assert.equal((await annulerLeDernierLotDeStructure(options)).defaites, 100, 'toutes les lignes se défont');
   assert.ok(lectures() - avant <= 2, `lectures à l'annulation : ${lectures() - avant}`);
+});
+
+const renommage: Correction = { id: 'nom', sorte: 'variable', cible: { variable: 'cle-fond' }, avant: 'fond', apres: { nom: 'surface' }, aRelire: { regle: 'Le nom emploie le terme validé.', avant: 'fond' } };
+function bancDeRenommage() {
+  const atelier = atelierDEcriture({
+    declaration: texteDeLArchitectureDuFichier(true),
+    collections: [{ id: 'C:theme', name: 'theme', modes: ['Clair'] }],
+    locales: [{ id: 'V:fond', key: 'cle-fond', name: 'fond', collection: 'C:theme', valuesByMode: {} }],
+  });
+  const stockage = creerPortDeRegles(atelier.api as never);
+  const options = { api: atelier.api as unknown as ApiDeStructure, stockage };
+  const poserLaRegleFuture = () => atelier.api.root.setSharedPluginData(ESPACE_ARCHITECT, 'collection:C:autre', JSON.stringify({ version: 2, cible: 'theme' }));
+  return { atelier, options, poserLaRegleFuture };
+}
+test('sans règle future le renommage et son annulation passent', async () => {
+  const b = bancDeRenommage();
+  assert.deepEqual((await ecrireLaStructure([renommage], b.options)).ecrites, ['nom']);
+  assert.equal(b.atelier.variable('V:fond')!.name, 'surface');
+  assert.equal((await annulerLeDernierLotDeStructure(b.options)).defaites, 1);
+  assert.equal(b.atelier.variable('V:fond')!.name, 'fond');
+});
+test('le renommage refusé pour une règle future rend sa cause', async () => {
+  const b = bancDeRenommage();
+  b.poserLaRegleFuture();
+  assert.deepEqual(reglesFuturesDuStockage(b.options.stockage), ['collection:C:autre']);
+  const resultat = await ecrireLaStructure([renommage], b.options);
+  assert.equal(b.atelier.variable('V:fond')!.name, 'fond');
+  assert.deepEqual(resultat.ecrites, []);
+  assert.deepEqual(resultat.sautees, [{ id: 'nom', motif: 'regles-futures' }]);
+});
+test('une règle future apparue après le lot explique le refus de son annulation', async () => {
+  const b = bancDeRenommage();
+  assert.deepEqual((await ecrireLaStructure([renommage], b.options)).ecrites, ['nom']);
+  b.poserLaRegleFuture();
+  const resultat = await annulerLeDernierLotDeStructure(b.options);
+  assert.equal(b.atelier.variable('V:fond')!.name, 'surface');
+  assert.equal(resultat.defaites, 0);
+  assert.deepEqual(resultat.sautees, [{ variable: 'V:fond', sorte: 'nom', motif: 'regles-futures' }]);
 });

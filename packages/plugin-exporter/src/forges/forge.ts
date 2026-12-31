@@ -204,3 +204,48 @@ export interface Forge {
   /** Rend inertes les formes que la page de la forge relierait ou exécuterait. */
   sansLienAutomatique(texte: string): string;
 }
+
+/** Met un texte en `code` que la page ne relie pas : la borne dépasse toute suite d'accents graves du texte, qu'une espace sépare d'un accent grave au bord. */
+export function codeInerte(texte: string): string {
+  const longueur = Math.max(0, ...[...texte.matchAll(/`+/g)].map(([suite]) => suite.length)) + 1;
+  const borne = '`'.repeat(longueur);
+  const marge = texte.startsWith('`') || texte.endsWith('`') ? ' ' : '';
+  return `${borne}${marge}${texte}${marge}${borne}`;
+}
+
+/**
+ * Remplace une forme reconnue par sa version en code. Une suite d'accents graves qui la précède sans fermeture rejoint le code :
+ * laissée avant lui, elle fusionnerait avec sa borne d'ouverture.
+ */
+export function formeInerte(avant: string, forme: string): string {
+  return avant.startsWith('`') ? codeInerte(`${avant}${forme}`) : `${avant}${codeInerte(forme)}`;
+}
+
+/**
+ * Applique `transformer` au texte hors des codes fermés. Une suite de n accents graves ouvre un code qui se ferme à la prochaine
+ * suite d'exactement n (CommonMark 0.31.2, 6.1) ; sans fermeture, elle reste du texte, que la forge lit comme tel.
+ */
+export function horsDuCode(texte: string, transformer: (segment: string) => string): string {
+  let sortie = '';
+  let debut = 0;
+  let i = 0;
+  while (i < texte.length) {
+    if (texte[i] !== '`') { i += 1; continue; }
+    let n = 0;
+    while (texte[i + n] === '`') n += 1;
+    let j = i + n;
+    let fin = -1;
+    while (j < texte.length) {
+      if (texte[j] !== '`') { j += 1; continue; }
+      let m = 0;
+      while (texte[j + m] === '`') m += 1;
+      if (m === n) { fin = j; break; }
+      j += m;
+    }
+    if (fin === -1) { i += n; continue; }
+    sortie += transformer(texte.slice(debut, i)) + texte.slice(i, fin + n);
+    i = fin + n;
+    debut = i;
+  }
+  return sortie + transformer(texte.slice(debut));
+}

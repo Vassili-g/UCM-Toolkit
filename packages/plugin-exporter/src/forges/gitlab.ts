@@ -7,7 +7,7 @@
  * seul segment d'URL : GitLab les lit encodés en entier, barres comprises.
  */
 import { API_GITLAB } from '@ucm-kit/core/protocoles';
-import { corpsJsonDeLaReponse, derniereVersionDuFichier, erreurDeBrancheIntrouvable, ErreurDeForge, fetchAvecDelai, testerLeDepotEtSaBranche, texteDuFichier } from './forge';
+import { codeInerte, corpsJsonDeLaReponse, derniereVersionDuFichier, erreurDeBrancheIntrouvable, ErreurDeForge, fetchAvecDelai, formeInerte, horsDuCode, testerLeDepotEtSaBranche, texteDuFichier } from './forge';
 import type { DemandeCreee, DemandeOuverte, EcritureDemandee, FichierListe, FichierLu, Forge, ListeDeFichiers } from './forge';
 import type { ConfigurationDeForge } from './github';
 import { TERMES_GITLAB } from './termes';
@@ -18,10 +18,10 @@ import { TERMES_GITLAB } from './termes';
  * `~label`, `%jalon`, `$1` et `&1`. La référence croisée précède les formes
  * courtes, qui en captureraient la fin. Un point final n'appartient pas au
  * nom. La borne de gauche est capturée faute
- * de lookbehind ; elle exclut l'accent grave, car ce qui est déjà du code l'est.
+ * de lookbehind. Le code fermé est épargné par `horsDuCode`.
  */
 const FORMES_AUTOLIEES = new RegExp(
-  '(^|[^\\w`])('
+  '(^|[^\\w`]|`+)('
     + '[\\w.-]+(?:/[\\w.-]+)*[#!$~%&]\\d+(?!\\w)'
     + '|@[A-Za-z0-9](?:[\\w.-]*[\\w-])?'
     + '|[#!$&]\\d+(?!\\w)'
@@ -33,12 +33,6 @@ const FORMES_AUTOLIEES = new RegExp(
 /** Une ligne qui commence par `/` : GitLab l'exécute comme action rapide, puis la retire du texte. */
 const ACTION_RAPIDE = /^([ \t]*)(\/\S+)/gm;
 
-function codeInerte(texte: string): string {
-  const longueur = Math.max(0, ...[...texte.matchAll(/`+/g)].map(([suite]) => suite.length)) + 1;
-  const borne = '`'.repeat(longueur);
-  return `${borne}${texte}${borne}`;
-}
-
 /**
  * Rend un texte inerte dans une page GitLab.
  *
@@ -48,9 +42,8 @@ function codeInerte(texte: string): string {
  * relie ni n'exécute, et qui se lit comme elle s'écrit dans Figma.
  */
 export function sansLienAutomatiqueGitlab(texte: string): string {
-  return texte
-    .replace(ACTION_RAPIDE, (_entier, avant, action) => `${avant}${codeInerte(action)}`)
-    .replace(FORMES_AUTOLIEES, (_entier, avant, forme) => `${avant}${codeInerte(forme)}`);
+  const sansAction = texte.replace(ACTION_RAPIDE, (_entier, avant, action) => `${avant}${codeInerte(action)}`);
+  return horsDuCode(sansAction, (segment) => segment.replace(FORMES_AUTOLIEES, (_entier, avant, forme) => formeInerte(avant, forme)));
 }
 
 /** Le message d'une réponse d'erreur, qui est une chaîne ou un objet de champs. */

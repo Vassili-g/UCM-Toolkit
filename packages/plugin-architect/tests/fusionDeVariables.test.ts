@@ -334,3 +334,29 @@ test('E4.4 : une autre écriture en cours rend occupe, sans fusionner', async ()
   assert.deepEqual(b.appels, []);
   place.liberer();
 });
+
+test('annuler la seconde fusion rend la marque de la première fusion', async () => {
+  const { a, fusionner, annuler } = monde({
+    locales: [
+      ...locales(),
+      theme('V:3', 'primary/surface/base', 'V:12'),
+      { id: 'V:12', key: 'k-12', name: 'brands/primary/light/200', scopes: [], collection: 'C:2', valuesByMode: {} },
+    ],
+  });
+  const marqueDe = (id: string) => (a.variable(id) as unknown as { getSharedPluginData(e: string, c: string): string }).getSharedPluginData(ESPACE_ARCHITECT, CLE_A_RETIRER);
+
+  const premiere = await fusionner();
+  assert.equal(premiere.ecrite, true);
+  const MARQUE_1 = JSON.stringify({ garde: 'k-1' });
+  assert.equal(marqueDe('V:2'), MARQUE_1);
+  assert.deepEqual(a.variable('V:2')!.valuesByMode, aliasPartout('V:1'));
+
+  const seconde = await fusionner({ garde: { cle: 'k-3', nom: 'primary/surface/base' }, autres: [{ cle: 'k-2', nom: 'primary/surface/bg' }] });
+  assert.equal(seconde.ecrite, true);
+  assert.equal(marqueDe('V:2'), JSON.stringify({ garde: 'k-3' }));
+
+  const annulation = await annuler();
+  assert.deepEqual(annulation.sautees, []);
+  assert.deepEqual(a.variable('V:2')!.valuesByMode, aliasPartout('V:1'), 'les alias reviennent à la première gardée');
+  assert.equal(marqueDe('V:2'), MARQUE_1, 'la marque de la première fusion revient avec ses alias');
+});

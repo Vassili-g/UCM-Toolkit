@@ -5,7 +5,7 @@
  */
 import { API_GITHUB } from '@ucm-kit/core/protocoles';
 import { encodeBase64 } from '../base64';
-import { corpsJsonDeLaReponse, derniereVersionDuFichier, erreurDeBrancheIntrouvable, ErreurDeForge, fetchAvecDelai, testerLeDepotEtSaBranche, texteDuFichier } from './forge';
+import { corpsJsonDeLaReponse, derniereVersionDuFichier, erreurDeBrancheIntrouvable, ErreurDeForge, fetchAvecDelai, formeInerte, horsDuCode, testerLeDepotEtSaBranche, texteDuFichier } from './forge';
 import type { DemandeCreee, DemandeOuverte, EcritureDemandee, FichierListe, FichierLu, Forge, ListeDeFichiers } from './forge';
 import { TERMES_GITHUB } from './termes';
 
@@ -35,16 +35,9 @@ function encodePath(path: string): string {
  * Formes qu'une page GitHub relie d'elle-même : `@nom` vers un compte, `#123`
  * vers une issue, `propriétaire/dépôt#123` vers l'issue d'un autre dépôt. La
  * référence croisée précède la forme courte. La borne de gauche est capturée
- * faute de lookbehind dans le moteur du plugin ; elle exclut l'accent grave,
- * car ce qui est déjà du code l'est.
+ * faute de lookbehind dans le moteur du plugin. Le code fermé est épargné par `horsDuCode`.
  */
-const FORMES_AUTOLIEES = /(^|[^\w`])([\w.-]+(?:\/[\w.-]+)?#\d+(?!\w)|@[A-Za-z0-9][\w-]*|#\d+(?!\w))/g;
-
-function codeInerte(texte: string): string {
-  const longueur = Math.max(0, ...[...texte.matchAll(/`+/g)].map(([suite]) => suite.length)) + 1;
-  const borne = '`'.repeat(longueur);
-  return `${borne}${texte}${borne}`;
-}
+const FORMES_AUTOLIEES = /(^|[^\w`]|`+)([\w.-]+(?:\/[\w.-]+)?#\d+(?!\w)|@[A-Za-z0-9][\w-]*|#\d+(?!\w))/g;
 
 /**
  * Rend un avertissement inerte dans la page qui l'affiche.
@@ -57,7 +50,7 @@ function codeInerte(texte: string): string {
  * comme elle s'écrit dans Figma.
  */
 export function sansLienAutomatiqueGithub(texte: string): string {
-  return texte.replace(FORMES_AUTOLIEES, (_entier, avant, forme) => `${avant}${codeInerte(forme)}`);
+  return horsDuCode(texte, (segment) => segment.replace(FORMES_AUTOLIEES, (_entier, avant, forme) => formeInerte(avant, forme)));
 }
 
 /** Construit l'adaptateur GitHub d'une configuration validée. */

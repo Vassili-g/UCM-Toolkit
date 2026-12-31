@@ -366,7 +366,7 @@ function casDeLaProposition(n: number): CasDeChaine {
 
 /** Les valeurs de `MotifDeStructureSaute` ; le type d'enregistrement échoue à la compilation si une valeur manque ou s'ajoute. */
 const MOTIFS: Readonly<Record<MotifDeStructureSaute, true>> = {
-  'objet-change': true, 'fait-faux': true, 'cible-introuvable': true, erreur: true, 'non-ucm': true, 'journal-impossible': true, 'deja-la': true, 'existe-divergente': true,
+  'objet-change': true, 'fait-faux': true, 'cible-introuvable': true, erreur: true, 'non-ucm': true, 'journal-impossible': true, 'deja-la': true, 'existe-divergente': true, 'regles-futures': true,
 };
 const LISTE_DES_MOTIFS = Object.keys(MOTIFS) as MotifDeStructureSaute[];
 

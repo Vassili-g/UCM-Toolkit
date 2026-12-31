@@ -1449,6 +1449,8 @@ l'état de chaque fichier et les dépose.
   Rien n'est à publier quand `tokens.json` est identique et que chaque fichier est inchangé. Quand seuls des
   fichiers de sortie changent, `tokens.json` n'est écrit que si la base en diffère. Sans sortie réglée, la publication
   garde son comportement. Le corps de la demande liste les fichiers touchés et d'où vient le réglage.
+  Cette liste est bornée comme les avertissements, et compte les fichiers qu'elle omet.
+  Une demande d'export ouverte qui porte déjà `tokens.json` et les mêmes fichiers de sortie rend « aucun changement ».
   Avec un réglage du plugin, le corps demande au développeur d'écrire la clé `sorties` dans `ucm.config.json`
   pour reproduire les fichiers avec `ucm tokens sorties`. Avec un réglage du dépôt, il indique que cette commande produit les mêmes fichiers.
   Le plugin range `sortis` avec le dernier envoi ; sans sortie réglée, il garde celui de la publication précédente.
@@ -1510,7 +1512,7 @@ un autre projet.
 
 La demande d'un autre composant porte les contrats que la base avait à sa création.
 Elle ne compte pas comme une publication de ce composant : le titre d'une demande
-d'export nomme le fichier qu'elle écrit. Quand ce titre a été réécrit à la main, un
+d'export nomme le fichier qu'elle écrit. Le titre d'avant le renommage, « UCM Contract Exporter: export », se lit aussi. Quand ce titre a été réécrit à la main, un
 contrat égal à celui de la base passe pour hérité.
 
 **Le corps de la demande a deux zones, et la frontière compte.** L'en-tête dit

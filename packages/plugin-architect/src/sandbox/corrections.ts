@@ -34,6 +34,7 @@ import {
   analyseCourante, catalogueDeLAnalyse, constatDeLAnalyse, correctionsDeLAnalyse, perimerApresUneEcriture, prendreLaPlaceDUneEcriture, releveDeLAnalyse, retenirLaPropagation,
 } from './analyse';
 import { retenirLaSelectionDuPlugin } from './commun';
+import { NOM_DU_PRODUIT } from '../ui/textes/commun';
 import { blocsDeReglesDe, type BlocDeReglesEcrit } from '../ecriture/regles';
 import type { Contexte, Traiter } from './contexte';
 
@@ -90,6 +91,7 @@ const RAISONS: Readonly<Record<MotifAvecRaison, string>> = {
   'deja-la': 'la variable existe déjà',
   'propriete-existante': 'une propriété du composant porte déjà ce nom',
   'existe-divergente': 'une variable de même nom existe avec d’autres valeurs',
+  'regles-futures': `une version plus récente d’${NOM_DU_PRODUIT} a rangé des règles dans ce fichier`,
 };
 
 const pluriel = (nombre: number): string => (nombre > 1 ? 's' : '');

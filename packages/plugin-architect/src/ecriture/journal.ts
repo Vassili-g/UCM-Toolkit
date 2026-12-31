@@ -104,7 +104,7 @@ export type LigneDeStructure =
   | { readonly sorte: 'creation'; readonly variable: string; readonly nom: string; readonly collection: string; readonly valeurs?: ValeursParMode }
   // Une fusion (E4.4) : `variable` est la variable retirée, que `marque` signale à retirer ; `lien-de-layer` relie un emplacement du layer
   // `variable` à la variable gardée (`apres`) au lieu de la retirée (`avant`) ; les alias des tokens et de la variable retirée sont des lignes `alias-de-mode`.
-  | { readonly sorte: 'marque'; readonly variable: string; readonly nom: string }
+  | { readonly sorte: 'marque'; readonly variable: string; readonly nom: string; readonly avant?: string }
   | { readonly sorte: 'lien-de-layer'; readonly variable: string; readonly nom: string; readonly emplacement: string; readonly avant: string; readonly apres: string }
   // Un champ de style relié à une variable locale (C96) : `variable` est l'identifiant du style, `nom` son nom, `champ` le champ de Figma (`indice` : le rang de
   // l'effet à partir de 1 pour une ombre) ; `avant` et `apres` sont les identifiants des variables liées avant et après.
@@ -175,7 +175,7 @@ function lireUneLigne(brut: unknown): LigneDeStructure | undefined {
       if (!estTexte(brut.collection) || (valeurs !== undefined && !(estObjet(valeurs) && Object.values(valeurs).every(estTexte)))) return undefined;
       return { sorte: 'creation', variable, nom, collection: brut.collection, ...(valeurs === undefined ? {} : { valeurs: valeurs as ValeursParMode }) };
     }
-    case 'marque': return { sorte: 'marque', variable, nom };
+    case 'marque': return brut.avant === undefined || estTexte(brut.avant) ? { sorte: 'marque', variable, nom, ...(brut.avant === undefined ? {} : { avant: brut.avant }) } : undefined;
     case 'lien-de-layer':
       return estTexte(brut.emplacement) && estTexte(brut.avant) && estTexte(brut.apres) ? { sorte: 'lien-de-layer', variable, nom, emplacement: brut.emplacement, avant: brut.avant, apres: brut.apres } : undefined;
     case 'valeur-de-style':

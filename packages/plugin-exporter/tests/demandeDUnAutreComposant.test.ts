@@ -73,3 +73,37 @@ test('le titre de la demande dit quel fichier elle écrit, même quand la base a
   assert.deepEqual(publiees, []);
   assert.equal((resultat as { pullRequestUrl: string | null }).pullRequestUrl, `https://forge/${BRANCHE_BUTTON}`);
 });
+
+/* Les demandes ouvertes avant le renommage du titre (« UCM Contract Exporter ») gardent le même préfixe de branche. */
+function forgeAvecAnciensTitres(publiees: string[], titreButton: string, titreCard: string) {
+  const f = forge(publiees);
+  f.demandesOuvertes = async () => [
+    { ...demande(BRANCHE_BUTTON, '2026-09-16T10:00:00Z'), titre: titreButton },
+    { ...demande(BRANCHE_CARD, '2026-09-17T10:00:00Z'), titre: titreCard },
+  ];
+  return f;
+}
+
+test('une demande d\'export à l\'ancien titre garde son lien : réexporter Button v2 n\'ouvre pas de seconde demande', async () => {
+  for (const [titreButton, titreCard] of [
+    ['UCM Contract Exporter: export Button.contract.json', 'UCM Contract Exporter: export Card.contract.json'],
+    ['UCM Exporter: export Button.contract.json', 'UCM Contract Exporter: export Card.contract.json'],
+  ]) {
+    const publiees: string[] = [];
+    const resultat = await publishArtifact(forgeAvecAnciensTitres(publiees, titreButton, titreCard), artefact(2));
+    assert.deepEqual(publiees, [], 'aucune demande en double ne doit être ouverte');
+    assert.equal(resultat.status, 'unchanged');
+    assert.equal((resultat as { pullRequestUrl: string | null }).pullRequestUrl, `https://forge/${BRANCHE_BUTTON}`);
+  }
+});
+
+test('à l\'ancien titre, revenir au Button v1 hérité ne renvoie pas à la demande de Card', async () => {
+  const publiees: string[] = [];
+  const resultat = await publishArtifact(
+    forgeAvecAnciensTitres(publiees, 'UCM Exporter: export Button.contract.json', 'UCM Contract Exporter: export Card.contract.json'),
+    artefact(1),
+  );
+  if (resultat.status === 'unchanged') {
+    assert.notEqual(resultat.pullRequestUrl, `https://forge/${BRANCHE_CARD}`);
+  }
+});

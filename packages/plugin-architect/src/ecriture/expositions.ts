@@ -1,5 +1,6 @@
 /** Expose les instances primaires d'une icône modifiable, après relecture de tous les variants. Le lot pose le point Ctrl+Z. */
 import type { Correction } from '@ucm-kit/core/controles';
+import { documentEnUcmComplet } from '@ucm-kit/core/referentiel';
 import type { ApiDeLiaisons, LayerEcrivable, LiaisonSautee } from './liaisons';
 
 interface InstanceExposable extends LayerEcrivable {
@@ -42,6 +43,8 @@ export async function ecrireLesExpositions(corrections: readonly Correction[], a
           || !Object.values(porteur?.componentPropertyDefinitions ?? {}).some(({ type }) => type === 'INSTANCE_SWAP');
       });
       if (changee) { sautees.push({ id: correction.id, motif: 'objet-change' }); continue; }
+      // La déclaration se relit après la dernière attente, comme pour un nom de valeur.
+      if (!documentEnUcmComplet(api.root)) { sautees.push({ id: correction.id, motif: 'non-ucm' }); continue; }
       for (const { instance } of relues) {
         ecritureTentee = true;
         instance!.isExposedInstance = true;

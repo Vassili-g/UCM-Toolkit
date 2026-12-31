@@ -293,6 +293,7 @@ export const TEXTES = {
   annulationStructureJournalAbsent: 'Aucune structure ne peut être annulée : le journal est absent de ce fichier.',
   annulationStructureJournalIllisible: 'Aucune structure ne peut être annulée : le journal ne peut pas être lu.',
   annulationStructureSautee: {
+    'regles-futures': (): string => TEXTES.annulationRefuseeReglesFutures,
     'objet-change': (nom: string): string => `« ${nom} » a changé depuis sa création. La variable reste en place.`,
     'usage-ajoute': (nom: string): string => `« ${nom} » est utilisée dans ce fichier. La variable reste en place.`,
     'usage-illisible': (nom: string): string => `Les usages de « ${nom} » ne peuvent pas être vérifiés. La variable reste en place.`,

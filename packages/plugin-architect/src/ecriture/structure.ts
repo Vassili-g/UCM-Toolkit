@@ -64,11 +64,11 @@ import {
   CLE_JOURNAL_DE_STRUCTURE, estLeJournalDeStructureCourant, gardeSesValeurs, identifiantDeLot, lireLeJournalDeStructure, nettoyerLeJournalDeStructure, rangerLeJournalDeStructure, retirer, valeursParMode,
   type LigneDeStructure, type OpaciteDeJournal, type PortDeRegles,
 } from './journal';
-import { creerPortDeRegles, renommerLesVariablesLocales } from './noms';
+import { creerPortDeRegles, renommerLesVariablesLocales, reglesFuturesDuStockage } from './noms';
 import { creerUneVariableAliasee, lireUneCouleurComposee, memeOpacite, opaciteDeFigma, type CollectionEcrivable } from './variables';
 
 export type MotifDeStructureSaute =
-  | 'objet-change' | 'fait-faux' | 'cible-introuvable' | 'erreur' | 'non-ucm' | 'journal-impossible' | 'deja-la' | 'existe-divergente';
+  | 'objet-change' | 'fait-faux' | 'cible-introuvable' | 'erreur' | 'non-ucm' | 'journal-impossible' | 'deja-la' | 'existe-divergente' | 'regles-futures';
 
 export interface StructureSautee { readonly id: string; readonly motif: MotifDeStructureSaute }
 
@@ -699,11 +699,12 @@ async function ecrireLesCorrections(corrections: readonly Correction[], options:
     });
     let renommes: ReadonlySet<string> | null = null;
     try { renommes = renommerLesVariablesLocales(demandes, locales, collections, api); } catch { /* Le motif `erreur` le dit pour chaque nom. */ }
+    const reglesFutures = reglesFuturesDuStockage(stockage).length > 0;
     for (const plan of noms) {
       const ids = plan.ids ?? [plan.correction.id];
       // Une seconde correction du même nom est écartée comme doublon : seule la première demande est écrite.
       if (renommes?.has(plan.ligne.variable) && admis.find(p => p.ligne.variable === plan.ligne.variable) === plan) { faites.push(plan.ligne); ecrites.push(...ids); }
-      else sautees.push(...ids.map(id => ({ id, motif: !admis.includes(plan) ? 'non-ucm' as const : renommes === null ? 'erreur' as const : 'objet-change' as const })));
+      else sautees.push(...ids.map(id => ({ id, motif: !admis.includes(plan) ? 'non-ucm' as const : renommes === null ? 'erreur' as const : reglesFutures ? 'regles-futures' as const : 'objet-change' as const })));
     }
   }
   if (faites.length === 0) {
@@ -954,9 +955,10 @@ async function fusionner(demande: DemandeDeFusion, options: OptionsDeStructure):
       etapes.push({ sorte: 'variable', ligne: { sorte: 'alias-de-mode', variable: retiree.id, nom: retiree.name, mode, avant, apres: garde.id }, ecrire: () => retiree.setValueForMode(mode, alias) });
     }
     const marque = JSON.stringify({ garde: garde.key });
-    if (retiree.getSharedPluginData?.(ESPACE_ARCHITECT, CLE_A_RETIRER) !== marque) {
+    const marqueDAvant = retiree.getSharedPluginData?.(ESPACE_ARCHITECT, CLE_A_RETIRER) ?? '';
+    if (marqueDAvant !== marque) {
       etapes.push({
-        sorte: 'marque', ligne: { sorte: 'marque', variable: retiree.id, nom: retiree.name },
+        sorte: 'marque', ligne: { sorte: 'marque', variable: retiree.id, nom: retiree.name, ...(marqueDAvant ? { avant: marqueDAvant } : {}) },
         ecrire: () => {
           if (!retiree.setSharedPluginData) throw new Error('Cette variable ne porte pas de données partagées.');
           retiree.setSharedPluginData(ESPACE_ARCHITECT, CLE_A_RETIRER, marque);
@@ -997,7 +999,7 @@ async function fusionner(demande: DemandeDeFusion, options: OptionsDeStructure):
 
 // L'annulation
 
-export type MotifDAnnulationSaute = 'objet-change' | 'usage-ajoute' | 'usage-illisible' | 'erreur';
+export type MotifDAnnulationSaute = 'objet-change' | 'usage-ajoute' | 'usage-illisible' | 'erreur' | 'regles-futures';
 
 export interface LigneDAnnulationSautee { readonly variable: string; readonly sorte: LigneDeStructure['sorte']; readonly motif: MotifDAnnulationSaute }
 
@@ -1148,8 +1150,8 @@ async function defaireLaLigne(api: ApiDeStructure, ligne: Exclude<LigneDeStructu
   }
   if (ligne.sorte === 'marque') {
     if (!variable || variable.remote || !variable.getSharedPluginData || !variable.setSharedPluginData) return 'objet-change';
-    if (variable.getSharedPluginData(ESPACE_ARCHITECT, CLE_A_RETIRER) === '') return 'retablie';
-    variable.setSharedPluginData(ESPACE_ARCHITECT, CLE_A_RETIRER, '');
+    if (variable.getSharedPluginData(ESPACE_ARCHITECT, CLE_A_RETIRER) === (ligne.avant ?? '')) return 'retablie';
+    variable.setSharedPluginData(ESPACE_ARCHITECT, CLE_A_RETIRER, ligne.avant ?? '');
     return 'defaite';
   }
   if (!variable || variable.remote) return 'objet-change';
@@ -1234,7 +1236,7 @@ async function defaireLeDernierLot(options: OptionsDeStructure): Promise<Resulta
         const variable = trouverLaVariable(locales, ligne.variable);
         if (renommes.has(ligne.variable)) defaites++;
         else if (!admises.includes(ligne) || variable?.name !== ligne.nom) {
-          sautees.push({ variable: ligne.variable, sorte: 'nom', motif: 'objet-change' });
+          sautees.push({ variable: ligne.variable, sorte: 'nom', motif: admises.includes(ligne) && reglesFuturesDuStockage(stockage).length > 0 ? 'regles-futures' : 'objet-change' });
           restantes.push(ligne);
         }
       }

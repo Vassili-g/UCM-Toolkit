@@ -1529,3 +1529,8 @@ test('exporter-publication-forges-018 : une réponse perdue de POST /pulls ne su
   assert.equal(etat.pulls[0].state, 'open', 'la PR créée a été refermée par la suppression de sa branche');
 });
 
+
+test('une mention après un accent grave sans fermeture part en code, une mention déjà en code reste telle', () => {
+  assert.equal(sansLienAutomatiqueGithub('Layer « `@icons », espacement'), 'Layer « `` `@icons `` », espacement');
+  assert.equal(sansLienAutomatiqueGithub('ajoutez une règle `@icons`.'), 'ajoutez une règle `@icons`.');
+});

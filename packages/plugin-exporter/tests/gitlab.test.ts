@@ -491,3 +491,8 @@ for (const [titre, existe] of [['la merge request créée garde sa branche', tru
     assert.equal(appels.some((a) => a.startsWith('DELETE ')), !existe, appels.join(' | '));
   });
 }
+
+test('une mention après un accent grave sans fermeture part en code, une mention déjà en code reste telle', () => {
+  assert.equal(sansLienAutomatiqueGitlab('Layer « `@icons », espacement'), 'Layer « `` `@icons `` », espacement');
+  assert.equal(sansLienAutomatiqueGitlab('ajoutez une règle `@icons`.'), 'ajoutez une règle `@icons`.');
+});

@@ -30,3 +30,10 @@ test('avec un avertissement, le corps des tokens tient sous la limite GitHub', (
   const corps = corpsDeLaDemande('tokens.json', { kind: 'tokens', filename: 'tokens.json', content, warnings: ['Un point à vérifier.'] }, forge);
   assert.ok(corps.length <= TERMES_GITHUB.limiteDeCorps, `corps de ${corps.length} caractères pour une limite de ${TERMES_GITHUB.limiteDeCorps}`);
 });
+
+test('la liste des fichiers de sortie tient sous la limite GitHub, et le corps compte ceux qu\'il omet', () => {
+  const fichiers = Array.from({ length: 800 }, (_, i) => ({ chemin: `src/${'a'.repeat(70)}/${i}/tokens.ts`, etat: 'nouveau' as const }));
+  const corps = corpsDeLaDemande('tokens.json', { kind: 'tokens', filename: 'tokens.json', content: JSON.stringify({ a: { $type: 'string', $value: 'b' } }), warnings: [] }, forge, false, { provenance: 'depot', fichiers });
+  assert.ok(corps.length <= TERMES_GITHUB.limiteDeCorps, `corps de ${corps.length} caractères pour une limite de ${TERMES_GITHUB.limiteDeCorps}`);
+  assert.match(corps, /^- et \d+ autres$/m);
+});

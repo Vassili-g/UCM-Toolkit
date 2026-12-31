@@ -487,3 +487,27 @@ test('un export identique à une demande ouverte, avec des sorties à écrire, o
   assert.equal(resultat.status, 'created');
   assert.deepEqual(publications[0].fichiers.map(({ chemin }) => chemin), ['tokens.json', 'src/tokens/color.ts', 'src/tokens/dimension.ts']);
 });
+
+test('republier des tokens identiques à la demande ouverte, qui porte déjà les fichiers de sortie, n\'ouvre pas de seconde demande', async () => {
+  const contenu = contenuDuChoix();
+  const fichiers: Record<string, Record<string, string>> = { main: {} };
+  const demandes: DemandeOuverte[] = [];
+  const ecritures: EcritureDemandee[] = [];
+  const forge = forgeEnMemoire(fichiers, demandes);
+  forge.publier = async (ecriture) => {
+    ecritures.push(ecriture);
+    fichiers[ecriture.branche] = { ...fichiers.main, ...Object.fromEntries(ecriture.fichiers.map(({ chemin, contenu: texte }) => [chemin, texte])) };
+    const url = `https://github.com/o/r/pull/${demandes.length + 1}`;
+    demandes.push({ branche: ecriture.branche, url, creeeLe: `2026-12-31T10:0${demandes.length}:00Z`, titre: ecriture.titre });
+    return { url, creeeLe: null };
+  };
+  const publier = async (seconde: number) => {
+    const depot = await lireLeDepot(forge, { kind: 'tokens', filename: 'tokens.json' }, { reglagePlugin: PLUGIN }) as DepotLu;
+    return publishArtifact(forge, { kind: 'tokens', filename: 'tokens.json', content: contenu, warnings: [] }, new Date(`2026-12-31T10:00:0${seconde}Z`), undefined, { depot });
+  };
+  assert.equal((await publier(1)).status, 'created');
+  const second = await publier(2);
+  assert.equal(second.status, 'unchanged');
+  assert.equal((second as { pullRequestUrl: string | null }).pullRequestUrl, 'https://github.com/o/r/pull/1');
+  assert.equal(ecritures.length, 1);
+});

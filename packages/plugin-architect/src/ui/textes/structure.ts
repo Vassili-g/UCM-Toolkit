@@ -1,6 +1,7 @@
 /** Les textes de « À faire dans Figma » en mode Tokens, des corrections de structure (variables manquantes, crans, modes, scopes), et de leur application. */
 
 import type { ObjetDeVue } from '../lignesDuTableau';
+import { TEXTES as TEXTES_NOMENCLATURE } from './nomenclature';
 import { ARTICLES, nombreLisible, TEXTES_ARBRE } from './arbre';
 import { enListe as liste, GESTES_DE_STRUCTURE, INDICE_CRAN_SANS_SENS, SCOPES_DE_FIGMA, scopeDeFigma } from '@ucm-kit/core/controles';
 
@@ -322,6 +323,7 @@ export const TEXTES_STRUCTURE = {
     'non-ucm': 'Cette correction suppose la structure UCM. Faites-la dans la fenêtre Variables.',
     'journal-impossible': 'Le plugin n’a pas pu préparer l’annulation. Rien n’a été écrit.',
     'existe-divergente': 'Une variable de ce nom existe déjà avec d’autres liaisons.',
+    'regles-futures': TEXTES_NOMENCLATURE.reglesFutures,
   } as Readonly<Record<string, string>>,
   // Ignorer (Q6)
   ignorerPourLaPalette: 'Ignorer pour cette palette',

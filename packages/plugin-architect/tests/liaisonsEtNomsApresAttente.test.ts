@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Correction } from '@ucm-kit/core/controles';
 import { texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
-import { ecrireLesLiaisons, ecrireLesLiaisonsSansEffet, type ApiDeLiaisons } from '../src/ecriture/liaisons';
+import { ecrireLeLot, ecrireLesLiaisons, ecrireLesLiaisonsSansEffet, type ApiDeLiaisons } from '../src/ecriture/liaisons';
 import { ecrireLesNomsDeValeurs, type ApiDeNomsDeValeurs } from '../src/ecriture/noms-de-valeurs';
 import { atelierDEcriture } from './figmaDeTest';
 
@@ -95,3 +95,35 @@ for (const route of ['delier', 'nom-de-valeur'] as const) {
     });
   }
 }
+
+for (const retrait of [false, true]) test(`C67 : déclaration ${retrait ? 'retirée' : 'gardée'} pendant la lecture du maître`, async () => {
+  const a = atelierDEcriture();
+  let declaration = texteDeLArchitectureDuFichier(true);
+  const jeu = a.layer('tuile', 'COMPONENT_SET', { name: 'Tuile', remote: false });
+  const hote = a.layer('a', 'COMPONENT', { name: 'État=a', remote: false }, jeu);
+  const instance = a.layer('icone-a', 'INSTANCE', {
+    name: 'icon', componentPropertyReferences: {},
+    getMainComponentAsync: async () => {
+      await Promise.resolve();
+      if (retrait) declaration = texteDeLArchitectureDuFichier(false);
+      return { key: 'fleche', parent: null, componentPropertyDefinitions: { 'Choix#1': { type: 'INSTANCE_SWAP' } } };
+    },
+  }, hote);
+  let exposee = false;
+  Object.defineProperty(instance, 'isExposedInstance', { get: () => exposee, set: (valeur: boolean) => { exposee = valeur; } });
+  const correction = {
+    id: 'C67:tuile', sorte: 'exposition-instance', cible: { layer: 'icone-a', layers: ['icone-a'] },
+    avant: 'icon', apres: { nom: 'icon' },
+    aRelire: { avant: 'icon', regle: '@icons modifiable', expositions: [{ layer: 'icone-a', parent: 'a', variant: 'a', maitre: 'fleche', nom: 'icon' }] },
+  } as unknown as Correction;
+  const api = { ...a.api, root: { ...a.api.root, getSharedPluginData: () => declaration } } as unknown as ApiDeLiaisons;
+  const resultat = await ecrireLeLot([correction], {}, api);
+  if (retrait) {
+    assert.deepEqual(resultat.ecrites, [], 'la correction est annoncée écrite dans un fichier qui ne déclare plus UCM');
+    assert.equal(exposee, false, 'l’instance est exposée dans un fichier qui ne déclare plus UCM');
+    assert.deepEqual(resultat.sautees, [{ id: correction.id, motif: 'non-ucm' }]);
+  } else {
+    assert.deepEqual(resultat.ecrites, [correction.id]);
+    assert.equal(exposee, true);
+  }
+});

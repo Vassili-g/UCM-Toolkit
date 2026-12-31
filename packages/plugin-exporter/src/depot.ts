@@ -145,6 +145,16 @@ function prefixeDeBranche(kind: ArtifactKind): string {
 }
 
 const DEBUT_DU_TITRE = 'UCM Exporter: export ';
+/** Le titre que les demandes portaient avant le renommage : leur branche garde le même préfixe, et elles restent ouvertes. */
+const ANCIEN_DEBUT_DU_TITRE = 'UCM Contract Exporter: export ';
+
+/** Le fichier qu'un titre d'export nomme, sous le titre actuel ou l'ancien ; `null` pour un titre qui n'est pas celui d'un export. */
+function fichierDuTitre(titre: string | undefined): string | null {
+  for (const debut of [DEBUT_DU_TITRE, ANCIEN_DEBUT_DU_TITRE]) {
+    if (titre !== undefined && titre.indexOf(debut) === 0) return titre.slice(debut.length);
+  }
+  return null;
+}
 
 /** Le titre de la demande qui dépose ce fichier. `exportsEnVol` le relit : il dit quel fichier une demande écrit. */
 const titreDeLExport = (fichier: string): string => `${DEBUT_DU_TITRE}${fichier}`;
@@ -271,6 +281,19 @@ function lignesDIdentite(artifact: RepositoryArtifact, forge: Forge): string[] {
   return lignes;
 }
 
+/** Garde les éléments qui tiennent dans `place` octets (`separateur` octets par élément) et compte les autres dans un dernier élément. */
+function bornerLaListe(elements: readonly string[], place: number, separateur: number, puce = ''): string[] {
+  const gardes: string[] = [];
+  for (const element of elements) {
+    if (utf8ByteLength(element) + separateur > place) break;
+    gardes.push(element);
+    place -= utf8ByteLength(element) + separateur;
+  }
+  const omis = elements.length - gardes.length;
+  if (omis > 0) gardes.push(`${puce}et ${omis} autre${omis === 1 ? '' : 's'}`);
+  return gardes;
+}
+
 /**
  * Ce que la demande de tokens dit en plus de l'identité du fichier : les collections que le choix exclut (`com.ucm.selection`),
  * et, quand la publication précédente n'avait aucun `com.ucm.id`, que chaque feuille du fichier change.
@@ -280,15 +303,7 @@ function lignesDesTokens(artifact: RepositoryArtifact, forge: Forge, ajouteLesId
   // La lecture de `com.ucm.selection` est celle du kit : collections et libraries décochées.
   const toutes = collectionsExclues([artifact.content]).map((prefixe) => `\`${forge.sansLienAutomatique(prefixe)}\``);
   // La liste est bornée : le corps doit rester sous la limite de la forge (SPEC.md, « Le corps s'arrête avant la limite de la forge »).
-  const exclues: string[] = [];
-  let place = 8_000;
-  for (const nom of toutes) {
-    if (utf8ByteLength(nom) + 2 > place) break;
-    exclues.push(nom);
-    place -= utf8ByteLength(nom) + 2;
-  }
-  const omises = toutes.length - exclues.length;
-  if (omises > 0) exclues.push(`et ${omises} autre${omises === 1 ? '' : 's'}`);
+  const exclues = bornerLaListe(toutes, 8_000, 2);
   if (exclues.length > 0) {
     lignes.push(`Collection${toutes.length === 1 ? ' exclue' : 's exclues'} de cet export : ${exclues.join(', ')}.`);
   }
@@ -298,7 +313,7 @@ function lignesDesTokens(artifact: RepositoryArtifact, forge: Forge, ajouteLesId
   const touches = sorties?.fichiers.filter(({ etat }) => etat !== 'inchange') ?? [];
   if (sorties && touches.length > 0) {
     lignes.push('', TEXTES.sorties.corpsEntete(sorties.provenance),
-      ...touches.map(({ chemin, etat }) => `- \`${chemin}\` : ${TEXTES.sorties.corpsEtat[etat]}`));
+      ...bornerLaListe(touches.map(({ chemin, etat }) => `- \`${chemin}\` : ${TEXTES.sorties.corpsEtat[etat]}`), 8_000, 1, '- '));
   }
   return lignes;
 }
@@ -554,14 +569,14 @@ const LECTURES_SIMULTANEES = 6;
  */
 async function exportsEnVol(forge: Forge, kind: ArtifactKind, path: string, base: string | null = null): Promise<ExportEnVol[]> {
   const prefixe = prefixeDeBranche(kind);
-  const titreAttendu = kind === 'component' ? titreDeLExport(path.slice(path.lastIndexOf('/') + 1)) : null;
-  const titreDUnExport = ({ titre }: DemandeOuverte): boolean => titre !== undefined && titre.indexOf(DEBUT_DU_TITRE) === 0;
+  const fichierAttendu = kind === 'component' ? path.slice(path.lastIndexOf('/') + 1) : null;
+  const titreDUnExport = ({ titre }: DemandeOuverte): boolean => fichierDuTitre(titre) !== null;
   const demandes = (await forge.demandesOuvertes()).filter((demande) => demande.branche.indexOf(prefixe) === 0
-    && (titreAttendu === null || !titreDUnExport(demande) || demande.titre === titreAttendu));
+    && (fichierAttendu === null || !titreDUnExport(demande) || fichierDuTitre(demande.titre) === fichierAttendu));
   // Les branches se lisent à plusieurs, et les exports gardent l'ordre des demandes : le premier jumeau trouvé est celui qui se cite.
   const { resultats } = await executerAuPlus(demandes, async (demande): Promise<ExportEnVol | null> => {
     const fichier = await forge.lireFichier(path, demande.branche);
-    if (fichier && titreAttendu !== null && !titreDUnExport(demande) && base !== null && sameContent(fichier.contenu, base)) return null;
+    if (fichier && fichierAttendu !== null && !titreDUnExport(demande) && base !== null && sameContent(fichier.contenu, base)) return null;
     return fichier && {
       contenu: fichier.contenu,
       ou: `${forge.termes.demande} d'export ouverte, branche ${demande.branche}`,
@@ -588,7 +603,7 @@ export type LectureDuDepot = {
   /** Le fichier déjà présent sur la branche de base, s'il y en a un. */
   surLaBase: { contenu: string; version: VersionDeFichier } | null;
   /** Le même contenu, déjà déposé quelque part. Rien à publier alors. */
-  jumeau: { ou: string; url: string | null; creeeLe: string | null } | null;
+  jumeau: { ou: string; url: string | null; creeeLe: string | null; branche?: string } | null;
   /**
    * Le refus qui bloque la publication : une collision d'identité, ou, pour un
    * composant analysé avec ses tokens, des références absentes de la base et
@@ -850,7 +865,7 @@ export function jugerLeDepot(
   let derniere: { contenu: string; ou: string; url: string | null; creeeLe: string | null } | null = enVol[0] ?? base;
   if (version && (!enVol[0] || dateDeCreation(version) > dateDeCreation(enVol[0]))) derniere = base;
   if (derniere && sameContent(derniere.contenu, artifact.content)) {
-    return { jumeau: { ou: derniere.ou, url: derniere.url, creeeLe: derniere.creeeLe }, refus: null };
+    return { jumeau: { ou: derniere.ou, url: derniere.url, creeeLe: derniere.creeeLe, ...('branche' in derniere ? { branche: derniere.branche as string } : {}) }, refus: null };
   }
 
   // La collision se cherche après le contrôle d'immobilité : un contenu
@@ -975,7 +990,7 @@ export async function publishArtifact(
   const { layout, path, surLaBase, jumeau, refus } = await lireAvantEcriture(forge, artifact, { depot });
   const sorties = sortiesAPublier(depot, artifact, limiteDeFichier.octets, nomDeForge, sortis);
   const modifiees = sorties?.fichiers.filter(({ etat }) => etat !== 'inchange') ?? [];
-  if (jumeau && modifiees.length === 0) {
+  if (jumeau && (modifiees.length === 0 || await sortiesDejaDansLaDemande(forge, jumeau.branche, modifiees))) {
     return { status: 'unchanged', path, source: layout.source, ou: jumeau.ou, pullRequestUrl: jumeau.url, creeeLe: jumeau.creeeLe, ...(sorties ? { sortis: sorties.sortis } : {}) };
   }
   if (refus) throw new ErreurDeForge(refus);
@@ -1001,6 +1016,16 @@ export async function publishArtifact(
   });
 
   return { status: 'created', path, branch, pullRequestUrl: demande.url, source: layout.source, creeeLe: demande.creeeLe, ...(sorties ? { sortis: sorties.sortis } : {}) };
+}
+
+/** Les fichiers de sortie à écrire sont-ils déjà ce que la demande ouverte porte sur sa branche (un retrait : le fichier n'y est plus) ? */
+async function sortiesDejaDansLaDemande(forge: Forge, branche: string | undefined, modifiees: readonly FichierDeSortieEtat[]): Promise<boolean> {
+  if (branche === undefined) return false;
+  const { resultats } = await executerAuPlus(modifiees, async ({ chemin, contenu }) => {
+    const fichier = await forge.lireFichier(chemin, branche);
+    return contenu === null ? fichier === null : fichier !== null && fichier.contenu === contenu;
+  }, { limite: LECTURES_SIMULTANEES });
+  return resultats.length === modifiees.length && resultats.every(Boolean);
 }
 
 /**

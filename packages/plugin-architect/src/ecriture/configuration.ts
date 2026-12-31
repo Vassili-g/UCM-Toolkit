@@ -55,15 +55,24 @@ export function lireLesCollectionsRangees(api: PortDeLibraryChoisie): string[] {
   }
 }
 
+const choixDeCollectionsLisible = (texte: string): boolean => {
+  try {
+    const brut: unknown = JSON.parse(texte);
+    return Array.isArray(brut) && brut.every((nom) => typeof nom === 'string');
+  } catch { return false; }
+};
+
 /**
- * Range les noms cochés et rend `true` ; rend `false` quand l'écriture lève. Une liste vide efface le choix, une liste déjà rangée
+ * Range les noms cochés et rend `true` ; rend `false` quand l'écriture lève ou que le choix rangé ne se lit pas : une version plus récente a pu l'écrire. Une liste vide efface le choix, une liste déjà rangée
  * n'est pas réécrite.
  */
 export function rangerLesCollections(api: PortDeLibraryChoisie, noms: readonly string[]): boolean {
   try {
     const liste = normaliserLesCollections(noms);
     const texte = liste.length === 0 ? '' : JSON.stringify(liste);
-    if (api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.collectionsDuComposant) !== texte) {
+    const range = api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.collectionsDuComposant);
+    if (range !== '' && !choixDeCollectionsLisible(range)) return false;
+    if (range !== texte) {
       api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.collectionsDuComposant, texte);
     }
     return true;
@@ -73,6 +82,8 @@ export function rangerLesCollections(api: PortDeLibraryChoisie, noms: readonly s
 }
 
 const estUnObjet = (valeur: unknown): valeur is Record<string, unknown> => valeur !== null && typeof valeur === 'object' && !Array.isArray(valeur);
+
+const couleursDeLaFonction = (fonction: unknown): Record<string, unknown> => (estUnObjet(fonction) && estUnObjet(fonction.couleursDesPieces) ? fonction.couleursDesPieces : {});
 
 /** Les champs d'une entrée que cette version n'écrit pas. */
 const champsInconnus = (entree: unknown, connus: readonly string[]): Record<string, unknown> =>
@@ -104,13 +115,37 @@ interface FormeDeListe {
   readonly lisible: (entree: unknown) => boolean;
   /** Ce qui désigne l'entrée : deux entrées de même identité parlent de la même chose. */
   readonly identite: (entree: Record<string, unknown>) => unknown;
+  /** Les listes d'une entrée dont cette version lit une partie seulement. */
+  readonly sousListes?: readonly SousListe[];
+}
+
+interface SousListe {
+  readonly champ: string;
+  /** Les champs que cette version écrit dans une entrée de la sous-liste. */
+  readonly champs: readonly string[];
+  readonly lisible: (entree: unknown) => boolean;
+  readonly identite: (entree: unknown) => string;
+}
+
+/**
+ * La sous-liste `nouvelles` avec les champs inconnus de la sous-liste rangée, puis ses entrées illisibles ; `null` quand une nouvelle entrée
+ * remplace une entrée illisible de même identité.
+ */
+function avecLesSousEntreesInconnues(nouvelles: unknown, rangee: unknown, { champs, lisible, identite }: SousListe): unknown {
+  if (!Array.isArray(nouvelles) || !Array.isArray(rangee)) return nouvelles;
+  const illisibles = rangee.filter((entree) => !lisible(entree));
+  if (nouvelles.some((nouvelle) => illisibles.some((entree) => identite(entree) === identite(nouvelle)))) return null;
+  const liste = nouvelles.map((nouvelle) => (
+    estUnObjet(nouvelle) ? { ...nouvelle, ...champsInconnus(rangee.find((entree) => lisible(entree) && identite(entree) === identite(nouvelle)), champs) } : nouvelle
+  ));
+  return [...liste, ...illisibles];
 }
 
 /**
  * Range `texte` (une liste JSON, ou vide) sans perdre ce que cette version ne connaît pas : une entrée illisible reste à la fin, un champ inconnu
  * suit son entrée. Rend `false` sans écrire quand la liste rangée, ou l'entrée à remplacer, ne se lit pas : une version plus récente a pu l'écrire.
  */
-function rangerUneListe(api: PortDeLibraryChoisie, { cle, champs, lisible, identite }: FormeDeListe, texte: string): boolean {
+function rangerUneListe(api: PortDeLibraryChoisie, { cle, champs, lisible, identite, sousListes = [] }: FormeDeListe, texte: string): boolean {
   try {
     const range = api.root.getSharedPluginData(ESPACE_ARCHITECT, cle);
     if (range === texte) return true;
@@ -120,10 +155,21 @@ function rangerUneListe(api: PortDeLibraryChoisie, { cle, champs, lisible, ident
     const illisibles = brut.filter((entree) => !lisible(entree));
     const nouvelles = texte === '' ? [] : JSON.parse(texte) as Record<string, unknown>[];
     if (nouvelles.some((nouvelle) => illisibles.some((entree) => cleDe(entree) === cleDe(nouvelle)))) return false;
+    let remplace = false;
     const liste = [
-      ...nouvelles.map((nouvelle) => ({ ...nouvelle, ...champsInconnus(brut.find((entree) => lisible(entree) && cleDe(entree) === cleDe(nouvelle)), champs) })),
+      ...nouvelles.map((nouvelle) => {
+        const rangee = brut.find((entree) => lisible(entree) && cleDe(entree) === cleDe(nouvelle));
+        const fusion: Record<string, unknown> = { ...nouvelle, ...champsInconnus(rangee, champs) };
+        for (const sousListe of sousListes) {
+          const sous = avecLesSousEntreesInconnues(nouvelle[sousListe.champ], estUnObjet(rangee) ? rangee[sousListe.champ] : undefined, sousListe);
+          if (sous === null) remplace = true;
+          else if (sous !== undefined) fusion[sousListe.champ] = sous;
+        }
+        return fusion;
+      }),
       ...illisibles,
     ];
+    if (remplace) return false;
     const complet = liste.length === 0 ? texte : JSON.stringify(liste);
     if (range !== complet) api.root.setSharedPluginData(ESPACE_ARCHITECT, cle, complet);
     return true;
@@ -132,13 +178,23 @@ function rangerUneListe(api: PortDeLibraryChoisie, { cle, champs, lisible, ident
   }
 }
 
+/** Une réponse ou une association d'une règle est lisible quand la lecture de la règle la garde. */
+const sousEntreeDeRegleLisible = (entree: unknown, champ: 'dossiers' | 'modesDesDossiers'): boolean =>
+  lireLesReglesDAlias([{ source: 's', cible: 'c', type: null, [champ]: [entree] }])[0]?.[champ]?.length === 1;
+const identiteDUnDossier = (entree: unknown): string => JSON.stringify(estUnObjet(entree) ? entree.dossier : entree);
+
 const REGLES: FormeDeListe = {
   cle: CLES_D_ARCHITECT.reglesDAlias, champs: ['source', 'cible', 'type', 'modesDesDossiers', 'dossiers'],
   lisible: (entree) => lireLesReglesDAlias([entree]).length === 1, identite: ({ source, cible, type }) => [source, cible, type],
+  sousListes: [
+    { champ: 'dossiers', champs: ['dossier', 'choix'], lisible: (entree) => sousEntreeDeRegleLisible(entree, 'dossiers'), identite: identiteDUnDossier },
+    { champ: 'modesDesDossiers', champs: ['dossier', 'mode'], lisible: (entree) => sousEntreeDeRegleLisible(entree, 'modesDesDossiers'), identite: identiteDUnDossier },
+  ],
 };
 const PAIRES: FormeDeListe = {
   cle: CLES_D_ARCHITECT.pairesDeGroupes, champs: ['collection', 'a', 'b', 'choix', 'exceptions'],
   lisible: (entree) => lireLesChoixDePaires([entree]).length === 1, identite: ({ collection, a, b }) => [collection, ...[String(a), String(b)].sort()],
+  sousListes: [{ champ: 'exceptions', champs: [], lisible: (entree) => typeof entree === 'string' && entree !== '', identite: (entree) => JSON.stringify(entree) }],
 };
 const DOSSIERS: FormeDeListe = {
   cle: CLES_D_ARCHITECT.dossiersDeComposants, champs: ['collection', 'dossier'],
@@ -271,7 +327,12 @@ export function rangerLeChoixDuComposant(api: PortDeLibraryChoisie, cle: string,
     const fonctionBrute = estUnObjet(propreBrut) ? propreBrut.fonction : undefined;
     const fonctionInconnue = champsInconnus(fonctionBrute, ['couleursDesPieces', ...CHAMPS_DE_LA_FONCTION]);
     const fonctionConnue = choix && (choix.fonction === undefined && estUnObjet(fonctionBrute) ? fonctionBrute : lireLaFonction(choix.fonction));
-    const fonction = fonctionConnue || Object.keys(fonctionInconnue).length > 0 ? { ...fonctionConnue, ...fonctionInconnue } : undefined;
+    // Une réponse de couleur que cette version ne lit pas reste rangée, sauf pour une pièce que le designer vient de renseigner.
+    const couleursInconnues = Object.entries(couleursDeLaFonction(fonctionBrute))
+      .filter(([piece, reponse]) => !lireLaFonction({ couleursDesPieces: { [piece]: reponse } }) && !(piece in couleursDeLaFonction(fonctionConnue)));
+    const fonctionAvecCouleurs = choix && couleursInconnues.length > 0 && fonctionConnue !== fonctionBrute
+      ? { ...fonctionConnue, couleursDesPieces: { ...couleursDeLaFonction(fonctionConnue), ...Object.fromEntries(couleursInconnues) } } : fonctionConnue;
+    const fonction = fonctionAvecCouleurs || Object.keys(fonctionInconnue).length > 0 ? { ...fonctionAvecCouleurs, ...fonctionInconnue } : undefined;
     // Les champs que cette version ne connaît pas suivent ceux qu'elle écrit.
     const { cle: _cle, nom: _nom, unites: _unites, mots: _mots, decoratifs: _decoratifs, fonction: _fonction, ...inconnus } = (propreBrut ?? {}) as Record<string, unknown>;
     if (choix !== null) choixRange.push({ cle, nom: choix.nom, unites: normaliserLesCollections(choix.unites), ...(mots ? { mots } : {}), ...(decoratifs ? { decoratifs } : {}), ...(fonction ? { fonction } : {}), ...inconnus });

@@ -5,10 +5,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { choisirPourUnePaire, choisirUnDossier, cocherLesEspaces } from '@ucm-kit/core/controles';
+import { fonctionAvecLaCouleur, fonctionAvecLaReponse, choisirPourUnePaire, choisirUnDossier, cocherLesEspaces } from '@ucm-kit/core/controles';
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
 
-import { lireLeChoixDesJeuxRange, lireLesChoixDePairesRanges, lireLesReglesRangees, rangerLeChoixDesJeux, rangerLeChoixDuComposant, rangerLesChoixDePaires, rangerLesDossiersDeComposants, rangerLesRegles } from '../src/ecriture/configuration';
+import { lireLesCollectionsRangees, lireLesChoixDesComposants, rangerLesCollections, lireLeChoixDesJeuxRange, lireLesChoixDePairesRanges, lireLesReglesRangees, rangerLeChoixDesJeux, rangerLeChoixDuComposant, rangerLesChoixDePaires, rangerLesDossiersDeComposants, rangerLesRegles } from '../src/ecriture/configuration';
 import { ignorerUnRole } from '../src/ecriture/ignores';
 import { atelierDEcriture } from './figmaDeTest';
 
@@ -94,4 +94,42 @@ test('ignorer un rôle garde les champs inconnus de la note d’un autre constat
   poser('justificationsDesIgnores', { 'C1:a': note });
   assert.equal(ignorerUnRole(api, 'surface/subtle', 'Raison.').ecrit, true);
   assert.deepEqual((lire('justificationsDesIgnores') as Record<string, unknown>)['C1:a'], note);
+});
+
+for (const [nom, contenu] of [
+  ['la réponse de dossier inconnue', { dossiers: [{ dossier: 'texte', choix: 'voulu' }, { dossier: 'fond', choix: 'deleguer' }] }],
+  ['le champ inconnu d’une association de mode', { modesDesDossiers: [{ dossier: 'texte', mode: 'clair', collection: 'X' }] }],
+] as const) test(`décocher une autre règle d’alias garde ${nom}`, () => {
+  const avant = { ...REGLE, ...contenu };
+  const b = banc('reglesDAlias', [avant, { source: 'Autre', cible: 'Teintes', type: null }]);
+  assert.equal(rangerLesRegles(b.api, lireLesReglesRangees(b.api).filter((regle) => regle.source !== 'Autre')), true);
+  assert.deepEqual(b.lire(), [avant]);
+});
+
+test('ajouter une exception à une paire garde l’exception d’un format inconnu', () => {
+  const inconnue = { variable: 'y', mode: 'm' };
+  const b = banc('pairesDeGroupes', [{ ...PAIRE, choix: 'comparer', exceptions: ['x', inconnue] }]);
+  const lues = lireLesChoixDePairesRanges(b.api);
+  assert.equal(rangerLesChoixDePaires(b.api, lues.map((paire) => ({ ...paire, exceptions: [...paire.exceptions, 'z'] }))), true);
+  assert.deepEqual((b.lire() as { exceptions: unknown[] }[])[0].exceptions, ['x', 'z', inconnue]);
+});
+
+for (const range of ['["Teintes","Tail', '{"version":2,"noms":["Teintes"]}', '[{"nom":"Teintes","mode":"clair"}]', 'null']) {
+  test(`cocher une collection refuse de remplacer le choix illisible ${range}`, () => {
+    const { api } = atelierDEcriture();
+    api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.collectionsDuComposant, range);
+    assert.equal(rangerLesCollections(api as never, ['Marque']), false);
+    assert.equal(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.collectionsDuComposant), range);
+    assert.deepEqual(lireLesCollectionsRangees(api as never), []);
+  });
+}
+
+test('répondre à une question de fonction garde une réponse de couleur inconnue', () => {
+  const brut = [{ cle: 'btn', nom: 'Bouton', unites: ['Teintes'], fonction: { interactif: true, couleursDesPieces: { 'icone:gauche': 'composant', puce: 'degrade' } } }];
+  const b = banc('collectionsParComposant', brut);
+  const courant = lireLesChoixDesComposants(b.api)[0];
+  assert.equal(rangerLeChoixDuComposant(b.api, 'btn', { ...courant, fonction: fonctionAvecLaReponse(courant.fonction, 'proprieteDesEtats', 'State')! }), true);
+  assert.deepEqual((b.lire() as typeof brut)[0].fonction, { interactif: true, proprieteDesEtats: 'State', couleursDesPieces: { 'icone:gauche': 'composant', puce: 'degrade' } });
+  assert.equal(rangerLeChoixDuComposant(b.api, 'btn', { ...courant, fonction: fonctionAvecLaCouleur(courant.fonction, 'icone:gauche', 'sienne')! }), true);
+  assert.deepEqual((b.lire() as typeof brut)[0].fonction.couleursDesPieces, { 'icone:gauche': 'sienne', puce: 'degrade' });
 });
