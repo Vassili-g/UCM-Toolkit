@@ -460,8 +460,17 @@ function perteDejaConstatee(document: Arbre, complet: Arbre, chemin: string, con
   return false;
 }
 
+/** Deux valeurs écrites pareil, à l'alpha près des derniers bits : seule l'associativité des multiplications d'alpha les change. */
+export function memesValeursAuxDerniersBits(a: unknown, b: unknown, texte: (valeur: unknown) => string = JSON.stringify): boolean {
+  if (texte(a) === texte(b)) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || !('alpha' in a) || !('alpha' in b)) return false;
+  if (typeof a.alpha !== 'number' || typeof b.alpha !== 'number') return false;
+  return Math.abs(a.alpha - b.alpha) <= Number.EPSILON * 8 * Math.max(Math.abs(a.alpha), Math.abs(b.alpha))
+    && texte({ ...a, alpha: 0 }) === texte({ ...b, alpha: 0 });
+}
+
 function memeValeur(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
+  return memesValeursAuxDerniersBits(a, b);
 }
 
 function sansDoublons(ecarts: Ecart[]): Ecart[] {

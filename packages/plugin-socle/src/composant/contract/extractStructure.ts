@@ -17,7 +17,7 @@ import {
 import type { PlacedDependencies } from './extractLayout';
 import type { PublishedNodePaths } from './extractLayout';
 import { findSizeRepresentatives } from './extractSizes';
-import { extractVariantTokens } from './extractVariantTokens';
+import { extractVariantTokens, noticeSansCouleurLiee } from './extractVariantTokens';
 import { couleursDesDependances, joindreLesCouleursDesDependances } from './extractSlotTokens';
 import type { PerteDePeinture } from './extractSlotTokens';
 import type { VariantPaintNodeIds, VariantTokenLeaves } from './extractVariantTokens';
@@ -214,6 +214,7 @@ export async function extractStructure(
   // Les règles `@icons` sont relevées avant toute extraction : c'est leur
   // inventaire qui distingue l'encre d'une icône de la surface d'un cadre.
   const iconTargets = new Set(iconNames);
+  const sansCouleurLiee = new Set<ComponentNode>();
   const {
     tokensByComponent,
     strokesByComponent,
@@ -227,6 +228,7 @@ export async function extractStructure(
     composed,
     iconTargets,
     notices,
+    sansCouleurLiee,
   );
 
   // Le node de layout de chaque variant est élu ici, une fois. `findLayoutNode`
@@ -373,6 +375,9 @@ export async function extractStructure(
   for (const { entry, placed } of exactLayouts) {
     await respirerSiBesoin();
     const dependances = await couleursDesDependances(entry.component, resolver, composed, maitres, warnings);
+    if (sansCouleurLiee.has(entry.component) && dependances.feuille.paints.length === 0 && dependances.feuille.strokes.length === 0) {
+      noticeSansCouleurLiee(notices, entry.component);
+    }
     vuesParVariant.set(entry.component, {
       feuille: joindreLesCouleursDesDependances(feuillesParComposant.get(entry.component) ?? { paints: [], strokes: [] }, dependances.feuille),
       placed,

@@ -208,9 +208,12 @@ export function rangerLeChoix(etat: EtatDuChoix): SelectionDeTokens {
     ...(c.extensions.length ? { extensions: [...c.extensions] } : {}),
   }));
   const libraries: LibraryDeLaSelection[] = etat.libraries.map((l) => ({ prefixe: l.prefixe, key: l.key, exportee: l.exportee }));
+  // Une entrée sans paire dont le préfixe est celui d'une entrée affichée est périmée : la garder donnerait deux avis contradictoires pour un même préfixe.
+  const horsPrefixes = <T extends { prefixe: string }>(sansPaire: T[], affichees: { prefixe: string }[]) =>
+    sansPaire.filter(({ prefixe }) => !affichees.some((affichee) => affichee.prefixe === prefixe));
   return {
-    collections: [...collections, ...etat.sansPaire.collections].sort(parPrefixe),
-    libraries: [...libraries, ...etat.sansPaire.libraries].sort(parPrefixe),
+    collections: [...collections, ...horsPrefixes(etat.sansPaire.collections, collections)].sort(parPrefixe),
+    libraries: [...libraries, ...horsPrefixes(etat.sansPaire.libraries, libraries)].sort(parPrefixe),
     ...((etat.styles?.length || etat.sansPaire.styles?.length) ? { styles: [
       ...(etat.styles ?? []).map(({ sorte, exportee, dossiers }) => ({ sorte, exportee, ...(dossiers.length ? { dossiers: [...dossiers].sort() } : {}) })),
       ...(etat.sansPaire.styles ?? []),

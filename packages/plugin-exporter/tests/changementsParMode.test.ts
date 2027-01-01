@@ -10,6 +10,7 @@ import { createBandeDesChangements } from '../src/ui/components/BandeDesChangeme
 import { changementsDuContenu } from '../src/tokens/baseDesChangements';
 import { comme } from '../../plugin-socle/tests/aides/domDeTest';
 import { monter } from './aides/interfaceMontee';
+import { exporterLeFichier, texteInvente } from './fichierDeVariables';
 
 type Valeur = number | string;
 /** Une collection `pieces` d'une variable ; `modes` à un seul élément publie la valeur sans axe, comme l'Exporter. */
@@ -69,4 +70,12 @@ test('une variable renommée dont un mode est renommé donne une ligne par mode 
   const apres = publication('ecart', { Light: 8, Night: 4 });
   assert.deepEqual(comparerLesTokens(aplatirLesTokens(avant), aplatirLesTokens(apres)).map(({ mode }) => mode).sort(), ['Dark', 'Night']);
   assert.deepEqual(lignes(avant, apres), ['Dark : 4 → —', 'Night : — → 4']);
+});
+
+test('un interligne en pixels qui change avec un rapport DTCG identique montre les deux réglages (audit exporter-tokens-changements-033)', async () => {
+  const exporter = async (fontSize: number, value: number) => JSON.parse((await exporterLeFichier({ fichier: {
+    collections: [], variables: [], textStyles: [texteInvente({ fontSize, lineHeight: { unit: 'PIXELS', value } })],
+  } })).content) as DocumentDeTokens;
+  const affichees = lignes(await exporter(16, 24), await exporter(20, 30));
+  assert.ok(affichees.some((ligne) => ligne.includes('24') && ligne.includes('30')), JSON.stringify(affichees));
 });

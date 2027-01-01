@@ -174,12 +174,17 @@ export function releverLesCollections(
   };
 
   const racines = new Map(collectionsPubliees.map((collection) => [collection.id, collection]));
-  parcourirLesChaines(origines, { racines, connues: collections, variables, axes }, (origine, id, variable) => {
+  parcourirLesChaines(origines, { racines, connues: collections, variables, axes: axesDesCollections(collectionsPubliees).axes }, (origine, id, variable) => {
     if (!variable) {
       if (cleDeBibliotheque(id) !== null) bloquer('variable-de-library-illisible', id, origine);
       return;
     }
     if (!collections.has(variable.variableCollectionId) && distantes.has(id)) bloquer('collection-de-library-illisible', variable.variableCollectionId, origine);
+  }, (variable) => {
+    const proprietaire = lecture.collectionsDistantes.find(({ id }) => id === variable.variableCollectionId);
+    // Même règle que `variablesDeLibraryAtteintes` : une copie que le fichier ne publie pas se traverse sans s'élargir.
+    return proprietaire !== undefined && !estUneExtension(proprietaire) && cochees.has(proprietaire.key)
+      && lecture.autresCopies?.[variable.id] === undefined;
   });
 
   const dossiersParVariable = new Map<string, Pick<DossierDeCollection, 'segment' | 'nom'>>();

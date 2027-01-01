@@ -77,7 +77,7 @@ import type { Annonce } from 'ucm-plugin-socle/src/composant/annonce';
 import { BUDGET_DE_COPIE_MS, executerAuPlus } from 'ucm-plugin-socle/src/composant/analyse/limiteur';
 import { creerContexteCooperatif } from 'ucm-plugin-socle/src/composant/contract/porteeDAnalyse';
 import { nommerLAutreCopie, reunirLesCopies } from './copiesDeLibrary';
-import { contexteDeLaFeuille, contexteDuFichier, contextesDuFichierComplet } from './garde';
+import { contexteDeLaFeuille, contexteDuFichier, contextesDuFichierComplet, memesValeursAuxDerniersBits } from './garde';
 
 /** Ce que la commande renvoie à l'UI : le fichier à télécharger + un bilan. */
 export type TokensExport = {
@@ -2189,14 +2189,7 @@ function modesPerdus(
     return false;
   }));
   const lireFiltre = lecteurDeModesPerdus(reduit, indexFiltre);
-  const memesValeurs = (a: unknown, b: unknown): boolean => {
-    if (canonique(a) === canonique(b)) return true;
-    if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || !('alpha' in a) || !('alpha' in b)) return false;
-    if (typeof a.alpha !== 'number' || typeof b.alpha !== 'number') return false;
-    // Seule l'associativité des multiplications d'alpha peut changer les derniers bits.
-    return Math.abs(a.alpha - b.alpha) <= Number.EPSILON * 8 * Math.max(Math.abs(a.alpha), Math.abs(b.alpha))
-      && canonique({ ...a, alpha: 0 }) === canonique({ ...b, alpha: 0 });
-  };
+  const memesValeurs = (a: unknown, b: unknown): boolean => memesValeursAuxDerniersBits(a, b, canonique);
   type EcartDeContexte = {
     variable: Variable; chemin: string; dependances: Set<string>; collections: Set<string>;
     mode: string; cibles: Map<string, Set<Variable>>;

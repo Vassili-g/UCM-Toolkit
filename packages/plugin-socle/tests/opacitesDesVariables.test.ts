@@ -104,3 +104,16 @@ test('la même variable lue dans deux modes d’alphas différents est la même 
   assert.equal(clair.visible, true);
   assert.equal(clair.signature, sombre.signature);
 });
+
+test('un fill et un stroke liés à la même variable composée : le blend mode du stroke à 0 % reste une perte', async () => {
+  const composee = { valeurs: { clair: { color: alias('noir'), opacity: 0 }, sombre: { color: alias('noir'), opacity: 100 } }, rendue: { ...NOIR, a: 0.5 } };
+  poserFigma({ composee, noir: { valeurs: { clair: { ...NOIR, a: 0.5 }, sombre: { ...NOIR, a: 0.5 } } } });
+  const lie = { boundVariables: { color: alias('composee') } };
+  const node = {
+    type: 'FRAME', id: 'cadre', name: 'Card', resolvedVariableModes: {},
+    fills: [{ type: 'SOLID', color: NOIR, opacity: 0.5, ...lie }],
+    strokes: [{ type: 'SOLID', color: NOIR, opacity: 0, blendMode: 'MULTIPLY', ...lie }],
+  } as unknown as SceneNode;
+  const proprietes = unsupportedPropertyWarnings(node, false, new Map(), await opacitesDesVariables(node)).map(({ propriete }) => propriete);
+  assert.deepEqual(proprietes, ['blendMode']);
+});

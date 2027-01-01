@@ -10,7 +10,7 @@ import { releverLesCollections } from '../src/tokens/collections';
 import { avecDesCles, lectureDuFichier } from './aides/lectureDuFichier';
 import { fichierDeTaille } from './aides/fichierDeTaille';
 import { tiree } from './aides/equivalenceDeLExport';
-import { alias, collection, variable } from './fichierDeVariables';
+import { alias, collection, rgba, variable } from './fichierDeVariables';
 import { mulberry32 } from '../../kit/tests/stress/commun/prng';
 
 type Arbre = Record<string, any>;
@@ -398,4 +398,29 @@ test('la liste des contextes utiles d’un jeu d’axes se calcule une fois par 
   assert.equal(compteursDeLaMemoire.listesDeContextes - avant, 2);
   construireLesTokens(partagee, cocherUneCollection(depart, 'primitives', false));
   assert.equal(compteursDeLaMemoire.listesDeContextes - avant, 2);
+});
+
+test('décocher le relais d’une chaîne d’opacités ne donne aucun écart de garde sur les derniers bits de l’alpha', async () => {
+  const { garderLExportFiltre, constatsDeLaGarde } = await import('../src/tokens/garde');
+  const composee = (couleur: unknown, opacite: number) => ({ color: couleur, opacity: opacite }) as unknown as VariableValue;
+  const fichier = () => {
+    const base = collection('base', 'Base', ['Mode 1']);
+    const relais = collection('relais', 'Relais', ['Mode 1']);
+    const finale = collection('finale', 'Finale', ['Mode 1']);
+    return avecDesCles({
+      collections: [base, relais, finale],
+      variables: [
+        variable(base, 'cbase', 'color/base', 'COLOR', [rgba(0.2, 0.3, 0.4, 0.3)]),
+        variable(relais, 'crelais', 'color/relais', 'COLOR', [composee(alias('cbase'), 10)]),
+        variable(finale, 'cfinale', 'color/finale', 'COLOR', [composee(alias('crelais'), 20)]),
+      ],
+      textStyles: [],
+    });
+  };
+  const complet = JSON.parse(construireLesTokens(lectureDuFichier(fichier())).content);
+  const lecture = lectureDuFichier(fichier());
+  const etat = cocherUneCollection(rapprocherLeChoix(releverLesCollections(lecture), null), 'relais', false);
+  const sortie = construireLesTokens(lecture, etat);
+  const ecarts = garderLExportFiltre(JSON.parse(sortie.content), complet, { modesPerdus: sortie.clesAuxModesPerdus });
+  assert.deepEqual(constatsDeLaGarde(ecarts), []);
 });

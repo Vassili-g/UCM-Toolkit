@@ -93,19 +93,24 @@ async function baseDe(variantId: string, contexte: Contexte): Promise<Base | nul
   return base;
 }
 
-/** La prop de ce propriétaire règle-t-elle la propriété `cle` de la pièce posée à ce slot ? */
-function exposeeAuSlot(proprietaire: Analyse, slotPath: readonly string[], cle: string): boolean {
-  return Object.values(proprietaire.props).some((prop) => {
+/**
+ * La prop de ce propriétaire règle-t-elle la propriété `cle` de la pièce posée à ce slot, dans ce variant du propriétaire ? Une prop
+ * exposée ne règle l'occurrence que là où l'instance est exposée : ailleurs, l'occurrence garde sa propre valeur.
+ */
+function exposeeAuSlot(proprietaire: Analyse, variantId: string, slotPath: readonly string[], cle: string): boolean {
+  const { proprietesExposees } = proprietaire.pourLaPublication;
+  return Object.entries(proprietaire.props).some(([cleDeLaProp, prop]) => {
     const source = (prop as ContractProp & { source?: { slotPath: string[]; prop: string } }).source;
-    return source !== undefined && source.prop === cle && memeAdresse(source.slotPath, slotPath);
+    return source !== undefined && source.prop === cle && memeAdresse(source.slotPath, slotPath)
+      && proprietesExposees.some((exposee) => exposee.cle === cleDeLaProp && exposee.variantId === variantId);
   });
 }
 
 /**
  * Les textes de propriété que l'occurrence change : une valeur de propriété `TEXT` de l'API de la pièce, lue sur l'instance ou sur
- * ses instances exposées, différente de celle que la variante citée applique, et que le propriétaire n'expose pas à ce slot.
+ * ses instances exposées, différente de celle que la variante citée applique, et que le propriétaire n'expose pas à ce slot dans ce variant.
  */
-function argsDeLOccurrence(renvoi: RenvoiDePiece, proprietaire: Analyse, cite: Analyse, base: Base): Record<string, string> | undefined {
+function argsDeLOccurrence(renvoi: RenvoiDePiece, proprietaire: Analyse, variantDuProprietaire: string, cite: Analyse, base: Base): Record<string, string> | undefined {
   const { propertyModel, proprietesExposees } = cite.pourLaPublication;
   const lues = new Map<string, string>();
   for (const [nomFigma, valeur] of Object.entries(renvoi.textes.get(renvoi.nodeId) ?? {})) {
@@ -119,7 +124,7 @@ function argsDeLOccurrence(renvoi: RenvoiDePiece, proprietaire: Analyse, cite: A
   }
   const args: Record<string, string> = {};
   for (const [cle, valeur] of lues) {
-    if (base.applied[cle] === valeur || exposeeAuSlot(proprietaire, renvoi.slotPath, cle)) continue;
+    if (base.applied[cle] === valeur || exposeeAuSlot(proprietaire, variantDuProprietaire, renvoi.slotPath, cle)) continue;
     Object.defineProperty(args, cle, { value: valeur, enumerable: true, writable: true, configurable: true });
   }
   return Object.keys(args).length > 0 ? args : undefined;
@@ -151,9 +156,9 @@ function usagesChanges(occurrence: readonly SampleInstance[] = [], cite: readonl
  * Pose l'échantillon du renvoi et de ses renvois intérieurs. `proprietaire` est l'analyse dont la vue contient le renvoi, et `source`
  * celle dont les relevés ont lu l'occurrence : l'hôte pour un renvoi imbriqué, qui se lit dans le même relevé que son parent.
  */
-async function poserUn(renvoi: RenvoiDePiece, proprietaire: Analyse, source: Analyse, contexte: Contexte): Promise<void> {
+async function poserUn(renvoi: RenvoiDePiece, proprietaire: Analyse, variantDuProprietaire: string, source: Analyse, contexte: Contexte): Promise<void> {
   const cite = contexte.parVariante.get(renvoi.variant);
-  for (const interieur of renvoi.pieces) await poserUn(interieur, cite ?? proprietaire, source, contexte);
+  for (const interieur of renvoi.pieces) await poserUn(interieur, cite ?? proprietaire, renvoi.variant, source, contexte);
   const base = cite ? await baseDe(renvoi.variant, contexte) : null;
   if (!cite || !base) return;
 
@@ -168,7 +173,7 @@ async function poserUn(renvoi: RenvoiDePiece, proprietaire: Analyse, source: Ana
     propertySurfaces,
   ));
 
-  const args = argsDeLOccurrence(renvoi, proprietaire, cite, base);
+  const args = argsDeLOccurrence(renvoi, proprietaire, variantDuProprietaire, cite, base);
   const text = textesChanges(occurrence.text, base.sample.text);
   const composes = usagesChanges(occurrence.composes, base.sample.composes);
   const pieces = renvoi.pieces.flatMap(({ echantillon }) => (echantillon ? [echantillon] : []));
@@ -192,10 +197,10 @@ export async function poserLesEchantillonsDesPieces(analyses: readonly Analyse[]
   }
   const contexte: Contexte = { parVariante, arrets: new Map(), bases: new Map() };
   for (const analyse of analyses) {
-    for (const renvois of analyse.pourLaPublication.renvoisDesPieces.values()) {
+    for (const [variant, renvois] of analyse.pourLaPublication.renvoisDesPieces) {
       for (const renvoi of renvois) {
         await respirerSiBesoin();
-        await poserUn(renvoi, analyse, analyse, contexte);
+        await poserUn(renvoi, analyse, variant.id, analyse, contexte);
       }
     }
   }

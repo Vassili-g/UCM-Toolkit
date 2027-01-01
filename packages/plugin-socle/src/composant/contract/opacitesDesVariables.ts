@@ -95,15 +95,17 @@ export async function opacitesDesVariables(node: SceneNode, peinturesLues?: read
     for (const paint of peintures) {
       const id = paint.boundVariables?.color?.id;
       const opacite = paint.opacity ?? 1;
-      if (id === undefined || lues.has(id) || paint.type !== 'SOLID' || paint.visible === false || opacite === 1) continue;
-      const alphas: number[] = [];
+      if (id === undefined || paint.type !== 'SOLID' || paint.visible === false || opacite === 1) continue;
+      const deja = lues.get(id);
+      if (deja?.some((alpha) => memeOpacite(alpha, opacite))) continue;
+      const alphas: number[] = [...(deja ?? [])];
       const ajouter = async (lire: () => Promise<number | null>): Promise<void> => {
         try {
           const alpha = await lire();
           if (alpha !== null) alphas.push(alpha);
         } catch { /* Une lecture refusée ne prouve rien : la perte reste. */ }
       };
-      await ajouter(async () => alphaDe((await natif<VariableNative>('variableNative', id))?.resolveForConsumer?.(node)?.value));
+      if (!deja) await ajouter(async () => alphaDe((await natif<VariableNative>('variableNative', id))?.resolveForConsumer?.(node)?.value));
       if (!alphas.some((alpha) => memeOpacite(alpha, opacite))) {
         await ajouter(() => alphaSelonLaChaine(id, champDuNoeud<Readonly<Record<string, string>> | undefined>(node, 'resolvedVariableModes') ?? {}));
       }

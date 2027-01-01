@@ -356,7 +356,13 @@ export function comparerLesTokens(ancien: TokensAplatis, nouveau: TokensAplatis)
       }
       // `$value` et les réglages portent tous deux l'interligne et l'espacement des lettres : une ligne suffit.
       for (const champ of reglagesChanges(avant, apres)) {
-        if (!lignes.some((ligne) => ligne.champ === champ)) lignes.push({ nature: 'modifiee', avant, apres, champ });
+        if (lignes.some((ligne) => ligne.champ === champ)) continue;
+        // `$value` ne change pas (même rapport) : la ligne montre le réglage qui change, à défaut la valeur qu'il remplace.
+        const lu = (feuille: FeuilleAplatie) => {
+          const lue = feuille.r?.[champ] ?? feuille.c?.['']?.[champ];
+          return lecture(lue?.a, lue?.h);
+        };
+        lignes.push({ nature: 'modifiee', avant, apres, champ, lectures: { avant: lu(avant), apres: lu(apres) } });
       }
       const surcharges = lignesDesSurcharges(ancien, nouveau, avant, apres);
       // Les surcharges ont leurs lignes : la ligne de la variable ne reste que si autre chose change.

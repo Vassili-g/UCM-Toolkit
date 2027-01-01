@@ -1277,6 +1277,8 @@ Une collection ou une library absente de ce choix porte sur sa carte la ligne
 « Nouvelle depuis la dernière publication » ou « Nouvelle depuis votre dernier choix ».
 Un choix dont aucune entrée ne se rapproche décrit un autre fichier, et aucune carte
 ne porte alors cette ligne.
+Une entrée sans paire garde sa place dans le choix publié, sauf quand une carte affichée
+porte déjà son préfixe : elle est alors retirée, pour qu'un préfixe n'ait qu'un avis.
 Une carte que le designer replie le reste à chaque rendu et à chaque changement de
 destination, tant que le plugin reste ouvert, même quand elle porte un constat. Sa tête compte
 les bloquants en rouge et les constats à vérifier en orange.
@@ -1328,7 +1330,9 @@ Chaque ligne porte le signe de son type. Une valeur retirée est rouge et barré
 une valeur ajoutée est verte. Les lignes se rangent par collection dans l'ordre
 des cartes, puis par chemin. Les styles suivent les collections sous Textes,
 Ombres et Dégradés. Un champ composé modifié donne une ligne qui nomme ce champ
-et montre ses deux valeurs. Une référence montre le nom du token cité.
+et montre ses deux valeurs. Un interligne ou un espacement des lettres dont la valeur
+publiée reste la même montre le réglage Figma qui change, par exemple de 24 px à 30 px.
+Une référence montre le nom du token cité.
 Une variable citée ne donne aucune ligne de style tant que la valeur publiée
 du style reste identique. Un style absent de la base apparaît en nouveau,
 même avant le premier envoi des styles. La feuille montre toutes les lignes du filtre.

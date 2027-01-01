@@ -16,9 +16,10 @@ import type { Contract, PieceReference } from '@ucm-kit/core/format';
 import { CONTRACT_VERSION } from '@ucm-kit/core/format';
 import { jugerLesCouleursDesPieces } from 'ucm-plugin-socle/src/composant/contract/jugementDesCouleurs';
 import type { Verdict } from 'ucm-plugin-socle/src/composant/contract/jugementDesCouleurs';
-import { dessinerLaboratoire, type DessinLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
+import { dessinerLaboratoire, peintureLaboratoire, type DessinLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
 import { enDur, repeindre } from '../../plugin-socle/tests/generateur/enDur';
+import { calqueDe, idDeCopie, surcharger } from '../../plugin-socle/tests/generateur/capacites';
 import { peinturesLibresDe } from '../../plugin-socle/tests/generateur/verite';
 import { assemblerLeDocument } from './aides/documentDuBanc';
 
@@ -222,4 +223,37 @@ test('l’oracle du banc voit chaque peinture libre, et le jugement en rend une 
   assert.deepEqual(attendues, ['cellule-0|fills|0', 'cellule-0|fills|1', 'cellule-1|fills|0', 'cellule-1|fills|1']);
   const jugees = jugerLesCouleursDesPieces(interne, DOSSIER).couleurs.filter(({ enDur: libre }) => libre);
   assert.deepEqual(jugees.map(({ variant, champ, indice }) => `${variant}|${champ}|${indice}`).sort(), attendues);
+});
+
+test('un fond en dur à la racine, remplacé par chaque occurrence, ne publie aucune perte de couleur', async () => {
+  const doc = enDur(dessinerLaboratoire('apercus-remplaces'), 'fills', [BLEU(0.5)], ['cellule-0', 'cellule-1', 'cellule-2']);
+  for (const [id, r] of [['pose', 0.1], ['pose-bis', 0.2]] as const) {
+    const occurrence = calqueDe(doc, id);
+    occurrence.props.fills = [BLEU(r)];
+    occurrence.props.boundVariables = {};
+    (occurrence.props.overrides ??= []).push({ id, overriddenFields: ['fills'] });
+  }
+  const { contrat15, interne } = await assemblerLeDocument(doc, DOSSIER);
+  const jugement = jugerLesCouleursDesPieces(interne, DOSSIER);
+  for (const id of ['cellule-0', 'cellule-1', 'cellule-2']) assert.ok(jugement.apercusEnDur.has(`${id}|fills`), `${id} est jugé d'aperçu`);
+  const pertes = contrat15.meta.diagnostics.filter((d: { code: string; contractPath?: string; message: string }) =>
+    d.code === 'UCM_PORTABLE_PROJECTION_WARNING' && d.contractPath?.startsWith('pieces.Cellule.') && /sans variable|couleur non transmise/.test(d.message));
+  assert.deepEqual(pertes, []);
+});
+
+test('un fond en dégradé dont l’icône est recolorée n’annonce pas qu’aucune couleur n’est exportée', async () => {
+  const degrade = { type: 'GRADIENT_LINEAR', visible: true, opacity: 1, blendMode: 'NORMAL', gradientTransform: [[1, 0, 0], [0, 1, 0]],
+    gradientStops: [{ position: 0, color: { r: 0, g: 0, b: 0, a: 1 } }, { position: 1, color: { r: 1, g: 1, b: 1, a: 1 } }] };
+  const notices = async (recolore: boolean) => {
+    const doc = dessinerLaboratoire('icone-hote');
+    const racine = calqueDe(doc, 'v');
+    racine.props.fills = [degrade];
+    racine.props.boundVariables = {};
+    if (recolore) surcharger(doc, 'icone-v', idDeCopie('icone-v', idDeCopie('glyphe-0', 'etoile-trace')), 'fills', [peintureLaboratoire('troisieme')]);
+    const { contrat15 } = await assemblerLeDocument(doc);
+    return contrat15.meta.diagnostics.filter((d: { code: string; contractPath?: string; message: string }) =>
+      d.code === 'UCM_EXPORT_NOTICE' && d.message.includes('Aucune couleur n’est exportée pour lui.') && d.message.includes(`« ${racine.name} »`));
+  };
+  assert.equal((await notices(false)).length, 1, 'le dégradé seul garde sa notice');
+  assert.deepEqual(await notices(true), []);
 });

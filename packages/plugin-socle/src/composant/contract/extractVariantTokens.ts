@@ -80,6 +80,16 @@ export function placementNodeIds(
   };
 }
 
+/** La notice d'un variant dont aucune couleur publiée n'est reliée à une variable. */
+export function noticeSansCouleurLiee(notices: string[], component: ComponentNode): void {
+  pousserLocalise(notices, 'Variant', component, {
+    famille: 'variables',
+    manque: 'aucun fill ni stroke n’est relié à une variable.',
+    impact: 'Aucune couleur n’est exportée pour lui.',
+    action: 'Reliez ses fills et ses strokes à des variables Figma, puis réexportez.',
+  });
+}
+
 /**
  * Point d'entrée : relève les tokens de toutes les variantes (tous les axes,
  * toutes les couleurs).
@@ -91,6 +101,11 @@ export async function extractVariantTokens(
   composed: ComposedInstances = new Map(),
   iconNames: ReadonlySet<string> = new Set(),
   notices: string[] = warnings,
+  /**
+   * Quand l'appelant lit les couleurs des dépendances, il juge lui-même si le variant sans couleur liée en exporte une : la notice
+   * « aucune couleur n'est exportée » ne se pose pas ici, le variant rejoint cet ensemble.
+   */
+  candidatsSansCouleur?: Set<ComponentNode>,
 ): Promise<{
   /** Feuille exacte de chaque node, y compris lorsque ses coordonnées sont dupliquées. */
   tokensByComponent: Map<ComponentNode, SlotTokens>;
@@ -154,12 +169,8 @@ export async function extractVariantTokens(
     // illisible a celui du résolveur ou l'abstention du relevé, et un variant sans aucune peinture visible n'a rien à relier.
     const vu = observationDeLaFeuille(leaf);
     if (leaf.paints.length === 0 && leaf.strokes.length === 0 && vu.visibles > 0 && vu.libres === 0 && vu.nonLues === 0) {
-      pousserLocalise(notices, 'Variant', entry.component, {
-        famille: 'variables',
-        manque: 'aucun fill ni stroke n’est relié à une variable.',
-        impact: 'Aucune couleur n’est exportée pour lui.',
-        action: 'Reliez ses fills et ses strokes à des variables Figma, puis réexportez.',
-      });
+      if (candidatsSansCouleur) candidatsSansCouleur.add(entry.component);
+      else noticeSansCouleurLiee(notices, entry.component);
     }
     exact.push({ entry, leaf });
   }

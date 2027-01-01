@@ -137,3 +137,31 @@ test('le texte changé par l’occurrence dans un détail à plat est publié da
   assert.ok(textesDesPieces.includes('Confirmer'), `textes des pièces publiés : ${JSON.stringify(textesDesPieces)}`);
   assert.equal(texteDuContrat, 'Confirmer');
 });
+
+/** Le laboratoire `deux-expositions` où la pièce expose une propriété TEXT, liée au texte de la pièce, dans `v` seulement. */
+function dessinerUneExpositionDansV() {
+  const label = 'Label#9:9';
+  const doc = dessinerLaboratoire('deux-expositions');
+  calqueDe(doc, 'cellule').props.componentPropertyDefinitions[label] = { type: 'TEXT', defaultValue: 'Texte' };
+  calqueDe(doc, 'texte-0').props.componentPropertyReferences.characters = label;
+  for (const instance of ['pose', 'pose-bis', 'pose-seconde']) {
+    calqueDe(doc, instance).props.isExposedInstance = instance !== 'pose-bis';
+    calqueDe(doc, instance).props.componentProperties[label] = { type: 'TEXT', value: 'Texte' };
+    calqueDe(doc, idDeCopie(instance, 'texte-0')).props.componentPropertyReferences = { characters: label };
+  }
+  poserUnePropriete(doc, 'pose', label, 'Posé par v');
+  poserUnePropriete(doc, 'pose-bis', label, 'Posé par v-bis');
+  return doc;
+}
+
+test('le texte saisi dans l’occurrence d’un variant qui n’expose pas la pièce reste publié', async () => {
+  const { interne, contrat } = await analyserLeDessin(dessinerUneExpositionDansV());
+  assert.deepEqual(interne.props.label.source, { slotPath: ['cellule'], prop: 'label' });
+  const echantillonDe = (variantId: string) => {
+    const variant = interne.pourLaPublication.matrix.variants.find(({ component }) => component.id === variantId)!.component;
+    return interne.pourLaPublication.renvoisDesPieces.get(variant)![0].echantillon;
+  };
+  assert.equal(echantillonDe('v'), undefined);
+  assert.deepEqual(echantillonDe('v-bis'), { slotPath: ['cellule'], args: { label: 'Posé par v-bis' } });
+  assert.ok(JSON.stringify(contrat).includes('Posé par v-bis'));
+});

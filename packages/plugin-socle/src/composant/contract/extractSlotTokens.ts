@@ -361,6 +361,7 @@ function warnPeinturesLibres(
   if (estUneRacineDeVariant(warnings, node)) {
     pousserPourLesVariants(warnings, node, {
       famille: 'variables',
+      peintureLibre: field,
       titre: `${stroke ? 'stroke' : 'fill'} : couleur sans variable associée.`,
       impact: 'Le contrat ne transmettra pas les couleurs sans variable associée.',
       action: 'Reliez chaque couleur concernée à une variable dans les variants sélectionnés, '

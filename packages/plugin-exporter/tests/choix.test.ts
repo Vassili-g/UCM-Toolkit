@@ -277,3 +277,13 @@ test('l\'aller-retour avec com.ucm.selection garde la forme, triée par préfixe
   assert.deepEqual(rangerLeChoix(rapprocherLeChoix(r, jsonner(choix))), choix);
   assert.equal(choix.libraries[0].exportee, true);
 });
+
+test('une entrée sans paire au préfixe d’une collection affichée n’est pas publiée à côté d’elle (audit exporter-tokens-changements-034)', () => {
+  const choix: SelectionDeTokens = {
+    collections: [{ prefixe: 'colors', ids: ['KOLD'], exportee: false }, { prefixe: 'palette', ids: ['KA'], exportee: true }],
+    libraries: [],
+  };
+  const etat = rapprocherLeChoix(releve([{ id: 'a', key: 'KA', nom: 'colors' }]), choix);
+  assert.equal(etat.collections[0].origine, 'identifiant');
+  assert.deepEqual(rangerLeChoix(etat).collections, [{ prefixe: 'colors', ids: ['KA'], exportee: true }]);
+});
