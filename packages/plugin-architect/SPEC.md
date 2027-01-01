@@ -206,8 +206,14 @@ diffèrent entre tokens frères, dont les autres segments sont identiques.
 Les mots déjà pris par les autres valeurs quittent la liste.
 « Aucun token » déclare une valeur sans token propre.
 
-`mots` associe chaque propriété à ses valeurs et chaque valeur à son mot, ou à
-`null` pour « Aucun token ». Un choix de mots sans unité garde la recherche par
+`mots` associe chaque propriété à ses valeurs et chaque valeur à un mot (chaîne),
+à une liste de mots à partir de deux, ou à `null` pour « Aucun token ». Un mot de
+la liste vaut la valeur, comme un mot seul, et les mots de toutes les valeurs
+quittent les listes des autres. Chaque réponse C32 ajoute son mot à la valeur,
+sans doublon ; deux réponses pour la même valeur gardent donc leurs deux mots.
+La liste de Configuration montre le premier mot de la valeur ; un changement
+remplace ce premier mot et garde les autres, « Aucun token » et « À choisir »
+changent toute la réponse de la valeur. Un choix de mots sans unité garde la recherche par
 nom. Un changement de mot périme l'analyse. Le retrait du choix efface les
 unités et les mots. Le résumé des autres composants ajoute le nombre de mots
 choisis, valeurs sans token comprises.
@@ -228,7 +234,7 @@ Le catalogue porte seulement les mots du composant analysé dans
 `motsDesVariants`, et ses mots décoratifs dans `motsDecoratifs`, dans les deux
 structures. Le choix du composant garde les mots décoratifs dans `decoratifs`.
 La réponse à la question d'un mot inconnu (C32, `mot-inconnu`) devient la
-correction `mot-de-variante` : Appliquer range `mots[propriété][valeur]`, ou
+correction `mot-de-variante` : Appliquer ajoute le mot à `mots[propriété][valeur]`, ou
 ajoute le mot à `decoratifs` pour « Aucune valeur », puis périme l'analyse
 (`ecriture/mots-de-variantes.ts`). `nommage.ts` reconnaît le mot déclaré en plus de la valeur.
 C22, C24, C81, C25 et C29 partagent cette reconnaissance.

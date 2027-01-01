@@ -16,7 +16,7 @@
  * (origine `configuration`) ; un refus d'écriture ou une valeur identique ne change rien.
  */
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
-import { choisirPourUnePaire, choixDeCollectionsApplicable, cocherLesEspaces, cocherUnChamp, compterLesChamps, fonctionAConfigurer, fonctionAvecLaCouleur, fonctionAvecLaReponse, variablesDuComposantLibre, variantesLibresAConfigurer, type CatalogueDeReference } from '@ucm-kit/core/controles';
+import { avecLePremierMotDeLaValeur, choisirPourUnePaire, choixDeCollectionsApplicable, cocherLesEspaces, cocherUnChamp, compterLesChamps, fonctionAConfigurer, fonctionAvecLaCouleur, fonctionAvecLaReponse, variablesDuComposantLibre, variantesLibresAConfigurer, type CatalogueDeReference } from '@ucm-kit/core/controles';
 import { choisirLaLibrary, lireLesLibraries, type CollectionDeLibrary, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';
 
 import { lireLesReglesDUsage, rangerLesReglesDUsage, lireLaLibraryRangee, lireLesCollectionsRangees, lireLeChoixDuComposant, lireLesChoixDesComposants, lireLeChoixDesJeuxRange, lireLesChoixDePairesRanges, lireLesDossiersDeComposantsRanges, lireLesReglesRangees, rangerLeChoixDuComposant, rangerLaLibrary, rangerLeChoixDesJeux, rangerLesChoixDePaires, rangerLesCollections, rangerLesDossiersDeComposants, rangerLesRegles } from '../ecriture/configuration';
@@ -245,7 +245,9 @@ export const traiterAvec = (controles: (contexte: Contexte) => ControlesDistants
         await lireLaConfiguration(contexte);
         return;
       }
-      const valeurs = { ...courant?.mots?.[demande.propriete], [demande.valeur]: demande.mot };
+      // Un mot remplace le premier mot de la valeur et garde les autres ; « À choisir » et « Aucun token » changent toute la réponse de la valeur.
+      const reponse = demande.mot === null || demande.mot === '' ? demande.mot : avecLePremierMotDeLaValeur(courant?.mots?.[demande.propriete]?.[demande.valeur], demande.mot);
+      const valeurs = { ...courant?.mots?.[demande.propriete], [demande.valeur]: reponse };
       if (demande.mot === '') delete valeurs[demande.valeur];
       const mots = { ...courant?.mots, [demande.propriete]: valeurs };
       if (rangerLeChoixDuComposant(contexte.figma, demande.composant, { nom: demande.nom, unites: lireLeChoixDuComposant(contexte.figma, demande.composant), mots }) && avant !== JSON.stringify(lireLesChoixDesComposants(contexte.figma))) perimerApresUneEcriture(contexte, 'configuration');

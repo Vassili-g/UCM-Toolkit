@@ -103,7 +103,35 @@ export interface ExclusionsDeLExport {
 
 export type CouleurDeLaPiece = 'composant' | 'sienne';
 
-export type MotsDesVariants = Readonly<Record<string, Readonly<Record<string, string | null>>>>;
+/**
+ * Ce que le designer a dit d'une valeur de variant : un mot, une liste de mots quand plusieurs réponses désignent la même valeur, ou `null`
+ * pour « Aucun token ». Un mot de la liste vaut la valeur, comme un mot seul ; le premier est celui que la Configuration montre et remplace.
+ */
+export type MotDeValeur = string | readonly string[] | null;
+
+export type MotsDesVariants = Readonly<Record<string, Readonly<Record<string, MotDeValeur>>>>;
+
+/** Les mots d'une valeur, dans l'ordre rangé, sans mot vide ni doublon ; aucun pour `null` (« Aucun token ») ou une valeur sans réponse. */
+export function motsDeLaValeur(reponse: MotDeValeur | undefined): readonly string[] {
+  if (reponse === null || reponse === undefined) return [];
+  return [...new Set(typeof reponse === 'string' ? [reponse] : reponse)].filter((mot) => mot !== '');
+}
+
+/** La forme rangée de ces mots : une chaîne pour un seul (un choix à un mot garde sa forme), une liste à partir de deux ; `undefined` sans mot. */
+export function reponseDesMots(mots: readonly string[]): string | readonly string[] | undefined {
+  const sansDoublon = motsDeLaValeur(mots);
+  return sansDoublon.length === 0 ? undefined : sansDoublon.length === 1 ? sansDoublon[0] : sansDoublon;
+}
+
+/** La réponse d'une valeur avec ce mot en plus, sans doublon. `null` (« Aucun token ») cède la place : le designer dit que la valeur a ce mot. */
+export function avecLeMotDeLaValeur(reponse: MotDeValeur | undefined, mot: string): string | readonly string[] {
+  return reponseDesMots([...motsDeLaValeur(reponse), mot])!;
+}
+
+/** La réponse d'une valeur dont le premier mot devient `mot` ; les autres mots restent, sans doublon. */
+export function avecLePremierMotDeLaValeur(reponse: MotDeValeur | undefined, mot: string): string | readonly string[] {
+  return reponseDesMots([mot, ...motsDeLaValeur(reponse).slice(1)])!;
+}
 
 /**
  * Ce que le designer déclare de la fonction du composant en structure libre (P46, 5.15). Un champ absent est « À choisir » et ne juge

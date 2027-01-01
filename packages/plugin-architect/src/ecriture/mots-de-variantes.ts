@@ -3,12 +3,13 @@
  * le choix du composant, jamais dans un nom (P55).
  *
  * La correction vise le jeu de variants ou le composant autonome (`cible.layer`), le mot écrit (`avant`) et la réponse (`apres.cle`). Une clé
- * `<propriété>\u0000<valeur>` range `mots[<propriété>][<valeur>] = <mot>` : le mot vaut cette valeur de variante. Une clé vide ajoute le mot
+ * `<propriété>\u0000<valeur>` ajoute le mot à `mots[<propriété>][<valeur>]`, à côté des mots que d'autres
+ * réponses ont donnés à cette valeur de variante (`avecLeMotDeLaValeur` range une chaîne pour un seul mot, une liste à partir de deux, sans doublon). Une clé vide ajoute le mot
  * à `decoratifs`, une seule fois : le kit ne le demande plus ni ne le contrôle. Un mot rangé pour une valeur sort des mots décoratifs, et le
  * choix garde ses `unites`, ses autres mots et ses autres mots décoratifs. Le choix s'écrit par `rangerLeChoixDuComposant`, sous la clé et
  * le nom que le jeu porte encore : un nœud retiré, ou qui n'est plus ni un jeu de variants ni un composant autonome (un variant d'un jeu, par exemple), saute la correction (`objet-change`).
  */
-import type { Correction } from '@ucm-kit/core/controles';
+import { avecLeMotDeLaValeur, type Correction } from '@ucm-kit/core/controles';
 
 import { lireLeChoixDuComposant, lireLesChoixDesComposants, rangerLeChoixDuComposant, type PortDeLibraryChoisie } from './configuration';
 import type { LiaisonSautee } from './liaisons';
@@ -59,7 +60,7 @@ export async function ecrireLesMotsDeVariantes(corrections: readonly Correction[
       const decoratifs = (courant?.decoratifs ?? []).filter((autre) => autre !== mot);
       const mots = { ...courant?.mots };
       if (reponse === null) decoratifs.push(mot);
-      else mots[reponse.propriete] = { ...mots[reponse.propriete], [reponse.valeur]: mot };
+      else mots[reponse.propriete] = { ...mots[reponse.propriete], [reponse.valeur]: avecLeMotDeLaValeur(mots[reponse.propriete]?.[reponse.valeur], mot) };
       const choix = { nom: jeu.name, unites: lireLeChoixDuComposant(api, jeu.key), ...(Object.keys(mots).length ? { mots } : {}), decoratifs };
       if (!rangerLeChoixDuComposant(api, jeu.key, choix)) { sautees.push({ id: correction.id, motif: 'erreur' }); continue; }
       ecrites.push(correction.id);

@@ -3,7 +3,7 @@
  * document pour toute l'équipe du fichier : données partagées du nœud racine, sous `ESPACE_ARCHITECT`. Ce sont les seules écritures de
  * la configuration dans le document ; le niveau d'accessibilité, lui, est une préférence personnelle et reste dans `clientStorage`.
  */
-import { CHAMPS_DE_JEU, CHAMPS_DE_LA_FONCTION, lireLaFonction, lireLeChoixDesJeux, lireLesChoixDePaires, lireLesDossiersDeComposants, lireLesReglesDAlias, texteDesChoixDePaires, texteDesDossiersDeComposants, texteDesReglesDAlias, texteDuChoixDesJeux, type ChoixDePaire, type ChoixDesJeux, type DossierDeComposants, type RegleDAlias } from '@ucm-kit/core/controles';
+import { CHAMPS_DE_JEU, CHAMPS_DE_LA_FONCTION, lireLaFonction, lireLeChoixDesJeux, lireLesChoixDePaires, lireLesDossiersDeComposants, lireLesReglesDAlias, reponseDesMots, texteDesChoixDePaires, texteDesDossiersDeComposants, texteDesReglesDAlias, texteDuChoixDesJeux, type ChoixDePaire, type ChoixDesJeux, type DossierDeComposants, type MotDeValeur, type RegleDAlias } from '@ucm-kit/core/controles';
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
 import type { ChoixDeComposant } from '../messages/configuration';
 export type { ChoixDeComposant } from '../messages/configuration';
@@ -353,12 +353,23 @@ function lireLesDecoratifs(brut: unknown): readonly string[] | undefined {
   return mots.length ? mots : undefined;
 }
 
+/** Un mot, une liste de mots (tous non vides, ordre gardé, sans doublon ; un seul mot reprend la forme d'une chaîne) ou `null` ; sinon `undefined`. */
+function lireLaReponseDeValeur(brut: unknown): MotDeValeur | undefined {
+  if (brut === null) return null;
+  if (typeof brut === 'string') return brut === '' ? undefined : brut;
+  if (!Array.isArray(brut) || brut.length === 0 || !brut.every((mot) => typeof mot === 'string' && mot !== '')) return undefined;
+  return reponseDesMots(brut);
+}
+
 /** Une entrée illisible ne retire pas les choix valides des autres propriétés. */
 function lireLesMots(brut: unknown): ChoixDeComposant['mots'] {
   if (!brut || typeof brut !== 'object' || Array.isArray(brut)) return undefined;
   const proprietes = Object.entries(brut).sort(([a], [b]) => a.localeCompare(b)).flatMap(([nom, valeurs]) => {
     if (!valeurs || typeof valeurs !== 'object' || Array.isArray(valeurs)) return [];
-    const valides = Object.entries(valeurs).filter(([, mot]) => mot === null || (typeof mot === 'string' && mot !== '')).sort(([a], [b]) => a.localeCompare(b));
+    const valides = Object.entries(valeurs).flatMap(([valeur, reponse]) => {
+      const lue = lireLaReponseDeValeur(reponse);
+      return lue === undefined ? [] : [[valeur, lue] as const];
+    }).sort(([a], [b]) => a.localeCompare(b));
     return valides.length ? [[nom, Object.fromEntries(valides)]] : [];
   });
   return proprietes.length ? Object.fromEntries(proprietes) : undefined;

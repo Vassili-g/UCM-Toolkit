@@ -16,7 +16,7 @@ matches them.
 Requires Node 22 or later. At the root of the repository:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.240 init
+npx --yes @ucm-kit/cli@0.4.241 init
 ```
 
 1. Commit and push the files `init` wrote.
@@ -27,7 +27,7 @@ npx --yes @ucm-kit/cli@0.4.240 init
 To run the check locally:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.240 check --report ci-report.md
+npx --yes @ucm-kit/cli@0.4.241 check --report ci-report.md
 ```
 
 `--yes` skips the npx confirmation prompt. Pin an exact version, without `^`:
@@ -88,7 +88,7 @@ contract would resolve to the same file. A repository that does not write React
 states its own extension:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.240 init --components Sources/DesignSystem --implementation '{dir}/{id}.swift'
+npx --yes @ucm-kit/cli@0.4.241 init --components Sources/DesignSystem --implementation '{dir}/{id}.swift'
 ```
 
 The three path options act only on a first install. `ucm init` never overwrites
@@ -166,7 +166,7 @@ job runs no code from the repository: it receives the report as an artifact
 and posts it with `ucm rapport-github`, replacing its previous comment:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.240 rapport-github --depot "$GITHUB_REPOSITORY" --demande "$NUMERO" --fichier ci-report.md
+npx --yes @ucm-kit/cli@0.4.241 rapport-github --depot "$GITHUB_REPOSITORY" --demande "$NUMERO" --fichier ci-report.md
 ```
 
 | Option | Effect |
@@ -229,7 +229,7 @@ directory. It writes a minimal report when the check stopped before writing
 one, then posts the report:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.240 rapport-gitlab --projet "$CI_PROJECT_ID" --merge-request "$CI_MERGE_REQUEST_IID" --fichier "$CI_PROJECT_DIR/ci-report.md" --api "$CI_API_V4_URL"
+npx --yes @ucm-kit/cli@0.4.241 rapport-gitlab --projet "$CI_PROJECT_ID" --merge-request "$CI_MERGE_REQUEST_IID" --fichier "$CI_PROJECT_DIR/ci-report.md" --api "$CI_API_V4_URL"
 ```
 
 | Option | Effect |
@@ -386,8 +386,9 @@ property per field, such as `--name-font-size`, and none at the style name.
 A token file in a newer format version stops the command with exit 2.
 An absent reference also stays in place in a stylesheet and exits with 1.
 Two paths that give the same
-CSS name stop the command before any write, with exit 2. A repository whose
-`.ucm/conventions.md` has a `## resolution-token` section keeps its own writing:
+CSS name stop the command before any write, with exit 2. So does a file the
+command reads: the token file, `ucm.config.json` or a `.contract.json`. A repository whose
+`.ucm/conventions.md` has a `## resolution-token` section, byte order mark or not, keeps its own writing:
 the command refuses to write there, and `--verifier` exits 0. The section covers
 only the files whose nearest conventions file it is in: `--verifier` still checks
 the other files of the call.

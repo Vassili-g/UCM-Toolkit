@@ -306,7 +306,20 @@ function poserLesEffetsDuDefaut(catalogue: CatalogueDeReference, constats: reado
     if (variable.type === 'COLOR') { const voisines = voisinesDe(variable); dossiers.set(voisines, (dossiers.get(voisines) ?? new Set()).add(mode)); }
   }
 
+  const avant = lecteurDeCouleurs(catalogue, new Map());
+  const apres = lecteurDeCouleurs(catalogue, ecrites);
   const corrigees = new Set(liens.map(({ variable }) => variable.cle));
+  // Une variable dont l'alias passe par une variable corrigée change aussi : on la lit avant et après plutôt que de suivre la chaîne.
+  // Une variable n'a qu'un dossier, donc qu'une liste de contextes : sa réponse se garde d'une paire à l'autre.
+  const changees = new Map<string, boolean>();
+  const change = (variable: VariableDuCatalogue, contextes: readonly ContexteNomme[]): boolean => {
+    let lue = changees.get(variable.cle);
+    if (lue === undefined) {
+      lue = corrigees.has(variable.cle) || contextes.some(({ contexte }) => JSON.stringify(avant(variable, contexte)) !== JSON.stringify(apres(variable, contexte)));
+      changees.set(variable.cle, lue);
+    }
+    return lue;
+  };
   const paires: PaireDeDossier[] = [];
   for (const [variables, modes] of dossiers) {
     const collection = collectionParCle(catalogue, variables[0].collection)!;
@@ -316,14 +329,12 @@ function poserLesEffetsDuDefaut(catalogue: CatalogueDeReference, constats: reado
     const touches = parMode.flatMap(({ touche, contextes }) => (touche ? contextes : []));
     variables.forEach((a, rang) => {
       for (const b of variables.slice(rang + 1)) {
-        if (!corrigees.has(a.cle) && !corrigees.has(b.cle)) continue;
+        if (!change(a, tous) && !change(b, tous)) continue;
         const sens = sensDeLaPaire(a, b);
         if (sens !== null) paires.push({ encre: sens === 'inverse' ? b : a, fond: sens === 'inverse' ? a : b, sensConnu: sens !== 'inconnu', deuxCouleurs: variables.length === 2, contextes: touches, tous });
       }
     });
   }
-  const avant = lecteurDeCouleurs(catalogue, new Map());
-  const apres = lecteurDeCouleurs(catalogue, ecrites);
   const majoritaire = (paire: PaireDeDossier, lire: Lecteur): boolean => {
     const lus = paire.tous.flatMap(({ contexte }) => contrasteDe(lire, paire, contexte) ?? []);
     return lus.filter(({ exact }) => estLisible(exact)).length * 2 > lus.length;

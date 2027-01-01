@@ -153,7 +153,7 @@ export interface LayerLu {
     stylesMixtes?: boolean;
     /** La valeur de `TextNode.autoRename` : vrai quand Figma renomme le calque d'après son texte. Absent : le lecteur ne l'a pas lue. */
     autoRename?: boolean;
-    /** Le contenu du texte (`TextNode.characters`), coupé à 200 caractères : C104 le cite. Absent : le lecteur ne l'a pas lu. */
+    /** Le contenu entier du texte (`TextNode.characters`), que C104 compare d'un variant à l'autre et cite coupé à 200 caractères. Absent quand le lecteur ne l'a pas lu. */
     contenu?: string;
     plages: { debut: number; fin: number; fontSize: number; fontWeight: number; peintures: PeintureLue[]; liaisons: LiaisonLue[] }[];
   };

@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { clesDesTokensDeCouleurAttendus, clesDesTokensDeTailleAttendus, proposerLesCorrections } from '../src/controles/corrections.js';
 import { candidatsDeModele, proposerLaPropagation } from '../src/controles/propagation.js';
-import { convientALaVariante, nomLibrePourLaVariante, tokensDuComposant, tokensDuComposantParEtapes, variablesDuComposantLibre, choixDeCollectionsApplicable } from '../src/controles/nommage.js';
+import { convientALaVariante, nomLibrePourLaVariante, segmentDeValeurLibre, varianteSansTokenLibre, tokensDuComposant, tokensDuComposantParEtapes, variablesDuComposantLibre, choixDeCollectionsApplicable } from '../src/controles/nommage.js';
 import { couleurLibre, FORMES_LIBRES, structureLibre } from './aides/structuresLibres.js';
-import { CONSTATS_DE_LA_STRUCTURE_LIBRE, estUnTokenDuComposantLibre, variantesLibresAConfigurer } from '../src/controles/index.js';
+import { CONSTATS_DE_LA_STRUCTURE_LIBRE, avecLeMotDeLaValeur, avecLePremierMotDeLaValeur, estUnTokenDuComposantLibre, motsDeLaValeur, variantesLibresAConfigurer } from '../src/controles/index.js';
 import { controlerMapping } from '../src/controles/mapping.js';
+import type { MotsDesVariants } from '../src/controles/catalogue.js';
 
-function alertAvecMots(mots = { Severity: { success: 'positive', warning: 'caution', error: 'danger' } } as Record<string, Record<string, string | null>>) {
+function alertAvecMots(mots = { Severity: { success: 'positive', warning: 'caution', error: 'danger' } } as MotsDesVariants) {
   const jeu = structureLibre('C');
   jeu.releve.jeu.nom = 'Alert';
   jeu.releve.proprietes = [{ nom: 'Severity', type: 'VARIANT', valeurs: ['info', 'success', 'warning', 'error'], defaut: 'info' }];
@@ -366,4 +367,37 @@ test('Un choix dont aucun nom ne désigne une collection lue (collection renomm�
   assert.deepEqual(choixDeCollectionsApplicable(['Ancien', 'Btn'], ['Btn']), ['Ancien', 'Btn']);
   assert.equal(choixDeCollectionsApplicable([], ['Btn']), undefined);
   assert.equal(choixDeCollectionsApplicable(undefined, ['Btn']), undefined);
+});
+
+test('025 : une valeur garde un mot (chaîne) ou plusieurs (liste), sans doublon, et null cède la place', () => {
+  assert.deepEqual(motsDeLaValeur('a'), ['a']);
+  assert.deepEqual(motsDeLaValeur(['a', 'b', 'a']), ['a', 'b']);
+  assert.deepEqual(motsDeLaValeur(null), []);
+  assert.deepEqual(motsDeLaValeur(undefined), []);
+  assert.equal(avecLeMotDeLaValeur(undefined, 'a'), 'a');
+  assert.equal(avecLeMotDeLaValeur('a', 'a'), 'a');
+  assert.deepEqual(avecLeMotDeLaValeur('a', 'b'), ['a', 'b']);
+  assert.deepEqual(avecLeMotDeLaValeur(['a', 'b'], 'a'), ['a', 'b']);
+  assert.equal(avecLeMotDeLaValeur(null, 'a'), 'a');
+  assert.equal(avecLePremierMotDeLaValeur('a', 'c'), 'c');
+  assert.deepEqual(avecLePremierMotDeLaValeur(['a', 'b'], 'c'), ['c', 'b']);
+  assert.equal(avecLePremierMotDeLaValeur(['a', 'b'], 'b'), 'b');
+  assert.equal(avecLePremierMotDeLaValeur(null, 'c'), 'c');
+});
+
+test('025 : un mot de la liste vaut la valeur comme un mot seul, pour la reconnaissance et les listes de Configuration', () => {
+  const mots = { Severity: { success: ['positive', 'danger'], warning: 'caution', error: null } };
+  for (const segment of ['success', 'positive', 'danger']) assert.equal(segmentDeValeurLibre(segment, 'Severity', 'success', mots), true);
+  assert.equal(segmentDeValeurLibre('caution', 'Severity', 'success', mots), false);
+  assert.equal(segmentDeValeurLibre('caution', 'Severity', 'warning', mots), true);
+  assert.equal(varianteSansTokenLibre({ valeurs: { Severity: 'success' } }, mots), false);
+  assert.equal(varianteSansTokenLibre({ valeurs: { Severity: 'error' } }, mots), true);
+  const jeu = alertAvecMots(mots);
+  jeu.lier('success', 'danger');
+  assert.equal(jeu.analyser().some((c) => c.code === 'C22' && c.variants.includes('success')), false);
+  const autre = alertAvecMots(mots);
+  autre.lier('success', 'caution');
+  assert.equal(autre.analyser().some((c) => c.code === 'C22' && c.variants.includes('success')), true);
+  const listes = variantesLibresAConfigurer(jeu.releve, [{ nom: 'Tokens', variables: jeu.catalogue.variables }], ['Tokens/feedback'], { Severity: { success: ['positive', 'danger'], warning: 'caution' } });
+  assert.deepEqual(listes[0].valeurs.map((v) => v.mots), [[], ['positive', 'danger'], ['caution'], []]);
 });

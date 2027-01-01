@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
-import { NOM_CONFIGURATION, referencesDansUnTexte } from "@ucm-kit/core/format";
+import { NOM_CONFIGURATION, referencesDansUnTexte, sansBom } from "@ucm-kit/core/format";
 
 export const CHEMIN_CONVENTIONS = join(".ucm", "conventions.md");
 
@@ -94,7 +94,8 @@ function extraireControles(texte) {
  */
 export function lireConventions(texte, aides) {
   const anomalies = [];
-  const nettoye = remplacerLesCommentaires(texte.normalize("NFC").replace(/\r\n/g, "\n"), (entier, contenu) => (MARQUEUR.test(contenu.trim()) ? entier : ""));
+  // Un éditeur Windows pose un BOM devant la première section : il cacherait son titre.
+  const nettoye = remplacerLesCommentaires(sansBom(texte).normalize("NFC").replace(/\r\n/g, "\n"), (entier, contenu) => (MARQUEUR.test(contenu.trim()) ? entier : ""));
   const lignes = nettoye.split("\n");
 
   let ecrituresParDefaut = true;

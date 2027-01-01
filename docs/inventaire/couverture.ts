@@ -93,7 +93,7 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
     },
     {
       motif: "Les listes de mots des variantes servent à la Configuration d'Architect.",
-      noms: ["variantesLibresAConfigurer"],
+      noms: ["avecLeMotDeLaValeur", "avecLePremierMotDeLaValeur", "motsDeLaValeur", "reponseDesMots", "variantesLibresAConfigurer"],
     },
     {
       motif: "Liste tirée de CODES_DES_CONSTATS, dont la page montre déjà chaque code.",

@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
 
+import { segmentDeValeurLibre } from '../../kit/src/controles/nommage';
 import type { CatalogueDeReference, Constat, Correction, ReleveDeComposant } from '@ucm-kit/core/controles';
 import { CLES_D_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER, ESPACE_ARCHITECT, erreursDeCarte, texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 
@@ -189,6 +190,59 @@ test('le lot écrit le mot avec un seul point d’annulation, et la sorte est é
   assert.deepEqual(rendu.ecrites, ['m1']);
   assert.equal(a.journal.filter((ligne) => ligne === 'commitUndo').length, 1);
   assert.ok(SORTES_ECRITES.includes('mot-de-variante'));
+});
+
+// ---------- Deux réponses pour la même valeur (audit architect-ecriture-025) ----------
+
+const reponseDeTag = (mot: string, valeur = 'Filled'): Correction => ({
+  id: `C32:mot-inconnu:${mot}`, sorte: 'mot-de-variante', cible: { layer: 'tag', champ: 'mots' }, avant: mot,
+  apres: { nom: `Variant = ${valeur}`, cle: `Variant\u0000${valeur}` }, aRelire: { regle: 'Le designer a choisi la valeur.', avant: mot },
+});
+
+function atelierDeTag() {
+  const a = atelierDEcriture();
+  const jeu = a.jeuDeVariants('tag', ['Variant=Filled', 'Variant=Outlined']);
+  jeu.key = 'tag-cle';
+  jeu.name = 'Tag';
+  return { ...a, mots: a.api as unknown as ApiDeMotsDeVariantes, choix: () => lireLesChoixDesComposants(a.api as never) };
+}
+
+test('deux réponses qui désignent la même valeur restent rangées et reconnues, dans l’ordre des réponses', async () => {
+  const a = atelierDeTag();
+  assert.deepEqual(await ecrireLesMotsDeVariantes([reponseDeTag('Solid')], a.mots), { ecrites: ['C32:mot-inconnu:Solid'], sautees: [] });
+  assert.deepEqual(a.choix()[0].mots, { Variant: { Filled: 'Solid' } });
+  const rendu = await ecrireLesMotsDeVariantes([reponseDeTag('Plain')], a.mots);
+  assert.deepEqual(rendu.ecrites, ['C32:mot-inconnu:Plain']);
+  const mots = a.choix()[0].mots;
+  assert.deepEqual(mots, { Variant: { Filled: ['Solid', 'Plain'] } });
+  for (const mot of ['Filled', 'Solid', 'Plain']) assert.equal(segmentDeValeurLibre(mot, 'Variant', 'Filled', mots), true);
+  assert.equal(segmentDeValeurLibre('Plain', 'Variant', 'Outlined', mots), false);
+});
+
+test('la même réponse rangée deux fois ne double pas le mot, et une autre valeur garde ses mots', async () => {
+  const a = atelierDeTag();
+  await ecrireLesMotsDeVariantes([reponseDeTag('Solid'), reponseDeTag('Solid'), reponseDeTag('Line', 'Outlined'), reponseDeTag('Plain')], a.mots);
+  assert.deepEqual(a.choix()[0].mots, { Variant: { Filled: ['Solid', 'Plain'], Outlined: 'Line' } });
+});
+
+test('une réponse « Aucune valeur » ne change pas les mots des valeurs', async () => {
+  const a = atelierDeTag();
+  await ecrireLesMotsDeVariantes([reponseDeTag('Solid'), reponseDeTag('Plain')], a.mots);
+  await ecrireLesMotsDeVariantes([{ ...reponseDeTag('Info'), apres: { nom: 'Aucune valeur', cle: '' } }], a.mots);
+  assert.deepEqual(a.choix()[0].mots, { Variant: { Filled: ['Solid', 'Plain'] } });
+  assert.deepEqual(a.choix()[0].decoratifs, ['Info']);
+});
+
+test('un choix ancien à un mot est lu tel quel ; une liste se lit dans son ordre et se range en chaîne quand il reste un mot', () => {
+  const a = atelierDeTag();
+  rangerLeChoixDuComposant(a.api as never, 'tag-cle', { nom: 'Tag', unites: [], mots: { Variant: { Filled: 'Solid', Outlined: null } } });
+  assert.deepEqual(a.choix()[0].mots, { Variant: { Filled: 'Solid', Outlined: null } });
+  rangerLeChoixDuComposant(a.api as never, 'tag-cle', { nom: 'Tag', unites: [], mots: { Variant: { Filled: ['Solid', 'Plain'], Outlined: ['Line', 'Line'] } } });
+  assert.deepEqual(a.choix()[0].mots, { Variant: { Filled: ['Solid', 'Plain'], Outlined: 'Line' } });
+  a.api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.collectionsParComposant, JSON.stringify([
+    { cle: 'tag-cle', nom: 'Tag', unites: [], mots: { Variant: { Filled: ['Plain', 'Solid'], Outlined: ['Line', 3], Ghost: [] } } },
+  ]));
+  assert.deepEqual(a.choix()[0].mots, { Variant: { Filled: ['Plain', 'Solid'] } });
 });
 
 // ---------- Le catalogue suivant ----------

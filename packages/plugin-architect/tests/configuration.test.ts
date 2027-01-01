@@ -240,6 +240,23 @@ test('5.7-B : les mots se rangent avec les unités, périment et se retirent', a
   reinitialiserLAnalyse();
 });
 
+test('025 : la liste de Configuration remplace le premier mot de la valeur et garde les autres', async () => {
+  const cle = `${ESPACE_ARCHITECT}/${CLES_D_ARCHITECT.collectionsParComposant}`;
+  const demande = { type: 'ranger-mot' as const, composant: 'cle-tag', nom: 'Tag', propriete: 'Variant', valeur: 'Filled', mot: 'Bold' };
+  const b = banc([], { donnees: new Map([[cle, JSON.stringify([{ cle: 'cle-tag', nom: 'Tag', unites: [], mots: { Variant: { Filled: ['Solid', 'Plain'], Outlined: 'Line' } } }])]]) });
+  assert.deepEqual(await changements(b, demande), { perimes: 1, entrees: ['configuration'] });
+  assert.deepEqual(lireLesChoixDesComposants(b.figma)[0].mots, { Variant: { Filled: ['Bold', 'Plain'], Outlined: 'Line' } });
+  await traiter({ ...demande, mot: 'Plain' }, b.contexte);
+  assert.deepEqual(lireLesChoixDesComposants(b.figma)[0].mots, { Variant: { Filled: 'Plain', Outlined: 'Line' } });
+  await traiter({ ...demande, valeur: 'Outlined', mot: 'Edge' }, b.contexte);
+  assert.deepEqual(lireLesChoixDesComposants(b.figma)[0].mots, { Variant: { Filled: 'Plain', Outlined: 'Edge' } });
+  await traiter({ ...demande, mot: null }, b.contexte);
+  assert.deepEqual(lireLesChoixDesComposants(b.figma)[0].mots, { Variant: { Filled: null, Outlined: 'Edge' } });
+  await traiter({ ...demande, mot: '' }, b.contexte);
+  assert.deepEqual(lireLesChoixDesComposants(b.figma)[0].mots, { Variant: { Outlined: 'Edge' } });
+  reinitialiserLAnalyse();
+});
+
 test('5.7-B : le catalogue et les listes ne portent que les mots du composant analysé', async () => {
   reinitialiserLAnalyse();
   const b = banc([]);

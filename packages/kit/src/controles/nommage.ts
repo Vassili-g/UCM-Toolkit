@@ -11,7 +11,7 @@ import {
   FAMILLES_PRIMITIVES, FORMES_DES_CHEMINS, INTERRUPTEURS, NOMS_D_AXES, NOMS_D_AXES_FRANCAIS, NOMS_D_AXES_GENERIQUES, REGISTRE_PALETTES_COMPOSANT, REGISTRE_PROPRIETES_COMPOSANT, REGISTRE_STYLES_COMPOSANT, type RoleDAxe,
 } from '../referentiel/architecture.js';
 import { REGISTRE_ETATS, REGISTRE_GROUPES, REGISTRE_ROLES, REGISTRE_TAILLES } from '../referentiel/vocabulaire.js';
-import { cheminDansLaCollection, collectionParCle, variableDuCatalogue, type CatalogueDeReference, type MotsDesVariants, type VariableDuCatalogue } from './catalogue.js';
+import { cheminDansLaCollection, collectionParCle, motsDeLaValeur, variableDuCatalogue, type CatalogueDeReference, type MotDeValeur, type MotsDesVariants, type VariableDuCatalogue } from './catalogue.js';
 import type { CodeDeConstat } from './codes.js';
 import { ecrireLesNoms, type Constat } from './constat.js';
 import type { LayerLu, LiaisonLue, ReleveDeComposant } from './releve.js';
@@ -97,9 +97,9 @@ export interface TokenDuComposant {
   motsLibres?: MotsDesVariants;
 }
 
-/** `null` retire les tokens propres de la valeur ; un mot déclaré complète sa forme reconnue. */
-function formesDeValeurLibre(valeur: string, mot: string | null | undefined): string[] {
-  return mot === null ? [] : [...new Set([valeur, ...(mot ? [mot] : [])].map(formeReconnue))];
+/** `null` retire les tokens propres de la valeur ; chaque mot déclaré complète sa forme reconnue. */
+function formesDeValeurLibre(valeur: string, reponse: MotDeValeur | undefined): string[] {
+  return reponse === null ? [] : [...new Set([valeur, ...motsDeLaValeur(reponse)].map(formeReconnue))];
 }
 
 export function segmentDeValeurLibre(segment: string, propriete: string, valeur: string, mots?: MotsDesVariants): boolean {
@@ -144,11 +144,11 @@ export function nomLibrePourLaVariante(token: TokenDuComposant, variant: { reado
     const nom = proprietes.find((nom) => (propriete === undefined || nom === propriete) && variant.valeurs[nom] !== undefined);
     const valeur = nom === undefined ? undefined : variant.valeurs[nom];
     if (valeur === undefined) continue;
-    const mot = token.motsLibres?.[nom!]?.[valeur];
+    const mots = motsDeLaValeur(token.motsLibres?.[nom!]?.[valeur]);
     const possibles = tokens.filter((autre) => autre.valeursLibres && autre.variable.collection === token.variable.collection && autre.variable.type === token.variable.type && autre.segments[rang] !== undefined);
-    const ecriture = (mot ? possibles.find((autre) => segmentDeValeurLibre(autre.segments[rang], nom!, mot)) : undefined)
+    const ecriture = (mots.length ? possibles.find((autre) => mots.some((mot) => segmentDeValeurLibre(autre.segments[rang], nom!, mot))) : undefined)
       ?? possibles.find((autre) => segmentDeValeurLibre(autre.segments[rang], nom!, valeur, token.motsLibres));
-    segments[rang] = ecriture?.segments[rang] ?? mot ?? valeur;
+    segments[rang] = ecriture?.segments[rang] ?? mots[0] ?? valeur;
   }
   return nomDuTokenAvec(token, segments);
 }

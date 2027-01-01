@@ -168,7 +168,27 @@ test("G9 : une section resolution-token des conventions refuse l'écriture, et -
   assert.match(verifier.log, /garde sa propre écriture/);
 });
 
-test("G10 : un fichier CRLF avec BOM garde ses fins de ligne et son BOM", () => {
+test("cli-init-et-sorties-033 : une section resolution-token précédée d'un BOM refuse l'écriture comme sans BOM", () => {
+  const fichiers = { "a.ts": "export const fond = \"{a.b}\";\n", ".ucm/conventions.md": "﻿## resolution-token\n\nUne référence se lit par `theme.get(chemin)`.\n" };
+  const { code, erreur, relus } = lancer(fichiers, ["a.ts"]);
+  assert.equal(code, 2);
+  assert.match(erreur, /## resolution-token/);
+  assert.equal(relus["a.ts"], fichiers["a.ts"]);
+});
+
+test("cli-init-et-sorties-028 : le fichier de tokens passé comme cible est refusé avant toute écriture", () => {
+  const tokens = { $extensions: { "com.ucm.formatVersion": 3 }, a: { b: { $type: "number", $value: 4 }, alias: { $type: "number", $value: "{a.b}" } } };
+  const texte = JSON.stringify(tokens);
+  for (const arguments_ of [["tokens.json"], ["a.ts", "TOKENS.JSON"]]) {
+    const { code, erreur, relus } = lancer({ "tokens.json": texte, "a.ts": "const x = \"{a.b}\";\n" }, arguments_.map((nom) => (nom === "TOKENS.JSON" && process.platform === "linux" ? "tokens.json" : nom)), { tokens });
+    assert.equal(code, 2, erreur);
+    assert.match(erreur, /que la commande lit/);
+    assert.equal(relus["tokens.json"], texte);
+    assert.equal(relus["a.ts"], "const x = \"{a.b}\";\n", "aucun fichier du lot n'est réécrit");
+  }
+});
+
+test("G10: un fichier CRLF avec BOM garde ses fins de ligne et son BOM", () => {
   const { code, relus } = lancer({ "a.ts": "﻿const x = \"{a.b}\";\r\nconst y = 1;\r\n" }, ["a.ts"]);
   assert.equal(code, 0);
   assert.equal(relus["a.ts"], "﻿const x = \"var(--a-b)\";\r\nconst y = 1;\r\n");

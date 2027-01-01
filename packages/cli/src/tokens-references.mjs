@@ -15,12 +15,12 @@
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { extname, relative, resolve } from "node:path";
 
-import { isTokenReference, referencesDansUnTexte } from "@ucm-kit/core/format";
+import { NOM_CONFIGURATION, isTokenReference, referencesDansUnTexte } from "@ucm-kit/core/format";
 import { cheminDeReference, indexerTokensDtcg, libelleNombre, lireConfiguration, lireJsonDuDepot, nomsCssDesTokens } from "@ucm-kit/core/lecteurs";
 
 import { catalogueDesAides } from "./aides.mjs";
 import { conventionsLesPlusProches, lireConventions } from "./conventions.mjs";
-import { declareSonNom, phrasesDesNomsRefuses, refusDuFormatDeTokens, remplacer } from "./tokens-css.mjs";
+import { declareSonNom, memeFichier, phrasesDesNomsRefuses, refusDuFormatDeTokens, remplacer } from "./tokens-css.mjs";
 
 export const USAGE_REFERENCES = "ucm tokens references [--verifier] <fichiers…>";
 
@@ -322,6 +322,14 @@ export function tokensReferences(arguments_, {
   const rangDossier = fichiers.findIndex((fichier) => !statSync(fichier).isFile());
   if (rangDossier !== -1) {
     alerter(`${options.fichiers[rangDossier]} n'est pas un fichier. Rien n'est écrit : passez seulement des fichiers, par exemple \`src/**/*.css\`.`);
+    return 2;
+  }
+
+  // Le fichier de tokens garde ses alias DTCG : le réécrire en `var(--…)` le ferait refuser par `ucm tokens css`.
+  const luesParLaCommande = [resolve(racine, configuration.tokens), resolve(racine, NOM_CONFIGURATION)];
+  const rangLu = fichiers.findIndex((fichier) => luesParLaCommande.some((lu) => memeFichier(fichier, lu)) || fichier.toLowerCase().endsWith(".contract.json"));
+  if (rangLu !== -1) {
+    alerter(`${options.fichiers[rangLu]} est un fichier que la commande lit. Rien n'est écrit : passez seulement des fichiers de code.`);
     return 2;
   }
 

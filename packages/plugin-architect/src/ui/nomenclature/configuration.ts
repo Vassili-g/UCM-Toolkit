@@ -8,7 +8,7 @@ import { createOnglets } from 'ucm-plugin-socle/src/ui/Onglets';
 import { createInterrupteur } from 'ucm-plugin-socle/src/ui/Interrupteur';
 import { creerRangee } from 'ucm-plugin-socle/src/ui/CarteCochable';
 import { LIMITE_D_IMPORT, type Bilan, type CollectionVue, type ProtectionVue } from '../../messages/nomenclature';
-import { collectionDeLUnite, type ChampDeFonction, type CouleurDeLaPiece, type PiecePlacee } from '@ucm-kit/core/controles';
+import { avecLePremierMotDeLaValeur, collectionDeLUnite, motsDeLaValeur, type ChampDeFonction, type CouleurDeLaPiece, type MotDeValeur, type PiecePlacee } from '@ucm-kit/core/controles';
 import type { CollectionConfiguree, MessageDeConfiguration } from '../../messages/configuration';
 import type { Coquille } from './coquille';
 import type { MessageAAfficher } from './frontiere';
@@ -324,25 +324,25 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
   let identiteDeLArbre = '';
   let lignesDeTokens: { collection: CollectionConfiguree; ligne: LigneDeCollection; groupes: { nom: string; ligne: LigneDeCollection }[]; bloc: HTMLElement }[] = [];
   let collectionsAMontrer = false;
-  let motsChoisis: Record<string, Record<string, string | null>> = {};
+  let motsChoisis: Record<string, Record<string, MotDeValeur>> = {};
   let listesDeMots: { propriete: string; valeur: string; mots: readonly string[]; liste: HTMLSelectElement }[] = [];
 
   function poserLesOptionsDeMots(): void {
     for (const { propriete, valeur, mots, liste } of listesDeMots) {
-      const mot = motsChoisis[propriete]?.[valeur];
-      const pris = new Set(Object.entries(motsChoisis).flatMap(([p, valeurs]) => Object.entries(valeurs).flatMap(([v, m]) => p === propriete && v === valeur ? [] : m === null ? [] : [m])));
+      const reponse = motsChoisis[propriete]?.[valeur];
+      const pris = new Set(Object.entries(motsChoisis).flatMap(([p, valeurs]) => Object.entries(valeurs).flatMap(([v, m]) => p === propriete && v === valeur ? [] : motsDeLaValeur(m))));
       liste.replaceChildren(...['', ...mots.filter((m) => !pris.has(m)), '/'].map((m) => {
         const option = document.createElement('option');
         option.value = m;
         option.textContent = m === '' ? TEXTES.motAChoisir : m === '/' ? TEXTES.aucunTokenDeVariant : m;
         return option;
       }));
-      liste.value = mot === null ? '/' : mot ?? '';
+      liste.value = reponse === null ? '/' : motsDeLaValeur(reponse)[0] ?? '';
     }
   }
 
   function motsRetenusDe(composant: Extract<MessageDeConfiguration, { type: 'configuration' }>['composant']) {
-    return Object.entries(composant?.mots ?? {}).flatMap(([propriete, valeurs]) => Object.entries(valeurs).flatMap(([valeur, mot]) => mot === null ? [] : [{ propriete, valeur, mot }]));
+    return Object.entries(composant?.mots ?? {}).flatMap(([propriete, valeurs]) => Object.entries(valeurs).flatMap(([valeur, reponse]) => reponse === null ? [] : [{ propriete, valeur, mot: motsDeLaValeur(reponse).join(', ') }]));
   }
 
   function poserLesVariantes(message: Extract<MessageDeConfiguration, { type: 'configuration' }>): void {
@@ -372,7 +372,7 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
           liste.addEventListener('change', () => {
             const mot = liste.value === '/' ? null : liste.value;
             const valeurs = motsChoisis[propriete.nom] ??= {};
-            if (mot === '') delete valeurs[valeur.nom]; else valeurs[valeur.nom] = mot;
+            if (mot === '') delete valeurs[valeur.nom]; else valeurs[valeur.nom] = mot === null ? null : avecLePremierMotDeLaValeur(valeurs[valeur.nom], mot);
             poserLesOptionsDeMots();
             versSandbox({ type: 'ranger-mot', composant: composant.cle, nom: composant.nom, propriete: propriete.nom, valeur: valeur.nom, mot });
           });

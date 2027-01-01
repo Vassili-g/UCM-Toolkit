@@ -3,7 +3,7 @@ import { estUneIcone, estUneIconeCertaineParSurcharge, roleQueLeLayerDesigne } f
 import { formeDuChemin, formeReconnue } from '../referentiel/reconnaissance.js';
 import { variableDuThemeReconnue } from '../referentiel/theme.js';
 import { PROFONDEUR_D_ALIAS } from '../emplois/couleur.js';
-import { cheminDansLaCollection, collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
+import { cheminDansLaCollection, collectionParCle, motsDeLaValeur, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import { porteeAttendue, porteeCompatible } from './portees.js';
 import type { Constat } from './constat.js';
 import { familleDeChampSansEffet, liaisonARetirer } from './liaisonsSansEffet.js';
@@ -343,10 +343,10 @@ export function* controlerMappingParEtapes(releve: ReleveDeComposant, catalogue:
             // Les variants d'un composant UCM partagent le token d'une autre valeur quand celle-ci n'a pas de token frère. Une valeur de pièce ne s'y réduit pas :
             // le token que le nom écrit pour une valeur de la pièce vaut pour elle seule, et l'instance qui en porte une autre est fausse (P55, 3.2).
             if (catalogue.architecture !== 'libre' && !estUneProprieteDePiece(releve, nom) && !aLeTokenFrereDeLaValeur(token, nom, valeur, tokens)) continue;
-            const mot = token.motsLibres?.[nom]?.[valeur];
+            const mot = motsDeLaValeur(token.motsLibres?.[nom]?.[valeur])[0];
             constats.push(constatDuComposant('C15', 'liaisons', 'corriger', `${lieu}:${nom}`, {
               axe: nom, valeur, token: variable.nom, segment: autres[0], rangLibre: rang, champ: liaison.champ,
-              ...(typeof mot === 'string' ? { mot } : {}),
+              ...(mot === undefined ? {} : { mot }),
               ...(liaison.surcharge ? { surcharge: liaison.surcharge.id } : {}),
               ...(liaison.indice === undefined ? {} : { indice: liaison.indice }),
               ...(liaison.plage ? { plageDebut: liaison.plage.debut, plageFin: liaison.plage.fin } : {}),
