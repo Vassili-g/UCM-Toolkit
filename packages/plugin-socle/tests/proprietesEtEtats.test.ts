@@ -10,6 +10,7 @@ import * as referentiel from '@ucm-kit/core/referentiel';
 
 import {
   DEPENDANCES_DE_PROPRIETES_ET_ETATS,
+  axeDEtatsDeclare,
   buildStateModel,
   extractContractPropertyModel,
   isStateProperty,
@@ -22,6 +23,11 @@ import {
   type DefinitionsDeProprietes,
 } from '../src/composant/analyse/proprietesEtEtats';
 import { collidingVariantAxes } from '../src/composant/contract/parsers';
+import { buildVariantMatrix } from '../src/composant/contract/componentTree';
+import { champsInvalidesDuContrat as champsInvalides } from '@ucm-kit/core/lecteurs';
+
+/** La grammaire est un détail interne, absent du type public : la projection des props se lit en 10.3. */
+const champsInvalidesDuContrat = champsInvalides as (contrat: unknown, grammaire: string) => string[];
 import { partiesDe, phraseDe } from '../src/composant/contract/localisation';
 import { modeleDEtatsAvant, modeleDeProprietesAvant } from './aides/cheminAvantLesRequetes';
 
@@ -431,3 +437,50 @@ test('deux axes de tailles se publient tous les deux : le premier sous « size �
   assert.deepEqual(modele.props.badgeSize, { type: 'enum', values: ['small', 'large'] });
   assert.deepEqual(points, []);
 });
+
+// Un axe « Disabled » hors de l'axe d'états garde sa clé publique : les props restent cohérentes avec variantAxes.
+const axeEtat = { type: 'VARIANT', defaultValue: 'Default', variantOptions: ['Default', 'Hover', 'Disabled'] } as const;
+const axeDisabled = { type: 'VARIANT', defaultValue: 'False', variantOptions: ['False', 'True'] } as const;
+
+function analyserUnAxeDisabled(definitions: Record<string, any>) {
+  const axes = Object.entries(definitions).filter(([, definition]) => definition.type === 'VARIANT');
+  const combinaisons = axes.reduce<Array<Record<string, string>>>((precedentes, [nom, definition]) =>
+    precedentes.flatMap((valeurs) => definition.variantOptions.map((valeur: string) => ({ ...valeurs, [nom]: valeur }))), [{}]);
+  const children = combinaisons.map((variantProperties, index) => ({
+    id: `1:${index + 10}`, type: 'COMPONENT', children: [], variantProperties,
+    name: Object.entries(variantProperties).map(([cle, valeur]) => `${cle}=${valeur}`).join(', '),
+  }));
+  const composant = {
+    id: '1:1', type: 'COMPONENT_SET', name: 'Toggle', componentPropertyDefinitions: definitions,
+    children, defaultVariant: children[0],
+  };
+  const { modele, points } = lireLeModeleDeProprietes(definitions);
+  const { matrix } = buildVariantMatrix(composant as any, modele.publicVariantKeyByRawKey);
+  const { modele: stateModel } = lireLeModeleDEtats(matrix.axes, matrix.variants.map(({ values }) => values), axeDEtatsDeclare(definitions));
+  const projection = { props: modele.props, structure: { variantAxes: matrix.axes }, stateModel };
+  // La projection isole la cohérence des props ; les autres blocs ne sont pas assemblés par ces lecteurs.
+  const erreursDeProps = champsInvalidesDuContrat(projection, '10.3').filter((chemin: string) => chemin.startsWith('props.'));
+  return { modele, matrix, points, erreursDeProps };
+}
+
+test('témoin : State et une propriété BOOLEAN Disabled donnent des props cohérentes', () => {
+  const resultat = analyserUnAxeDisabled({ State: axeEtat, 'Disabled#1:2': { type: 'BOOLEAN', defaultValue: false } });
+  assert.equal(resultat.modele.props.disabled.type, 'boolean');
+  assert.deepEqual(resultat.matrix.axes, ['state']);
+  assert.deepEqual(resultat.erreursDeProps, []);
+});
+
+for (const [ordre, definitions] of [
+  ['State puis Disabled', { State: axeEtat, Disabled: axeDisabled }],
+  ['Disabled puis State', { Disabled: axeDisabled, State: axeEtat }],
+] as const) {
+  test(`${ordre} : un export admis conserve un enum pour chaque axe hors états`, () => {
+    // Un refus explicite de la collision satisfait aussi la précondition de cohérence.
+    if (collidingVariantAxes(definitions as any)) return;
+    const resultat = analyserUnAxeDisabled(definitions);
+    assert.equal(resultat.matrix.variants.length, 6);
+    assert.ok(resultat.matrix.axes.includes('disabled'));
+    assert.deepEqual(resultat.erreursDeProps, [],
+      `L'axe Disabled accepté par le garde produit une prop refusée par le kit : ${JSON.stringify(resultat.modele.props)}`);
+  });
+}

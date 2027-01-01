@@ -1009,3 +1009,35 @@ test('D18 : deux collections homonymes découvertes au variant suivant reprennen
   assert.deepEqual(r1.modesEffectifs, { c1: 'Light' });
   assert.deepEqual(r0.layers.find((l) => l.id === 'fond')?.modesExplicites, { c0: 'Dark' });
 });
+
+test('une surcharge de strokeTopWeight sans variable est gardée dans taillesDInstance', async () => {
+  const a = atelierDeCalques();
+  const interne = a.calque('interne', 'FRAME', {
+    name: 'Cadre', strokeWeight: Symbol('mixed'), strokeTopWeight: 3,
+    absoluteBoundingBox: boite(0, 0, 100, 20),
+    strokes: [{ type: 'SOLID', color: { r: 0, g: 0, b: 0 } }],
+  });
+  const maitre = a.calque('maitre', 'COMPONENT', { name: 'Autre', key: 'autre', componentPropertyDefinitions: {} });
+  const instance = a.calque('instance', 'INSTANCE', {
+    name: 'Autre', absoluteBoundingBox: boite(0, 0, 100, 20), getMainComponentAsync: async () => maitre,
+    overrides: [{ id: 'interne', overriddenFields: ['strokeTopWeight'] }],
+  }, [interne]);
+  const composant = a.calque('composant', 'COMPONENT', { absoluteBoundingBox: boite(0, 0, 100, 20) }, [instance]);
+  const issue = await lireLeReleve(a.port(portDeTest([], []).port), composant);
+  assert.equal(issue.statut, 'lu');
+  if (issue.statut !== 'lu') return;
+  const lue = issue.releve.variants[0].layers.find((l) => l.id === 'instance')!;
+  assert.deepEqual(lue.taillesDInstance?.map(({ champ, valeur }) => ({ champ, valeur })), [{ champ: 'strokeTopWeight', valeur: 3 }]);
+});
+
+test('un refus de resolvedVariableModes est consigné en manquée sans rejeter le relevé', async () => {
+  const a = atelierDeCalques();
+  const composant = a.calque('composant', 'COMPONENT', {
+    absoluteBoundingBox: boite(0, 0, 100, 20),
+    get resolvedVariableModes() { throw new Error('modes refusés'); },
+  });
+  const issue = await lireLeReleve(a.port(portDeTest([], []).port), composant);
+  assert.equal(issue.statut, 'lu');
+  if (issue.statut !== 'lu') return;
+  assert.ok(issue.releve.lecture.manquees.some((m) => m.champ === 'resolvedVariableModes' && /modes refusés/.test(m.motif)));
+});

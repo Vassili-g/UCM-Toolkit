@@ -323,3 +323,41 @@ test('un calque texte nommé comme l’identifiant d’une instance garde trois 
   assert.equal(ids.length, 3);
   assert.equal(new Set(ids).size, 3, JSON.stringify(ids));
 });
+
+test('une instance exposée d’un autre composant dans un second variant ne tait pas le texte Fermer de Button non exposé', async () => {
+  const a = atelierDeCalques();
+  const bouton = a.calque('bouton', 'COMPONENT', { name: 'Button', key: 'button', remote: false, componentPropertyDefinitions: { 'Label#9:0': { type: 'TEXT', defaultValue: 'Label' } } });
+  const icone = a.calque('icone', 'COMPONENT', { name: 'Icon', key: 'icon', remote: false, componentPropertyDefinitions: { 'Tooltip#8:0': { type: 'TEXT', defaultValue: 'Aide' } } });
+  const posee = a.calque('posee', 'INSTANCE', { name: 'close', isExposedInstance: false, overrides: [], getMainComponentAsync: async () => bouton, componentProperties: { 'Label#9:0': { type: 'TEXT', value: 'Fermer' } } }, [
+    a.calque('posee-texte', 'TEXT', { name: 'label', visible: true, characters: 'Fermer', componentPropertyReferences: { characters: 'Label#9:0' } }),
+  ]);
+  const autre = a.calque('autre', 'INSTANCE', { name: 'close', isExposedInstance: true, overrides: [], getMainComponentAsync: async () => icone, componentProperties: { 'Tooltip#8:0': { type: 'TEXT', value: 'Aide' } } }, [
+    a.calque('autre-texte', 'TEXT', { name: 'tooltip', visible: true, characters: 'Aide', componentPropertyReferences: { characters: 'Tooltip#8:0' } }),
+  ]);
+  const variants = [
+    a.calque('v', 'COMPONENT', { name: 'Type=a', variantProperties: { Type: 'a' } }, [posee]),
+    a.calque('v-bis', 'COMPONENT', { name: 'Type=b', variantProperties: { Type: 'b' } }, [autre]),
+  ];
+  const jeu = a.calque('jeu', 'COMPONENT_SET', { name: 'Alert', key: 'alert', componentPropertyDefinitions: {} }, variants);
+  const lu = await lireLeReleve(a.port(portDeTest([], []).port), jeu);
+  assert.equal(lu.statut, 'lu');
+  if (lu.statut !== 'lu') return;
+
+  // L'Exporter ne publie pas Label : seul Tooltip l'est.
+  const doc = dessinerLaboratoire('deux-tailles');
+  const page = doc.noeuds.find(n => n.type === 'PAGE')!.id;
+  poserUnCalque(doc, page, { id: 'bouton', type: 'COMPONENT', name: '.Button', props: { key: 'button', remote: false, layoutMode: 'HORIZONTAL', componentPropertyDefinitions: { 'Label#9:0': { type: 'TEXT', defaultValue: 'Label' } } } });
+  poserUnCalque(doc, 'bouton', { id: 'bouton-texte', type: 'TEXT', name: 'label', props: { characters: 'Label', componentPropertyReferences: { characters: 'Label#9:0' } } });
+  poserUnCalque(doc, page, { id: 'icone', type: 'COMPONENT', name: '.Icon', props: { key: 'icon', remote: false, layoutMode: 'HORIZONTAL', componentPropertyDefinitions: { 'Tooltip#8:0': { type: 'TEXT', defaultValue: 'Aide' } } } });
+  poserUnCalque(doc, 'icone', { id: 'icone-texte', type: 'TEXT', name: 'tooltip', props: { characters: 'Aide', componentPropertyReferences: { characters: 'Tooltip#8:0' } } });
+  instancier(doc, { id: 'posee', parent: 'v', maitre: 'bouton', props: { isExposedInstance: false } });
+  poserUnePropriete(doc, 'posee', 'Label#9:0', 'Fermer');
+  instancier(doc, { id: 'autre', parent: 'v-bis', maitre: 'icone', props: { isExposedInstance: true } });
+  doc.noeuds.find(n => n.id === 'posee')!.name = 'close';
+  doc.noeuds.find(n => n.id === 'autre')!.name = 'close';
+  const { contrat } = await analyserLeDessin(doc);
+  assert.equal('label' in contrat.props, false, 'le contrat ne publie pas label');
+
+  const ids = controlerLesTextesSansPropriete(lu.releve).map((c) => c.id);
+  assert.deepEqual(ids, ['C104:Alert:close:Label#9:0']);
+});

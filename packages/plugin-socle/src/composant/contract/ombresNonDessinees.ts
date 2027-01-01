@@ -5,9 +5,10 @@
  * - Un cadre qui ne rogne pas son contenu perd le spread de son ombre portée. CSS le dessine dans tous les cas.
  *
  * Un effect style se partage entre plusieurs calques : retirer le spread du contrat pour un seul d'entre eux est impossible. Le
- * designer reçoit donc un avertissement. Un cadre qui porte un stroke visible sans fill n'a pas été mesuré, et reste muet.
+ * designer reçoit donc un avertissement, sauf pour une ombre que le contrat ne publie pas (`ecartDeLOmbre`). Un cadre qui porte un stroke visible sans fill n'a pas été mesuré, et reste muet.
  */
 import { peintureVisible } from '@ucm-kit/core/controles';
+import { ecartDeLOmbre } from './effectStyles';
 import { estUneRacineDeVariant, pousserLocalise, pousserPourLesVariants } from './localisation';
 import { champDuNoeud, enfantsDe, peinturesDuNoeud } from './porteeDAnalyse';
 
@@ -41,8 +42,10 @@ export function ombreNonDessinee(node: SceneNode): OmbreNonDessinee | null {
   if (!CADRES.has(node.type)) return null;
   const effets = champDuNoeud<unknown>(node, 'effects');
   if (!Array.isArray(effets)) return null;
-  const ombres = (effets as Array<{ type?: unknown; visible?: unknown; spread?: unknown } | null>)
-    .filter((effet) => effet?.visible !== false && (effet?.type === 'DROP_SHADOW' || effet?.type === 'INNER_SHADOW'));
+  // Une ombre que le contrat n'écrit pas (blend mode, visible derrière le calque) ne se dessine pas dans le code : rien à signaler.
+  const ombres = (effets as Array<{ type?: unknown; visible?: unknown; spread?: unknown; blendMode?: unknown; showShadowBehindNode?: unknown } | null>)
+    .filter((effet) => effet?.visible !== false && (effet?.type === 'DROP_SHADOW' || effet?.type === 'INNER_SHADOW')
+      && ecartDeLOmbre(effet) === null);
   if (ombres.length === 0) return null;
   const rempli = peintUn(node, 'fills');
   if (rempli === null) return null;

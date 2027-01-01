@@ -375,7 +375,8 @@ export async function releverLesFaitsDUnImbrique(
   try {
     const parent = maitre?.parent;
     componentSet = parent?.type === 'COMPONENT_SET' ? parent : null;
-    nom = componentSet?.name ?? maitre?.name ?? instance.name;
+    // Sans maître lisible, le nom que la composition a relevé vaut mieux que celui du calque.
+    nom = componentSet?.name ?? maitre?.name ?? (nom || instance.name);
   } catch {
     // Le relevé de composition reste probant quand Figma ne sert plus le maître.
     if (!nom) {

@@ -57,18 +57,23 @@ interface TexteDInstance {
   readonly entrees: { readonly variant: string; readonly layer: LayerLu; readonly valeur: string }[];
 }
 
-/** Un constat par propriété de texte d'une instance non exposée. Une instance exposée dans un variant au moins ne donne rien : sa propriété est déjà publiée. */
+/**
+ * Un constat par propriété de texte d'une instance non exposée. Une instance du même composant exposée au même chemin dans un variant au moins ne donne rien : sa propriété est déjà publiée.
+ * Une exposition d'un autre composant à ce chemin ne publie pas la propriété (`Label#9:0` de Button reste absente quand seule Icon est exposée).
+ */
 function textesDesInstances(proprietaires: ReturnType<typeof calquesPropresDuReleve>): Constat[] {
   const constats: Constat[] = [];
   for (const { proprietaire, identifiant, variants } of proprietaires) {
     const groupes = new Map<string, TexteDInstance>();
-    const exposeesOuInconnues = new Set<string>();
+    const exposees = new Set<string>();
+    const inconnues = new Set<string>();
     for (const variant of variants) {
       const parId = new Map(variant.tous.map((layer) => [layer.id, layer]));
       for (const layer of variant.layers) {
         if (layer.type !== 'INSTANCE') continue;
         const chemin = cheminDuCalque(layer, parId);
-        if (layer.instanceDe?.exposee !== false) exposeesOuInconnues.add(chemin.join('\u0000'));
+        if (layer.instanceDe?.exposee === undefined) inconnues.add(chemin.join('\u0000'));
+        else if (layer.instanceDe.exposee) exposees.add([...chemin, layer.instanceDe.cle].join('\u0000'));
         if (!layer.instanceDe?.textesPoses || !seVoit(layer, parId)) continue;
         for (const { propriete, valeur } of layer.instanceDe.textesPoses) {
           const cle = [...chemin, propriete].join('\u0000');
@@ -79,7 +84,7 @@ function textesDesInstances(proprietaires: ReturnType<typeof calquesPropresDuRel
       }
     }
     for (const { chemin, propriete, entrees } of groupes.values()) {
-      if (exposeesOuInconnues.has(chemin.join('\u0000'))) continue;
+      if (inconnues.has(chemin.join('\u0000')) || entrees.some(({ layer }) => exposees.has([...chemin, layer.instanceDe?.cle ?? ''].join('\u0000')))) continue;
       constats.push({
         id: `C104:${identifiant}:${cheminDIdentifiant(chemin)}:${propriete}`, code: 'C104', type: 'verifier', famille: 'typographie',
         variants: [...new Set(entrees.map(({ variant }) => variant))], layers: entrees.map(({ layer }) => layer.id),

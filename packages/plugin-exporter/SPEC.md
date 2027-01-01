@@ -494,8 +494,8 @@ n'avertit que sur ce qu'il publie, et les entrailles d'une icône ou les calques
 d'une dépendance restent décrits par leur propre contrat. Aucune valeur au défaut de
 Figma, ni aucune valeur sans effet sur le rendu, ne produit de message. Un cadre
 sans découpage rend comme le CSS par défaut, et un découpage ne manque que s'il
-coupe un enfant visible : l'enfant sort du rectangle du cadre, un calque peint en sort à travers un cadre
-intérieur sans découpage, ou un enfant est peint et
+coupe un enfant visible : l'enfant sort du rectangle du cadre, un calque peint, ou un groupe dont un enfant est peint, en sort à travers un cadre
+intérieur sans découpage (l'enfant d'une opération booléenne se place dans le repère du cadre), ou un enfant est peint et
 l'arc d'un coin arrondi lui retire plus d'un demi-pixel. Un texte ou un tracé laisse
 ses coins vides et ne compte pas pour les arcs. Un rapport que le designer cesse de lire ne protège plus rien. C'est la seule
 réserve, et elle se lit sur la valeur, jamais sur l'usage supposé du calque. Les

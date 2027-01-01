@@ -554,8 +554,17 @@ class Lecteur implements LecteurDePeintures {
     return lu;
   }
 
-  async modes(noeud: NoeudLu): Promise<Record<string, string>> {
-    return this.nommerLesModes(noeud.resolvedVariableModes ?? {});
+  /** Les modes effectifs du calque. Une lecture qui lève est consignée dans `manquees` et ne rend aucun mode, plutôt que d'arrêter le relevé. */
+  async modes(noeud: NoeudLu, manquees: Manquee[]): Promise<Record<string, string>> {
+    let effectifs: Readonly<Record<string, string>>;
+    try {
+      effectifs = this.lire<Readonly<Record<string, string>> | undefined>(noeud, 'resolvedVariableModes') ?? {};
+    } catch (erreur) {
+      if (erreur instanceof AnalyseAnnulee) throw erreur;
+      manquees.push({ layer: noeud.id, champ: 'resolvedVariableModes', motif: messageDErreur(erreur) });
+      return {};
+    }
+    return this.nommerLesModes(effectifs);
   }
 
   /**
@@ -879,7 +888,7 @@ async function liaisonsDeStylePourLeCalque(lecteur: Lecteur, style: string, laye
 
 async function taillesDesSurcharges(port: PortDuComposant, instance: NoeudLu, surcharges: readonly { id: string; overriddenFields: readonly string[] }[], lecteur: Lecteur, manquees: Manquee[]): Promise<NonNullable<LayerLu['taillesDInstance']>> {
   const tailles: NonNullable<LayerLu['taillesDInstance']> = [];
-  const admis = new Set<string>([...CHAMPS_NUMERIQUES, ...RAYONS, 'cornerRadius', 'strokeWeight', 'width', 'height']);
+  const admis = new Set<string>([...CHAMPS_NUMERIQUES, ...RAYONS, ...COTES_DU_CONTOUR, 'cornerRadius', 'strokeWeight', 'width', 'height']);
   const vues = new Set<string>();
   for (const surcharge of surcharges) {
     await lecteur.cooperation.cederSiBesoin();
@@ -1406,7 +1415,7 @@ async function lireLesVariants(
       continue;
     }
     // Les modes du variant se lisent avant ses layers : deux collections homonymes sont alors connues quand un layer force l'une d'elles.
-    const modesEffectifs = await lecteur.modes(composant);
+    const modesEffectifs = await lecteur.modes(composant, manquees);
     const layers: LayerLu[] = [];
     for (const etape of etapes) {
       await cooperation.cederSiBesoin();

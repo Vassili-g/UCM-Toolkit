@@ -4,7 +4,9 @@ import test from 'node:test';
 import { poserLesEchantillonsDesPieces } from '../src/composant/contract/echantillonsDesPieces';
 import { analyserLeDessin } from './generateur/analyse';
 import { dessinerLaboratoire } from './generateur/dessinsLaboratoires';
-import { calqueDe, idDeCopie, poserUnCalque, poserUnePropriete, surcharger } from './generateur/capacites';
+import { calqueDe, idDeCopie, poserUnCalque, poserUnePropriete, surcharger, instancier, echanger } from './generateur/capacites';
+import { renduLu } from './generateur/lecture';
+import { champsInvalidesDuContrat } from '@ucm-kit/core/lecteurs/navigateur';
 
 test('deux poses conservent leurs textes différents et le texte vide', async () => {
   const doc = dessinerLaboratoire('textes-meme-valeur');
@@ -93,4 +95,45 @@ test('un texte lié à une propriété que le contrat ne publie pas reste dans `
   };
   assert.deepEqual(await exporter(false), ['Bonjour', 'Défaut']);
   assert.deepEqual(await exporter(true), ['Bonjour', 'Défaut']);
+});
+
+/** Un texte lié à une propriété TEXT que la pièce ne publie pas reste dans `text` quand l'occurrence le change. */
+async function exporterLeDetailAPlat(mutation: boolean) {
+  const doc = dessinerLaboratoire('textes-meme-valeur');
+  const propriete = 'Label#900:1';
+  poserUnCalque(doc, 'bibliotheque', {
+    id: 'detail', type: 'COMPONENT', name: 'Detail',
+    props: { ...structuredClone(calqueDe(doc, 'cellule-0').props), variantProperties: undefined,
+      componentPropertyDefinitions: { [propriete]: { type: 'TEXT', defaultValue: 'Défaut' } } },
+  });
+  const props = structuredClone(calqueDe(doc, 'titre').props);
+  props.characters = 'Défaut';
+  props.componentPropertyReferences = { characters: propriete };
+  for (const segment of props.segments ?? []) segment.end = 6;
+  poserUnCalque(doc, 'detail', { id: 'detail-texte', type: 'TEXT', name: 'Texte détail', props });
+  for (const rang of [0, 1]) instancier(doc, { id: `detail-pose-${rang}`, parent: `cellule-${rang}`, maitre: 'detail' });
+  for (const instance of ['pose', 'pose-bis']) echanger(doc, instance, 'cellule-0');
+  const instanceDuDetail = idDeCopie('pose', 'detail-pose-0');
+  if (mutation) poserUnePropriete(doc, instanceDuDetail, propriete, 'Confirmer');
+  const texteDuDessin = calqueDe(doc, idDeCopie(instanceDuDetail, 'detail-texte')).props.characters;
+  const { contrat } = await analyserLeDessin(doc);
+  assert.deepEqual(champsInvalidesDuContrat(contrat), []);
+  const texteDuContrat = renduLu(contrat, 'v').calques['.Cellule#0 › Detail#0 › Texte détail#0'].texte;
+  const textesDesPieces = Object.values((contrat as any).samples ?? {})
+    .flatMap((s: any) => s.pieces ?? [])
+    .flatMap((p: any) => (p.text ?? []).map((t: any) => t.value));
+  return { texteDuDessin, texteDuContrat, textesDesPieces };
+}
+
+test('texte d’un détail à plat : témoin sans mutation : le texte du détail vaut Défaut des deux côtés', async () => {
+  const { texteDuDessin, texteDuContrat } = await exporterLeDetailAPlat(false);
+  assert.equal(texteDuDessin, 'Défaut');
+  assert.equal(texteDuContrat, 'Défaut');
+});
+
+test('le texte changé par l’occurrence dans un détail à plat est publié dans samples[].pieces[].text', async () => {
+  const { texteDuDessin, texteDuContrat, textesDesPieces } = await exporterLeDetailAPlat(true);
+  assert.equal(texteDuDessin, 'Confirmer');
+  assert.ok(textesDesPieces.includes('Confirmer'), `textes des pièces publiés : ${JSON.stringify(textesDesPieces)}`);
+  assert.equal(texteDuContrat, 'Confirmer');
 });

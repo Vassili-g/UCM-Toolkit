@@ -308,7 +308,10 @@ export function lireLeModeleDeProprietes(
   // Disable décrit l'état interactif du composant. Réserver cette prop avant
   // de parcourir les BOOLEAN rend la sortie indépendante de leur ordre Figma.
   const axeDEtats = axeDEtatsDeclare(definitions);
-  const disabledState = Object.entries(definitions).find(([propertyName, definition]) =>
+  // Un axe « Disabled » hors de l'axe d'états garde sa clé : `props.disabled` ne peut être à la fois son enum et ce booléen.
+  const axeDisabled = Object.entries(definitions).some(([propertyName, definition]) =>
+    definition.type === 'VARIANT' && normalizePropKey(propertyName) === 'disabled' && normalizePropKey(propertyName) !== axeDEtats);
+  const disabledState = axeDisabled ? undefined : Object.entries(definitions).find(([propertyName, definition]) =>
     definition.type === 'VARIANT' &&
     normalizePropKey(propertyName) === axeDEtats &&
     (definition.variantOptions ?? []).some(estUneValeurDesactivee),

@@ -134,3 +134,27 @@ test('une dépendance connue garde sa sorte si le parent du maître ne se lit pl
   assert.deepEqual(faits, { nom: 'Signe', reglesTrouvees: true });
   assert.equal(sorteDeLImbrique(faits), 'dependance');
 });
+
+function instanceSansMaitre(nom: string, lireMaitre: () => Promise<unknown>): InstanceNode {
+  return {
+    id: `i-${nom}`, type: 'INSTANCE', name: nom, visible: true, componentProperties: {}, findAll: () => [],
+    getMainComponentAsync: lireMaitre,
+  } as unknown as InstanceNode;
+}
+
+test('un maître rendu null ou qui lève garde le nom de la composition', async () => {
+  for (const lireMaitre of [async () => null, async () => { throw new Error('orpheline'); }]) {
+    const posee = instanceSansMaitre('.Calque', lireMaitre);
+    const composed = new Map([[posee.id, { component: 'Signe', figmaLayer: posee.name }]]);
+    const { faits, maitre } = await releverLesFaitsDUnImbrique(posee, composed);
+    assert.equal(maitre, null);
+    assert.deepEqual(faits, { nom: 'Signe', reglesTrouvees: true });
+    assert.equal(sorteDeLImbrique(faits), 'dependance');
+  }
+});
+
+test('un maître illisible sans composition garde le nom du calque', async () => {
+  const posee = instanceSansMaitre('sizeWrapper', async () => { throw new Error('orpheline'); });
+  const { faits } = await releverLesFaitsDUnImbrique(posee, new Map());
+  assert.equal(faits.nom, 'sizeWrapper');
+});

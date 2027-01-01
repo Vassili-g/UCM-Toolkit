@@ -1328,7 +1328,8 @@ quand le texte, comparé en entier, diffère d'un variant à l'autre, car la lia
 calques d'un variant ont le même chemin. Un nom de propriété déjà pris saute la correction. Ctrl+Z défait l'écriture, que l'Historique ne garde pas.
 
 Le composant peut aussi écrire un texte dans une instance posée, par une propriété de texte de cette instance. L'Exporter publie ce texte en prop
-de l'hôte seulement si l'instance est exposée. Sinon, le contrat ne le donne qu'en exemple, et C104 dit d'exposer l'instance. La carte n'a ni
+de l'hôte seulement si l'instance est exposée. Sinon, le contrat ne le donne qu'en exemple, et C104 dit d'exposer l'instance. L'instance d'un
+autre composant exposée au même chemin dans un autre variant ne publie pas ce texte, et ne tait donc pas la carte. La carte n'a ni
 question ni correction, car exposer une instance montre toutes ses propriétés. « Garder tel quel » dit que le texte reste toujours le même.
 Un texte égal au défaut du composant posé, ou qu'aucun texte visible ne montre, ne donne rien. Un texte réécrit dans une instance sans
 propriété de texte ne donne rien non plus, car l'exposition ne le publierait pas.

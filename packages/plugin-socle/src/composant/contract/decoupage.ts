@@ -40,7 +40,7 @@ function composer(m: Matrice, n: Matrice): Matrice {
 
 /**
  * Vrai si un enfant visible sort des bornes du cadre, d'au moins un centième de pixel. Un cadre intérieur qui ne rogne pas laisse
- * sortir ses propres enfants : ceux qui portent une peinture comptent aussi.
+ * sortir ses propres enfants : ceux qui portent une peinture comptent aussi, un groupe par la peinture de ses enfants.
  */
 export function unEnfantDeborde(n: Calque): boolean {
   const { width: largeur, height: hauteur } = n;
@@ -56,9 +56,11 @@ export function unEnfantDeborde(n: Calque): boolean {
     const place = placeDe(enfant);
     if (!place || enfant.opacity === 0) return false;
     const dansLeCadre = composer(repere, place);
-    if ((direct || aUnePeinture(enfant)) && sort(enfant, dansLeCadre)) return true;
+    if ((direct || porteUnePeinture(enfant)) && sort(enfant, dansLeCadre)) return true;
     // La boîte d'un groupe contient déjà ses enfants ; un cadre qui rogne dit sa propre perte.
-    return enfant.type !== 'GROUP' && enfant.clipsContent !== true && deborde(enfant, dansLeCadre, false);
+    if (enfant.type === 'GROUP' || enfant.clipsContent === true) return false;
+    // Figma place l'enfant d'une opération booléenne dans le repère du cadre qui la contient, comme celui d'un groupe.
+    return deborde(enfant, enfant.type === 'BOOLEAN_OPERATION' ? repere : dansLeCadre, false);
   });
   return deborde(n, [[1, 0, 0], [0, 1, 0]], true);
 }
@@ -86,6 +88,9 @@ const aUnePeinture = (n: Calque): boolean => ['fills', 'strokes'].some((champ) =
   const peintures = n[champ];
   return Array.isArray(peintures) && peintures.some((peinture: { visible?: boolean; opacity?: number }) => peintureVisible(peinture));
 });
+
+/** Un groupe n'a pas de peinture à lui : il en porte une si un de ses enfants visibles en porte une. */
+const porteUnePeinture = (n: Calque): boolean => aUnePeinture(n) || (n.type === 'GROUP' && enfantsVisibles(n).some(porteUnePeinture));
 
 /**
  * Les disques des calques peints sous `n`, dans le repère du cadre. Un calque sans peinture laisse voir ses enfants. Un cadre

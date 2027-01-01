@@ -125,6 +125,15 @@ function argsDeLOccurrence(renvoi: RenvoiDePiece, proprietaire: Analyse, cite: A
   return Object.keys(args).length > 0 ? args : undefined;
 }
 
+/**
+ * Les calques texte de l'occurrence que porte un `args` de la pièce : ceux dont la liaison `characters` est publiée par la pièce
+ * citée, remis dans le repère de l'occurrence. Un texte lié à une propriété que la pièce ne publie pas reste à `text`.
+ */
+function textesPortesDeLOccurrence(renvoi: RenvoiDePiece, cite: Analyse): ReadonlySet<string> {
+  return new Set([...textesPortesPar(cite.pourLaPublication.propertyBindings.filter(({ variantNodeId }) => variantNodeId === renvoi.variant))]
+    .map((id) => joindreNodeIds(renvoi.nodeId, id)));
+}
+
 /** Les textes de l'occurrence dont la valeur diffère de celle que la variante citée écrit au même chemin, ou qu'elle n'écrit pas. */
 function textesChanges(occurrence: readonly SampleText[] = [], cite: readonly SampleText[] = []): SampleText[] {
   return occurrence.filter((texte) => cite.find(({ slotPath }) => memeAdresse(slotPath, texte.slotPath))?.value !== texte.value);
@@ -150,7 +159,7 @@ async function poserUn(renvoi: RenvoiDePiece, proprietaire: Analyse, source: Ana
 
   const { mainByInstanceId, swapDefaults, propertySurfaces } = source.pourLaPublication;
   const occurrence = await calculerParTranches(extractVariantSampleParEtapes(
-    { component: renvoi.instance as InstanceNode, paths: renvoi.chemins },
+    { component: renvoi.instance as InstanceNode, paths: renvoi.chemins, textesPortes: textesPortesDeLOccurrence(renvoi, cite) },
     undefined,
     renvoi.nomsDIcone,
     avecLeContenuCoupe(sansLArretDe(arretDe(source, contexte), renvoi.nodeId), new Map(renvoi.pertes.map(({ nodeId, slot }) => [nodeId, slot]))),
