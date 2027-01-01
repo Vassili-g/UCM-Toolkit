@@ -68,3 +68,29 @@ test('un texte exposé sur trois niveaux se lit sur son instance terminale', asy
     assert.deepEqual(relu.echantillon?.args, { label: 'Autre' });
   });
 });
+
+test('un texte lié à une propriété que le contrat ne publie pas reste dans `text` (détail décrit à plat)', async () => {
+  const exporter = async (avecPropriete: boolean) => {
+    const doc = dessinerLaboratoire('detail');
+    const propriete = 'Label#900:1';
+    const modele = structuredClone(doc.noeuds.find((n) => n.type === 'TEXT')!.props);
+    if (avecPropriete) calqueDe(doc, 'cellule').props.componentPropertyDefinitions[propriete] = { type: 'TEXT', defaultValue: 'Défaut' };
+    const parents = [calqueDe(doc, 'cellule-0'), calqueDe(doc, 'cellule-1'), ...doc.noeuds.filter((n) => n.main === 'cellule-0' || n.main === 'cellule-1')];
+    for (const parent of parents) {
+      if (parent.type === 'INSTANCE' && avecPropriete) parent.props.componentProperties[propriete] = { type: 'TEXT', value: 'Défaut' };
+      const origine = parent.type === 'INSTANCE'
+        ? (parent.main === 'cellule-1' ? 'texte-detail-1' : 'texte-detail-0')
+        : (parent.id === 'cellule-1' ? 'texte-detail-1' : 'texte-detail-0');
+      poserUnCalque(doc, parent.id, {
+        id: parent.type === 'INSTANCE' ? idDeCopie(parent.id, origine) : origine,
+        type: 'TEXT', name: 'Texte', props: { ...structuredClone(modele), characters: 'Défaut', componentPropertyReferences: avecPropriete ? { characters: propriete } : {} },
+      });
+    }
+    if (avecPropriete) poserUnePropriete(doc, 'pose', propriete, 'Bonjour');
+    else calqueDe(doc, idDeCopie('pose', 'texte-detail-0')).props.characters = 'Bonjour';
+    const { contrat } = await analyserLeDessin(doc);
+    return Object.values((contrat as any).samples ?? {}).flatMap((s: any) => (s.text ?? []).map((texte: any) => texte.value)).sort();
+  };
+  assert.deepEqual(await exporter(false), ['Bonjour', 'Défaut']);
+  assert.deepEqual(await exporter(true), ['Bonjour', 'Défaut']);
+});

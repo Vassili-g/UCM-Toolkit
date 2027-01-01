@@ -144,8 +144,14 @@ export function controlerLesTextesSansPropriete(releve: ReleveDeComposant): Cons
     }
   }
   // Un « : » d'un nom de calque n'est pas échappé (les identifiants déjà rangés restent valables) : seul un texte d'instance qui prendrait l'identifiant d'un calque texte reçoit un suffixe.
+  // Le suffixe se répète tant que l'identifiant est pris, y compris par un calque texte nommé « …:instance » ou par une autre instance.
   const pris = new Set(constats.map(({ id }) => id));
-  const instances = textesDesInstances(proprietaires).map((constat) => (pris.has(constat.id) ? { ...constat, id: `${constat.id}:instance` } : constat));
+  const instances = textesDesInstances(proprietaires).map((constat) => {
+    let id = constat.id;
+    while (pris.has(id)) id = `${id}:instance`;
+    pris.add(id);
+    return id === constat.id ? constat : { ...constat, id };
+  });
   return [...constats, ...instances];
 }
 

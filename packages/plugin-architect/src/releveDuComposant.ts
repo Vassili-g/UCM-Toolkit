@@ -594,16 +594,29 @@ class Lecteur implements LecteurDePeintures {
       for (let rang = collection.modes.length - 1; rang >= 0 && nom === undefined; rang -= 1) if (collection.modes[rang].modeId === idDeMode) nom = collection.modes[rang].name;
       const connue = this.collectionParNom.get(collection.nom);
       if (connue === undefined) this.collectionParNom.set(collection.nom, idDeCollection);
-      else if (connue !== idDeCollection) this.nomsDeCollectionPartages.add(collection.nom);
+      else if (connue !== idDeCollection && !this.nomsDeCollectionPartages.has(collection.nom)) {
+        this.nomsDeCollectionPartages.add(collection.nom);
+        // L'homonymie se découvre parfois après le rendu de tables déjà rangées sous le nom commun : elles se reprennent par identifiant.
+        for (const table of this.tablesRendues) if (table.lus.some((lu) => lu.nom === collection.nom)) this.ranger(table);
+      }
       lus.push({ id: idDeCollection, nom: collection.nom, mode: nom ?? idDeMode });
     }
-    const modes: Record<string, string> = {};
-    for (const { id, nom, mode } of lus) {
+    const table = { modes: {} as Record<string, string>, lus };
+    this.tablesRendues.push(table);
+    this.ranger(table);
+    return table.modes;
+  }
+
+  /** Les tables rendues, gardées pour être reprises par identifiant quand une homonymie apparaît plus tard. */
+  private readonly tablesRendues: Array<{ readonly modes: Record<string, string>; readonly lus: ReadonlyArray<{ id: string; nom: string; mode: string }> }> = [];
+
+  private ranger(table: { readonly modes: Record<string, string>; readonly lus: ReadonlyArray<{ id: string; nom: string; mode: string }> }): void {
+    for (const entree of Object.keys(table.modes)) delete table.modes[entree];
+    for (const { id, nom, mode } of table.lus) {
       const cle = cleDeCollectionDeBibliotheque(id);
       const cles = !this.nomsDeCollectionPartages.has(nom) ? [nom] : cle === null ? [id] : [id, cle];
-      for (const entree of cles) Object.defineProperty(modes, entree, { value: mode, enumerable: true, configurable: true, writable: true });
+      for (const entree of cles) Object.defineProperty(table.modes, entree, { value: mode, enumerable: true, configurable: true, writable: true });
     }
-    return modes;
   }
 }
 

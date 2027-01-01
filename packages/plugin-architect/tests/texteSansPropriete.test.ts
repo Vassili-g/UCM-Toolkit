@@ -314,3 +314,12 @@ test('des textes qui ne diffèrent qu’au caractère 201 retirent la question, 
   assert.deepEqual({ type: constat.type, question: constat.question, textesDifferents: constat.faits.textesDifferents, citation: String(constat.faits.texte).length },
     { type: 'verifier', question: undefined, textesDifferents: 1, citation: 200 });
 });
+
+test('un calque texte nommé comme l’identifiant d’une instance garde trois constats aux identifiants distincts', () => {
+  const lu = releve([variant('a', [
+    racine('ra'), texte('t1', 'ra', 'close:Label#9:0', 'Un'), texte('t2', 'ra', 'close:Label#9:0:instance', 'Deux'), instance('ia', 'ra', false, 'Fermer'),
+  ])]);
+  const ids = controlerLesTextesSansPropriete(lu).map(({ id }) => id);
+  assert.equal(ids.length, 3);
+  assert.equal(new Set(ids).size, 3, JSON.stringify(ids));
+});

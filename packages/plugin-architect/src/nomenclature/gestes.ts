@@ -216,10 +216,12 @@ export type DebutDeSimulation =
   | { readonly sorte: 'recalcule'; readonly regles: ReglesDuFichier; readonly terme: { readonly avant: string; readonly apres: string } | null };
 
 export function debuterLaSimulation(moteur: Moteur, base: Etat, geste: GesteSurLesRegles, courant: ReadonlyMap<string, string>): DebutDeSimulation {
-  const ecritures = ecrituresDuGeste(geste, lireLesRegles(courant), courant);
+  const reglesAvant = lireLesRegles(courant);
+  const ecritures = ecrituresDuGeste(geste, reglesAvant, courant);
   const { regles, conflits } = essayerLesEcritures(moteur, courant, ecritures);
   if (conflits.length > 0) return { sorte: 'repond', effet: null, conflit: conflitVue(conflits[0]) };
-  const terme = termeDeLEffet(geste, regles, base.lexique);
+  // Le terme mis en avant se lit sur les règles d'avant le geste : une règle supprimée n'est plus dans `regles`.
+  const terme = termeDeLEffet(geste, reglesAvant, base.lexique);
   if (geste.type !== 'ecriture' && !terme) return { sorte: 'repond', effet: null, conflit: null };
   return { sorte: 'recalcule', regles, terme };
 }

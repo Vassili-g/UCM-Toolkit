@@ -304,6 +304,19 @@ export async function ecrireLesVariables(figma: FigmaDesVariablesEcrites, demand
         // Les valeurs conservées sur les variables suivies restent suivies, même si la palette s'est arrêtée.
         const gardees = Object.fromEntries(Object.entries(ecrites).filter(([, variable]) => idsSuivis.has(variable.id)));
         if (suivieAvant && (Object.keys(gardees).length > 0 || decision.liaison === 'reprise')) suivies[id] = { ...suivieAvant, modes, variables: { ...suivieAvant.variables, ...gardees } };
+        else if (modesDeLaPalette.length > 0) {
+          // Aucun suivi ne garde ces modes : ils repartent, et la palette suivante du lot les refait (comme après un refus à la préparation).
+          const restesDesModes = journal.defaireLesModes(etape);
+          if (restesDesModes.length === 0) {
+            for (const mode of modesDeLaPalette) {
+              modesFaits.delete(mode);
+              const avant = identifiantsAvant.find(([simule]) => simule === mode);
+              if (avant) identifiants.set(mode, avant[1]);
+              else identifiants.delete(mode);
+            }
+          }
+          restes.push(...restesDesModes);
+        }
         return { palette: id, issue: 'interrompue', message: messageDe(erreur), ...(restes.length > 0 ? { restes } : {}) };
       }
     }

@@ -991,3 +991,21 @@ test('un getter absoluteBoundingBox qui lève : manquée consignée, relevé par
   assert.ok(layer);
   assert.deepEqual(layer.valeursEnDur.filter((v) => v.champ === 'width' || v.champ === 'height'), []);
 });
+
+test('D18 : deux collections homonymes découvertes au variant suivant reprennent par identifiant les modes déjà lus', async () => {
+  const a = atelierDeCalques();
+  const fond = a.calque('fond', 'RECTANGLE', { explicitVariableModes: { c0: 'c0:dark' } });
+  const v0 = a.calque('v0', 'COMPONENT', { resolvedVariableModes: { c0: 'c0:light' } }, [fond]);
+  const v1 = a.calque('v1', 'COMPONENT', { resolvedVariableModes: { c1: 'c1:light' } });
+  const jeu = a.calque('jeu', 'COMPONENT_SET', {}, [v0, v1]);
+  const collection = (id: string) => ({
+    ...collectionFigma(id, 'Theme', [], []), modes: [{ modeId: `${id}:light`, name: 'Light' }, { modeId: `${id}:dark`, name: 'Dark' }], defaultModeId: `${id}:light`,
+  });
+  const issue = await lireLeReleve(a.port(portDeTest([collection('c1'), collection('c0')], []).port), jeu);
+  assert.equal(issue.statut, 'lu');
+  if (issue.statut !== 'lu') return;
+  const [r0, r1] = issue.releve.variants;
+  assert.deepEqual(r0.modesEffectifs, { c0: 'Light' });
+  assert.deepEqual(r1.modesEffectifs, { c1: 'Light' });
+  assert.deepEqual(r0.layers.find((l) => l.id === 'fond')?.modesExplicites, { c0: 'Dark' });
+});

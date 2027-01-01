@@ -310,3 +310,15 @@ test('le constat de plusieurs combinaisons sans variant en nomme trois au plus, 
   )!);
   assert.match(cinq.manque, /^5 combinaisons .* et 2 autres\.$/);
 });
+
+test('buildFigmaVariantLabels : une valeur « Constructor » donne une table comme « Admin »', () => {
+  const table = (valeurs: string[]) => {
+    const variants = valeurs.map((v) => ({ component: fakeComponent(`Role=${v}`, { Role: v }), values: { role: v.toLowerCase() } }));
+    const set = { componentPropertyDefinitions: { Role: { type: 'VARIANT' } } } as unknown as ComponentSetNode;
+    return buildFigmaVariantLabels(set, { axes: ['role'], variants } as never, new Map());
+  };
+  assert.ok(table(['Admin', 'Guest']));
+  const etiquettes = table(['Constructor', 'Guest']);
+  assert.ok(etiquettes, 'la valeur « constructor » ne se lit pas sur le prototype de la table');
+  assert.equal(etiquettes!.values.role.constructor, 'Constructor');
+});

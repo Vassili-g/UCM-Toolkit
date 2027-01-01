@@ -17,7 +17,7 @@ import { constatsIgnores, ignorerUnConstat, nePlusIgnorer, propositionsRetirees,
 import { lireLesGardes, lireLesJustificationsDesIgnores, type PortDIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 import type { PortDuSceau } from '../ecriture/sceau';
 import type { DemandeDIgnores } from '../messages/ignores';
-import { analyseFinaliseeNonPerimee, analyseCourante, constatDeLAnalyse, fixerUneCorrection, prendreLaPlaceDUneEcriture } from './analyse';
+import { analyseFinaliseeNonPerimee, analyseCourante, constatDeLAnalyse, correctionsDuConstat, fixerUneCorrection, prendreLaPlaceDUneEcriture } from './analyse';
 import type { Contexte, Traiter } from './contexte';
 import { poserLeSceauDeLAnalyse, rangementDuSceauDeFigma, type Rangement as RangementDuSceau } from './sceau';
 
@@ -50,9 +50,9 @@ export function traiterAvec(rangement: (contexte: Contexte) => Rangement, sceau:
       if (!constat) return;
       const rangeur = rangement(contexte);
       const resultat = demande.type === 'ignorer' ? rangeur.ignorer(constat, demande.portee, demande.justification) : rangeur.nePlusIgnorer(constat.id);
-      if (resultat.ecrit && constat.correction) {
-        // Un constat ou une proposition écartés quittent le lot Appliquer ; Ne plus ignorer les y remet.
-        fixerUneCorrection(demande.analyse, constat.correction.id, demande.type === 'ignorer' ? null : constat.correction);
+      if (resultat.ecrit) {
+        // Un constat ou une proposition écartés quittent le lot Appliquer ; Ne plus ignorer les y remet. Un C89 ou un C90 en porte plusieurs.
+        for (const [id, correction] of correctionsDuConstat(constat)) fixerUneCorrection(demande.analyse, id, demande.type === 'ignorer' ? null : correction);
       }
       const propositions = propositionsRetirees(resultat.cles);
       const justifications = lireLesJustificationsDesIgnores(contexte.figma);

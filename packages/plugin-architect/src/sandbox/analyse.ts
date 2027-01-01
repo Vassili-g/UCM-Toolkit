@@ -800,7 +800,7 @@ export function surInterruptionDePage(page: string, raison: RaisonDInterruption,
 const memeIdentite = (a: IdentiteDAnalyse, b: IdentiteDAnalyse): boolean => a.sujet === b.sujet && a.generation === b.generation;
 
 /** Les corrections qu'un constat porte, par identifiant : la correction seule, puis celles d'un constat à plusieurs cibles (C89, C90). */
-const correctionsDuConstat = (constat: Constat): Array<readonly [string, Correction]> =>
+export const correctionsDuConstat = (constat: Constat): Array<readonly [string, Correction]> =>
   [...(constat.correction ? [constat.correction] : []), ...(constat.corrections ?? [])].map((correction) => [correction.id, correction] as const);
 
 /**
@@ -1860,7 +1860,7 @@ export const LECTEURS_DE_FIGMA: Lecteurs = {
   }),
   bibliotheques: ({ figma }, cooperation) => lireLesLibrariesAuClic(figma, cooperation),
   catalogue: catalogueDeFigma,
-  niveau: ({ figma }) => lireLeNiveau(figma),
+  niveau: ({ figma }) => lireLeNiveau(figma, true),
   ignores: async ({ figma }) => lireLesIgnores(figma, true),
   regles: (sujet, interne, _contexte, inventaires) => lireLesRegles(sujet.noeud as unknown as ComponentSetNode, interne, inventaires),
   dependances: dependancesDeFigma,

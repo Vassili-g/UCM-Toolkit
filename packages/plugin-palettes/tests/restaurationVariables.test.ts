@@ -152,3 +152,19 @@ test('un mode refusé sur une collection neuve se dit et retire la collection', 
   assert.deepEqual(resultat, { issue: 'ecrites', palettes: [{ palette: bleu.id, issue: 'modes-refuses', message: 'in addMode: Limited to 1 modes only' }] });
   assert.equal(figma.collections.size, 0);
 });
+
+test('une valeur refusée après la préparation des modes rend le mode initial et retire le mode ajouté d’une palette jamais écrite', async () => {
+  const { figma, collection, recette } = fichierDuLot([bleu]);
+  const suivi = lireLeSuiviRange(figma.root);
+  figma.root.setSharedPluginData('ucm_palettes', 'variables', texteDuSuivi({ ...suivi, destination: { ...suivi.destination, themes: 'modes' } }));
+  assert.deepEqual(collection!.modes.map((mode) => mode.name), ['Mode 1']);
+  figma.echouerALaValeur = 0;
+  const resultat = await ecrire(figma, recette);
+  assert.ok(resultat.issue === 'ecrites');
+  const [issue] = resultat.palettes;
+  assert.equal(issue.issue, 'interrompue');
+  assert.equal(figma.locales.size, 0);
+  assert.equal(lireLeSuiviRange(figma.root).palettes[bleu.id], undefined);
+  assert.deepEqual(issue.issue === 'interrompue' ? issue.restes ?? [] : null, []);
+  assert.deepEqual(collection!.modes.map((mode) => mode.name), ['Mode 1']);
+});

@@ -20,7 +20,7 @@ import { porteLeNom } from '../contract/extractRules';
 import type { ResultatInterne } from '../analyse/resultat';
 import { clesDeclareesParLePorteur } from '../contract/imbriques';
 import type { ReleveDeSource } from '../contract/extractRules';
-import { cleDeRegle, iconPolicyFromVisibility } from '../contract/rulesModel';
+import { cleDeRegle, iconPolicyFromVisibility, ruleTagFromLayerName } from '../contract/rulesModel';
 
 /** Ce que le modèle lit du contrat, et rien d'autre. */
 export type ContratLu = Pick<Contract, 'props' | 'stateModel'>;
@@ -202,7 +202,7 @@ export function etatDuChoixIcone(regle: InstanceNode, nature: 'taille' | 'icone'
 /** La cible relue avant les deux écritures d'une migration. */
 export function regleFixeDuBloc(conteneur: InstanceNode, id: string, cible: string): InstanceNode | null {
   const regle = conteneur.findOne((n) => n.id === id && n.type === 'INSTANCE') as InstanceNode | null;
-  if (!regle?.findOne((n) => n.name === '@fixed')) return null;
+  if (!regle?.findOne((n) => ruleTagFromLayerName(n.name) === 'fixed')) return null;
   const texte = regle.findOne((n) => n.type === 'TEXT' && porteLeNom(n, CALQUES_DU_KIT_DE_REGLES.cible)) as TextNode | null;
   return texte && cleDeRegle(texte.characters) === cible ? regle : null;
 }

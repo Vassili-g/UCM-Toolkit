@@ -68,7 +68,7 @@ import { phraseDe, pointDe } from './localisation';
 import { jugerLesCouleursDesPieces } from './jugementDesCouleurs';
 import type { OptionsDeJugement } from './jugementDesCouleurs';
 import type { VariantTokenLeaves } from './extractVariantTokens';
-import { extractVariantSampleParEtapes } from './extractSamples';
+import { extractVariantSampleParEtapes, textesPortesPar } from './extractSamples';
 import { placedDependenciesFromTree } from './extractLayout';
 import type { PublishedNodePaths } from './extractLayout';
 import { paintPlacementsFromPaths } from './extractStructure';
@@ -264,9 +264,9 @@ async function echantillonDeLaVariante(
   component: ComponentNode,
   renvois: readonly RenvoiDePiece[],
 ): Promise<ContractSample | undefined> {
-  const { extracted, appliedByVariant, composed, mainByInstanceId, swapDefaults, propertySurfaces } = analyse.pourLaPublication;
+  const { extracted, appliedByVariant, composed, mainByInstanceId, swapDefaults, propertySurfaces, propertyBindings } = analyse.pourLaPublication;
   const sample = await calculerParTranches(extractVariantSampleParEtapes(
-    { component, paths: extracted.cheminsParVariant.get(component) ?? new Map() },
+    { component, paths: extracted.cheminsParVariant.get(component) ?? new Map(), textesPortes: textesPortesPar(propertyBindings) },
     appliedByVariant.get(component.id),
     extracted.targetedLayers,
     avecArretAuxPieces(composed),

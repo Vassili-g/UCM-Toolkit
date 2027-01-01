@@ -28,7 +28,7 @@ import type { ContractProp, ContractSample, PieceSample, SampleInstance, SampleT
 import type { PourLaPublication, ResultatInterne } from '../analyse/resultat';
 import { avecArretAuxPieces, avecLeContenuCoupe, sansLArretDe } from './exportableNodes';
 import type { ComposedInstances } from './exportableNodes';
-import { extractVariantSampleParEtapes } from './extractSamples';
+import { extractVariantSampleParEtapes, textesPortesPar } from './extractSamples';
 import { calculerParTranches, respirerSiBesoin } from './porteeDAnalyse';
 import type { RenvoiDePiece } from './renvoisDesPieces';
 
@@ -76,10 +76,10 @@ async function baseDe(variantId: string, contexte: Contexte): Promise<Base | nul
   const variant = analyse?.pourLaPublication.matrix.variants.find(({ component }) => component.id === variantId)?.component;
   let base: Base | null = null;
   if (analyse && variant) {
-    const { extracted, appliedByVariant, mainByInstanceId, swapDefaults, propertySurfaces } = analyse.pourLaPublication;
+    const { extracted, appliedByVariant, mainByInstanceId, swapDefaults, propertySurfaces, propertyBindings } = analyse.pourLaPublication;
     const applied = appliedByVariant.get(variantId) ?? {};
     const sample = await calculerParTranches(extractVariantSampleParEtapes(
-      { component: variant, paths: extracted.cheminsParVariant.get(variant) ?? new Map() },
+      { component: variant, paths: extracted.cheminsParVariant.get(variant) ?? new Map(), textesPortes: textesPortesPar(propertyBindings) },
       applied,
       extracted.targetedLayers,
       arretDe(analyse, contexte),

@@ -921,8 +921,9 @@ export async function ajouterLesRegles(
     for (const prete of pretes) {
       await rangerLaSection(prete, conteneur, sources, enAttente, rangees, anciennes, signature, valider);
     }
-    valider?.();
     const relu = await frais(conteneur);
+    // La garde suit la dernière attente : un nom ou un conteneur changé pendant la relecture doit encore la faire refuser.
+    valider?.();
     if (relu.removed || signatureDuConteneur(relu) !== signature.valeur) throw new ObjetChange();
     // Les anciennes sections restent jusqu'à la dernière garde : une pose ou une relecture refusée peut encore retirer toutes les neuves.
     // La signature suit le conteneur d'un rangement à l'autre : seule cette comparaison voit une ancienne section retouchée entre-temps.

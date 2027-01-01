@@ -10,7 +10,7 @@ import type { ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/res
 import type { PluginMessage } from '../src/messages';
 import { constatsDuMoteur } from '../src/constatsDuMoteur';
 import { lireLeReleve } from '../src/releveDuComposant';
-import { catalogueDeFigma, informationDuPremierVariant, reinitialiserLAnalyse, traiterAvec, type Lecteurs, type SujetAAnalyser } from '../src/sandbox/analyse';
+import { catalogueDeFigma, informationDuPremierVariant, LECTEURS_DE_FIGMA, reinitialiserLAnalyse, traiterAvec, type Lecteurs, type SujetAAnalyser } from '../src/sandbox/analyse';
 import type { Contexte } from '../src/sandbox/contexte';
 import { atelierDeCalques, collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
 import { avecLaDeclaration, racineEnUcm } from './outils/declarationDuFichier';
@@ -469,3 +469,12 @@ for (const cas of ['supprimee', 'introuvable', 'refusee', 'inventaire-refuse', '
     }
   });
 }
+
+test('le lecteur réel du niveau lève quand le stockage lève ou que la valeur n’est ni AA ni AAA, et lit une valeur absente', async () => {
+  const lire = (getAsync: () => Promise<unknown>) => LECTEURS_DE_FIGMA.niveau!({ figma: { clientStorage: { getAsync } } } as unknown as Contexte);
+  assert.equal(await lire(async () => 'AAA'), 'AAA');
+  assert.equal(await lire(async () => 'AA'), 'AA');
+  assert.equal(await lire(async () => undefined), 'AA');
+  for (const valeur of ['ZZ', 'aaa', 'AAA+', { niveau: 'AAA' }]) await assert.rejects(lire(async () => valeur));
+  await assert.rejects(lire(async () => { throw new Error('Stockage indisponible'); }));
+});

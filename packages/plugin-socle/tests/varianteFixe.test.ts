@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ajouterLesRegles } from '../src/composant/template/ecriture';
 import { resoudreLesSources } from '../src/composant/template/sources';
-import { reglesManquantes } from '../src/composant/template/modele';
+import { reglesManquantes, regleFixeDuBloc } from '../src/composant/template/modele';
+import { CALQUES_DU_KIT_DE_REGLES } from '@ucm-kit/core/referentiel';
+import { cleDeRegle } from '../src/composant/contract/rulesModel';
 import { extractRules, releveVide } from '../src/composant/contract/extractRules';
 import { atelierDeVarianteFixe } from './atelierDeVarianteFixe';
 
@@ -142,4 +144,16 @@ test('prop et fixed ajoutés ensemble conservent tone.doux et ajoutent les deux 
   assert.equal(erreur, null);
   assert.ok(restes.includes('tone.vif'));
   assert.ok(restes.includes('signe-size'));
+});
+
+test('regleFixeDuBloc reconnaît le calque de tag avec la tolérance de l’analyse (casse et espaces)', () => {
+  const calque = (name: string, extra: object = {}): any => ({ name, type: 'FRAME', ...extra });
+  const bloc = (tag: string): any => {
+    const texte = calque(CALQUES_DU_KIT_DE_REGLES.cible, { type: 'TEXT', characters: 'Taille' });
+    const regle: any = calque('regle', { id: 'r1', type: 'INSTANCE' });
+    regle.findOne = (f: (n: any) => boolean) => [calque(tag), texte].find(f) ?? null;
+    return { findOne: (f: (n: any) => boolean) => (f(regle) ? regle : null) };
+  };
+  for (const tag of ['@fixed', ' @FIXED ']) assert.ok(regleFixeDuBloc(bloc(tag), 'r1', cleDeRegle('Taille')), tag);
+  assert.equal(regleFixeDuBloc(bloc('@default'), 'r1', cleDeRegle('Taille')), null);
 });

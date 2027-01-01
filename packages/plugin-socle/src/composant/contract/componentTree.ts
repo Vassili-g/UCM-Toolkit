@@ -442,7 +442,7 @@ export function buildFigmaVariantLabels(
       const table = values[publicKey];
       if (!table) return null;
       const normalized = normalizePropValue(rawValue);
-      const known = table[normalized];
+      const known = Object.prototype.hasOwnProperty.call(table, normalized) ? table[normalized] : undefined;
       // Deux valeurs Figma pour une même valeur normalisée : la table ne peut
       // plus répondre, et choisir la première serait choisir au hasard.
       if (known !== undefined && known !== rawValue) return null;

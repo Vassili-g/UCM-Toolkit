@@ -89,28 +89,33 @@ export function journalDesVariables(appels: AppelsDeRestauration) {
     etape: () => mutations.length,
     /** Sans palette, défait tout ce qui suit l'étape `depuis` ; sinon garde les modifications des variables que cette palette suivait déjà. */
     defaire(palette?: string, depuis = 0): Reste[] {
-      const restes: Reste[] = [];
-      for (const mutation of mutations.slice(depuis).reverse()) {
-        if (!mutation.active) continue;
-        if (palette !== undefined && (!('palette' in mutation) || mutation.palette !== palette || (mutation.faite === 'modification' && mutation.suivieAvant))) continue;
-        try {
-          const nomDeLaCollection = mutation.faite === 'collection' ? mutation.collection.name : null;
-          defaire(mutation);
-          mutation.active = false;
-          // Une collection retirée emporte les variables et modes dont le retrait avait échoué.
-          if (mutation.faite === 'collection') {
-            const emportees = mutations.filter((autre) => autre.collectionId === mutation.collectionId);
-            for (const autre of emportees) autre.active = false;
-            for (let rang = restes.length - 1; rang >= 0; rang -= 1) {
-              const reste = restes[rang];
-              if (reste.reste === 'mode' ? reste.collection === nomDeLaCollection : emportees.some((autre) => autre.variableId === reste.id)) restes.splice(rang, 1);
-            }
-          }
-        } catch {
-          restes.push(resteDe(mutation));
-        }
-      }
-      return restes;
+      return restaurer(depuis, (mutation) => palette === undefined || ('palette' in mutation && mutation.palette === palette && !(mutation.faite === 'modification' && mutation.suivieAvant)));
     },
+    /** Défait les seuls modes ajoutés ou renommés depuis l'étape `depuis` : ils n'ont pas de palette, et `defaire(palette)` les laisse. */
+    defaireLesModes: (depuis: number): Reste[] => restaurer(depuis, (mutation) => mutation.faite === 'mode-ajoute' || mutation.faite === 'mode-renomme'),
   };
+  function restaurer(depuis: number, aDefaire: (mutation: MutationNotee) => boolean): Reste[] {
+    const restes: Reste[] = [];
+    for (const mutation of mutations.slice(depuis).reverse()) {
+      if (!mutation.active) continue;
+      if (!aDefaire(mutation)) continue;
+      try {
+        const nomDeLaCollection = mutation.faite === 'collection' ? mutation.collection.name : null;
+        defaire(mutation);
+        mutation.active = false;
+        // Une collection retirée emporte les variables et modes dont le retrait avait échoué.
+        if (mutation.faite === 'collection') {
+          const emportees = mutations.filter((autre) => autre.collectionId === mutation.collectionId);
+          for (const autre of emportees) autre.active = false;
+          for (let rang = restes.length - 1; rang >= 0; rang -= 1) {
+            const reste = restes[rang];
+            if (reste.reste === 'mode' ? reste.collection === nomDeLaCollection : emportees.some((autre) => autre.variableId === reste.id)) restes.splice(rang, 1);
+          }
+        }
+      } catch {
+        restes.push(resteDe(mutation));
+      }
+    }
+    return restes;
+  }
 }

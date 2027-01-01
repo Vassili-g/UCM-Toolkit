@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
 
-import type { Constat, Correction } from '@ucm-kit/core/controles';
+import { sansLaProposition, type Constat, type Correction } from '@ucm-kit/core/controles';
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT, texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 
 import { cleDUnRoleIgnore, constatsIgnores, ignorerUnConstat, ignorerUnRole, lireLesIgnores, nePlusIgnorer, retablirUnRole, rolesIgnoresDe, separerLesIgnores, type PortDIgnores } from '../src/ecriture/ignores';
@@ -377,4 +377,32 @@ test('hors UCM, seul le Garder d’un alias-attendu écrit ; Ne plus ignorer ne 
   assert.equal(nePlusIgnorer(a.api as never, 'C32:inconnu').ecrit, false);
   assert.equal(nePlusIgnorer(a.api as never, alias.id).ecrit, true);
   assert.deepEqual(lireLesIgnores(a.api as never), []);
+});
+
+const renommage = (suffixe: string): Correction => ({
+  id: `C89:Alert:${suffixe}`, sorte: 'nom-de-calque', cible: { layer: suffixe, layers: [suffixe] },
+  avant: `Frame ${suffixe}`, apres: { nom: `icone-${suffixe}` }, aRelire: { regle: 'r', avant: `Frame ${suffixe}` },
+} as unknown as Correction);
+const [renommage1, renommage2] = [renommage('1'), renommage('2')];
+const c89: Constat = { id: 'C89:Alert', code: 'C89', type: 'corriger', famille: 'regles', variants: [], layers: [], faits: {}, corrections: [renommage1, renommage2] };
+
+test('Ne plus proposer retire du lot toutes les corrections du champ corrections d’un C89', async () => {
+  const b = banc();
+  retenirLesCorrections(b.analyse, [c89]);
+  assert.equal(correctionsDeLAnalyse(b.analyse)?.has(renommage1.id), true);
+  await b.traiter({ type: 'ignorer', analyse: b.analyse, constat: c89.id, portee: 'proposition' }, b.contexte);
+  const lot = correctionsDeLAnalyse(b.analyse);
+  assert.deepEqual([lot?.has(renommage1.id), lot?.has(renommage2.id)], [false, false]);
+});
+
+test('après une nouvelle analyse, Ne plus ignorer remet dans le lot les corrections du champ corrections d’un C89', async () => {
+  const b = banc();
+  b.a.api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.ignorer, JSON.stringify([`proposition:${c89.id}`]));
+  // Ce que fait la fin d'analyse : les constats visibles sans la proposition, tous complets.
+  retenirLesCorrections(b.analyse, [sansLaProposition(c89)], null, [c89]);
+  assert.equal(correctionsDeLAnalyse(b.analyse)?.has(renommage1.id), false);
+  await b.traiter({ type: 'ne-plus-ignorer', analyse: b.analyse, constat: c89.id }, b.contexte);
+  assert.deepEqual(rangees(b.a), []);
+  const lot = correctionsDeLAnalyse(b.analyse);
+  assert.deepEqual([lot?.get(renommage1.id), lot?.get(renommage2.id)], [renommage1, renommage2]);
 });

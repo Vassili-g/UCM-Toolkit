@@ -63,7 +63,18 @@ export type SampleSource = {
   component: ComponentNode | InstanceNode;
   /** Chemins de l'arbre exact, collectés pendant l'extraction de sa vue. */
   paths: PublishedNodePaths;
+  /**
+   * Les calques texte que `args` porte, par `nodeId` : ceux dont la TEXT property est publiée. Un texte lié à une propriété que le
+   * contrat ne publie pas (celle d'un détail décrit à plat) n'est dans aucun `args` et reste à `text`. Absent, tout texte lié est
+   * tenu pour porté, ce que fait l'occurrence d'une pièce, dont `args` vient des propriétés de la pièce.
+   */
+  textesPortes?: ReadonlySet<string>;
 };
+
+/** Les calques texte que publient ces liaisons, à passer en `textesPortes`. */
+export function textesPortesPar(liaisons: readonly { target: string; nodeId: string }[]): ReadonlySet<string> {
+  return new Set(liaisons.filter(({ target }) => target === 'characters').map(({ nodeId }) => nodeId));
+}
 
 /**
  * Visibilité effective d'un node dans l'instantané courant, `owner` inclus.
@@ -460,13 +471,13 @@ export function* extractVariantSampleParEtapes(
     sample.args = args;
   }
 
-  // Un texte que porte une TEXT property est déjà dans `args` : le republier
+  // Un texte que porte une TEXT property publiée est déjà dans `args` : le republier
   // ici donnerait deux propriétaires au même fait.
   const texts: SampleText[] = [];
   const slots = yield* textSlotsParEtapes(source.component, iconNames, composed);
   for (const { slotPath, textNode, leaf } of slots) {
     yield;
-    if (textNode.componentPropertyReferences?.characters) continue;
+    if (textNode.componentPropertyReferences?.characters && (!source.textesPortes || source.textesPortes.has(textNode.id))) continue;
     if (!(yield* visibleParEtapes(textNode, source.component))) continue;
     // `figmaLayer` qui vaut le texte lui-même est le cas ordinaire : Figma nomme
     // un calque texte d'après ce qu'il dit tant que personne ne l'a renommé. Le

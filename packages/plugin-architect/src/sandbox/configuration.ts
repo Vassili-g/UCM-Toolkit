@@ -37,11 +37,17 @@ export const TYPES: readonly DemandeDeConfiguration['type'][] = ['ranger-modes-d
 
 export const CLE_DU_NIVEAU = `${ESPACE_ARCHITECT}.${CLES_D_ARCHITECT.niveauDeContraste}`;
 
-/** Le niveau rangé, AA quand il manque, est illisible ou que le stockage lève. */
-export async function lireLeNiveau(figma: PluginAPI): Promise<NiveauDAccessibilite> {
+/**
+ * Le niveau rangé, AA quand il manque, est illisible ou que le stockage lève. Avec `strict`, l'analyse veut savoir qu'une lecture
+ * a échoué : un stockage qui lève ou une valeur que ni AA ni AAA ne désigne lève, et l'absence reste AA.
+ */
+export async function lireLeNiveau(figma: PluginAPI, strict = false): Promise<NiveauDAccessibilite> {
   try {
-    return (await figma.clientStorage.getAsync(CLE_DU_NIVEAU)) === 'AAA' ? 'AAA' : 'AA';
-  } catch {
+    const valeur: unknown = await figma.clientStorage.getAsync(CLE_DU_NIVEAU);
+    if (strict && valeur !== undefined && valeur !== 'AA' && valeur !== 'AAA') throw new Error('Niveau rangé illisible.');
+    return valeur === 'AAA' ? 'AAA' : 'AA';
+  } catch (erreur) {
+    if (strict) throw erreur;
     return 'AA';
   }
 }

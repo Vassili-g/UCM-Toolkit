@@ -660,3 +660,22 @@ test('l’effet d’un terme dont la simulation retire le renommage ne montre pa
   assert.equal(effet.nombre, 1);
   assert.equal(effet.exemple, null);
 });
+
+test('supprimer la règle quux (remplace quuxed) annonce « quuxed → quux », lu sur les règles d’avant le geste', async () => {
+  const ecriture: Regle = { type: 'ecriture', ecriture: { groupes: { casse: 'inchangee', separateur: 'inchange' }, variables: { casse: 'inchangee', separateur: 'inchange' } } };
+  const f: FixtureDeNomenclature = {
+    nom: 'x', collections: [{ id: 'c', name: 'Tokens' }], variables: [['v1', 'quuxed', 'c']], regles: [ecriture, { type: 'terme', terme: { terme: ['quux'], remplace: [['quuxed']] } }],
+  };
+  const stock = stockageDeRegles(f);
+  stock.set('architecture', JSON.stringify({ version: 1, ucm: false }));
+  const inventaire = await lireInventaire(portDeLecture(f), { pause: async () => {} });
+  const base = calculerLEtatDirect({ generation: 1, inventaire, regles: lireLesRegles(lireLeStockage(portDeRegles(stock))) });
+  const geste = { type: 'supprimer', terme: 'quux' } as const;
+  const debut = debuterLaSimulation(moteurDuKit, base, geste, stock);
+  assert.equal(debut.sorte, 'recalcule');
+  if (debut.sorte !== 'recalcule') return;
+  assert.deepEqual(debut.terme, { avant: 'quuxed', apres: 'quux' });
+  const effet = conclureLaSimulation(base, geste, debut, menerSansCeder(recalculer(moteurDuKit, base, debut.regles, false)));
+  assert.equal(effet.sorte, 'terme');
+  if (effet.sorte === 'terme') assert.deepEqual([effet.avant, effet.apres], ['quuxed', 'quux']);
+});
