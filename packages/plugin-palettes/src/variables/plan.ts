@@ -156,7 +156,7 @@ export function planDesVariables(recette: Recette, palette: Palette, destination
     const nuances = grilleDe(recette, palette).crans;
     const porteuse = intensitePorteuse(recette, palette);
     const reprises: EntreeDuPlan[] = [];
-    if (!origine || (palette.figees !== undefined && (origine.suivies.size > 0 || !suivie.chemin))) {
+    if (!origine || (palette.figees !== undefined && (origine.suivies.size > 0 || suivie.chemin === undefined))) {
       // Une palette figée à deux intensités écrit chacune sous la clé que son suivi lui donne : `unique` pour celle qui porte les variables d'origine.
       const intensites = palette.figees !== undefined ? intensitesDe(palette) : [porteuse];
       for (const intensite of intensites) {

@@ -279,6 +279,21 @@ test('[VAR-13] une reprise sans variables suivies conserve son chemin et peut cr
   assert.deepEqual(resultatFixe, { issue: 'ecrites', palettes: [{ palette: repriseFixe.palette.id, issue: 'ecrite', creees: 22, ecrites: 22 }] });
 });
 
+test('[VAR-13] une palette figée reprise à la racine de sa collection recrée ses variables au premier geste (palettes-ecriture-variables-025)', async () => {
+  const figma = new FauxFigma();
+  const collection = figma.variables.createVariableCollection('Primitives');
+  rampe(figma, collection, '', TAILWIND, [SLATE]);
+  const [source] = await duFichier(figma);
+  const { recette, palette } = await reprendre(figma, source, 'telles-quelles');
+  assert.equal(lireLeSuiviRange(figma.root).palettes[palette.id].chemin, '');
+  for (const variable of [...figma.variablesDe(collection)]) variable.remove();
+  assert.equal((await tokens(figma, recette, palette)).aCreer.length, 22);
+  const resultat = await ecrireLesVariables(api(figma), { palettes: [palette.id], empreinteLue: empreinte(recette), remettre: [] });
+  assert.deepEqual(resultat, { issue: 'ecrites', palettes: [{ palette: palette.id, issue: 'ecrite', creees: 22, ecrites: 22 }] });
+  assert.equal(figma.variablesDe(collection).length, 22);
+  assert.equal((await tokens(figma, recette, palette)).etat, 'a-jour');
+});
+
 test('[VAR-13] une reprise à la racine de sa collection garde un chemin vide, et recrée ses variables après leur suppression', () => {
   const suivie = { liaison: 'reprise', collection: 'c', chemin: '', modes: { light: 'm' }, variables: { 'unique/light/100': { id: 'disparue', ecrite: '#FFFFFF' } } } as unknown as Parameters<typeof origineDeLaReprise>[0];
   assert.equal(origineDeLaReprise(suivie, [])?.chemin, '');

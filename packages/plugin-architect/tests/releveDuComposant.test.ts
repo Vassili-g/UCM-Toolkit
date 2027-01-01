@@ -1041,3 +1041,28 @@ test('un refus de resolvedVariableModes est consigné en manquée sans rejeter l
   if (issue.statut !== 'lu') return;
   assert.ok(issue.releve.lecture.manquees.some((m) => m.champ === 'resolvedVariableModes' && /modes refusés/.test(m.motif)));
 });
+
+test('[RES-01] (architect-releve-018) trois collections dont une porte le nom de l\'identifiant d\'une homonyme gardent chacune leur mode', async () => {
+  const a = atelierDeCalques();
+  const idA = 'VariableCollectionId:1:1';
+  const idB = 'VariableCollectionId:1:2';
+  const idC = 'VariableCollectionId:1:3';
+  const collection = (id: string, nom: string) => ({
+    ...collectionFigma(id, nom, [], []),
+    modes: [{ modeId: `${id}:light`, name: 'Light' }, { modeId: `${id}:dark`, name: 'Dark' }],
+    defaultModeId: `${id}:light`,
+  });
+  const effectifs = { [idA]: `${idA}:dark`, [idB]: `${idB}:light`, [idC]: `${idC}:light` };
+  const boite = { x: 0, y: 0, width: 10, height: 10 };
+  const fond = a.calque('fond', 'RECTANGLE', { absoluteBoundingBox: boite, explicitVariableModes: effectifs });
+  const sujet = a.calque('variant', 'COMPONENT', { absoluteBoundingBox: boite, resolvedVariableModes: effectifs }, [fond]);
+  const issue = await lireLeReleve(a.port(portDeTest([
+    collection(idA, 'Theme'), collection(idB, 'Theme'), collection(idC, idA),
+  ], []).port), sujet);
+  assert.equal(issue.statut, 'lu');
+  if (issue.statut !== 'lu') return;
+  const variant = issue.releve.variants[0];
+  assert.equal(Object.keys(variant.modesEffectifs).length, 3, 'trois collections, trois entrées');
+  assert.equal(variant.modesEffectifs[idA], 'Dark', 'la collection 1:1 est en Dark');
+  assert.equal(variant.layers[1].modesExplicites?.[idA], 'Dark');
+});

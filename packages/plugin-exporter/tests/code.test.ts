@@ -4353,6 +4353,24 @@ test('P48 3.1 sélectionner une pièce interne garde le sujet et relit la pièce
   assert.equal(b.h.appels.analyses, 2);
 });
 
+test('une pièce interne retenue conserve son hôte au retour du mode Tokens', async () => {
+  const b = ouvrirPourRelire();
+  const maitre = { ...selectionDe('maitre'), name: '.Maitre', children: [], exportAsync: async () => ({ valeur: 0 }) };
+  Object.assign(b.variantes[0], { children: [{ id: 'pose', type: 'INSTANCE', getMainComponentAsync: async () => maitre }] });
+  await b.analyser();
+  b.selectionner([maitre]);
+  await b.h.attendreLaSelection();
+  b.h.messages.length = 0;
+  await b.h.envoyer({ type: 'mode', mode: 'tokens' });
+  await b.h.envoyer({ type: 'mode', mode: 'composant' });
+  await b.h.attendreLaSelection();
+  for (let i = 0; i < 20; i++) await tourner();
+  const cibles = b.h.messages.filter((m) => m.type === 'cible');
+  assert.ok(cibles.length > 0);
+  assert.equal(cibles.at(-1)?.selectionId, b.jeu.id, 'la carte vise toujours l’hôte');
+  assert.equal(b.h.appels.analyses, 1, 'aucune analyse de la pièce seule');
+});
+
 test('une pièce interne sélectionnée laisse « Créer les règles » viser l’hôte affiché', async () => {
   const b = ouvrirPourRelire();
   const maitre: any = { ...selectionDe('maitre'), name: '.Maitre', children: [], exportAsync: async () => ({ valeur: 0 }) };

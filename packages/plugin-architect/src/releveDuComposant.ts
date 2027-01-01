@@ -621,9 +621,12 @@ class Lecteur implements LecteurDePeintures {
 
   private ranger(table: { readonly modes: Record<string, string>; readonly lus: ReadonlyArray<{ id: string; nom: string; mode: string }> }): void {
     for (const entree of Object.keys(table.modes)) delete table.modes[entree];
+    const identifiants = new Set(table.lus.map((lu) => lu.id));
     for (const { id, nom, mode } of table.lus) {
       const cle = cleDeCollectionDeBibliotheque(id);
-      const cles = !this.nomsDeCollectionPartages.has(nom) ? [nom] : cle === null ? [id] : [id, cle];
+      // Un nom qui est l'identifiant d'une autre collection de la table écraserait l'entrée de celle-ci : la collection se range alors par son identifiant.
+      const nomAmbigu = this.nomsDeCollectionPartages.has(nom) || (identifiants.has(nom) && nom !== id);
+      const cles = !nomAmbigu ? [nom] : cle === null ? [id] : [id, cle];
       for (const entree of cles) Object.defineProperty(table.modes, entree, { value: mode, enumerable: true, configurable: true, writable: true });
     }
   }

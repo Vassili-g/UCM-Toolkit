@@ -45,3 +45,17 @@ test('Z9.3 un geste de la poignée redimensionne à chaque taille nouvelle, born
   await fenetre.demander({ largeur: 650, hauteur: 700 });
   assert.deepEqual(rangees.at(-1), { largeur: 650, hauteur: 700 }, 'une demande sans `fin` se range, comme d’une interface antérieure');
 });
+
+test('Z9.3 une taille lue du rangement après une demande du designer ne s’applique plus (palettes-lecture-edition-019)', async () => {
+  const appliquees: TailleFenetre[] = [];
+  const fenetre = creerRedimensionnement((brut) => tailleValide(brut, BORNES), (taille) => appliquees.push(taille), async () => {});
+  fenetre.poser({ largeur: 600, hauteur: 720 });
+  fenetre.poserLue({ largeur: 640, hauteur: 700 });
+  await fenetre.demander({ largeur: 900, hauteur: 850, fin: true });
+  fenetre.poserLue({ largeur: 640, hauteur: 700 });
+  assert.deepEqual(appliquees, [
+    { largeur: 600, hauteur: 720 },
+    { largeur: 640, hauteur: 700 },
+    { largeur: 900, hauteur: 850 },
+  ]);
+});

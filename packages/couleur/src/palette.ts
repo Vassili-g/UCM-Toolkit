@@ -212,7 +212,7 @@ export function couleursFigeesDe(figees: NonNullable<Palette['figees']>, intensi
 }
 
 /** Vrai quand deux hexas lisibles désignent les mêmes octets, quelle que soit leur écriture (`#f00`, `#FF0000`). */
-const memesOctets = (a: string, b: string): boolean => {
+export const memesOctets = (a: string, b: string): boolean => {
   const [lu, cherche] = [lireHexa(a), lireHexa(b)];
   return lu !== null && cherche !== null && ecrireHexa(lu) === ecrireHexa(cherche);
 };

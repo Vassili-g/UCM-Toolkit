@@ -391,3 +391,24 @@ test('une feuille publie les seuls coins tokenisés et laisse les coins à zéro
   });
   assert.deepEqual(warnings.filter((warning) => warning.includes('corner radius')), []);
 });
+
+// contrat-structure-slots-022 : une épaisseur de contour par côté liée est une liaison de variable.
+for (const champ of ['strokeTopWeight', 'strokeRightWeight', 'strokeBottomWeight', 'strokeLeftWeight']) {
+  test(`une épaisseur par côté liée (${champ}) ouvre le cadre et publie le filet`, async () => {
+    const filet = node('RECTANGLE', 'Filet', [], {
+      strokes: [{ type: 'SOLID', visible: true, opacity: 1, color: { r: 0, g: 0, b: 0 } }],
+      strokeWeight: 1,
+      boundVariables: { [champ]: alias('w') },
+    });
+    const cadre = node('FRAME', 'Cadre', [filet], {
+      layoutMode: 'VERTICAL', primaryAxisAlignItems: 'MIN', counterAxisAlignItems: 'MIN',
+      layoutSizingHorizontal: 'HUG', layoutSizingVertical: 'HUG',
+    });
+    assert.equal(publishesChildren(cadre as unknown as SceneNode, new Set(), new Map()), true);
+    const racine = node('COMPONENT', 'Carte', [cadre], {
+      layoutMode: 'VERTICAL', primaryAxisAlignItems: 'MIN', counterAxisAlignItems: 'MIN',
+    }) as unknown as ComponentNode;
+    const layout = await extractLayout(racine, resolverFor({ w: 'sizes.border-1' }), []);
+    assert.deepEqual(layout.children[0].children?.map((enfant) => enfant.figmaLayer), ['Filet']);
+  });
+}

@@ -5,7 +5,7 @@
  * enchaîner des gestes sur la référence déjà arrondie la ferait dériver.
  */
 import { ecrireHexa, lireHexa, normaliserTeinte, rgb8VersOklch, type Rgb8 } from './conversions';
-import { aUnReglageDuPorteur, aUneIntensite, cleDuPorteur, departDe } from './palette';
+import { aUnReglageDuPorteur, aUneIntensite, cleDuPorteur, departDe, memesOctets } from './palette';
 import { plafond, type Gamut } from './plafond';
 import { fabriquerCran, PROFILS, type Profil } from './rampe';
 import type { Palette, ParProfil, Recette, Reglages } from './recette';
@@ -74,7 +74,7 @@ export function appliquerLesReglages(
   if (duPorteur && !avaitDuPorteur) {
     // Une référence ajustée avant la version 5 garde ses octets comme départ, et son originale.
     if (!originale) originale = avant.reference;
-    else if (originale.toUpperCase() !== avant.reference.toUpperCase()) depart = avant.reference;
+    else if (!memesOctets(originale, avant.reference)) depart = avant.reference;
   }
   const couleurDeDepart = lireHexa(avaitDuPorteur || duPorteur ? (depart ?? originale ?? avant.reference) : avant.reference) ?? departDe(recette, avant);
   let reference: string;
@@ -83,7 +83,7 @@ export function appliquerLesReglages(
     if (depart) reglages.depart = depart.toUpperCase();
   } else {
     reference = ecrireHexa(couleurDeDepart);
-    if (originale?.toUpperCase() === reference) originale = undefined;
+    if (originale && memesOctets(originale, reference)) originale = undefined;
   }
 
   const { reglages: _reglages, originale: _originale, base: _base, ...reste } = avant;

@@ -307,13 +307,22 @@ function lignesDesSurcharges(ancien: TokensAplatis, nouveau: TokensAplatis, avan
   return lignes;
 }
 
-/** Les collections étendues ajoutées, retirées ou rattachées à une autre parente : leurs valeurs héritées changent sans qu'aucune feuille ne change. */
+/**
+ * Les collections étendues ajoutées, retirées ou rattachées à une autre parente : leurs valeurs héritées changent sans qu'aucune feuille ne change.
+ *
+ * Un aplati sans axe n'écrit ni `m` ni `n` : il n'a aucune extension, et ses collections se lisent par le chemin de leurs feuilles.
+ * Un aplati rangé avant `n` porte `m` sans `n` : il ne dit rien des parentes.
+ */
 function changementsDesParentes(ancien: TokensAplatis, nouveau: TokensAplatis): ChangementDeToken[] {
-  if (!ancien.n || !nouveau.n) return [];
-  return [...new Set([...Object.keys(ancien.n), ...Object.keys(nouveau.n)])].flatMap((prefixe) => {
+  const sansAxe = ({ m, n }: TokensAplatis): boolean => !m && !n;
+  if ([ancien, nouveau].some((aplati) => !aplati.n && !sansAxe(aplati))) return [];
+  const [parentesAvant, parentesApres] = [ancien.n ?? {}, nouveau.n ?? {}];
+  const existe = (aplati: TokensAplatis, prefixe: string): boolean => propre(aplati.m, prefixe) !== undefined
+    || (sansAxe(aplati) && aplati.f.some(({ p }) => p.startsWith(`${prefixe}.`)));
+  return [...new Set([...Object.keys(parentesAvant), ...Object.keys(parentesApres)])].flatMap((prefixe) => {
     // Une collection absente d'un côté se dit déjà par ses variables.
-    if (!propre(ancien.m, prefixe) || !propre(nouveau.m, prefixe)) return [];
-    const [a, n] = [propre(ancien.n, prefixe), propre(nouveau.n, prefixe)];
+    if (!existe(ancien, prefixe) || !existe(nouveau, prefixe)) return [];
+    const [a, n] = [propre(parentesAvant, prefixe), propre(parentesApres, prefixe)];
     return [...new Set([...Object.keys(a ?? {}), ...Object.keys(n ?? {})])].flatMap((extension): ChangementDeToken[] => {
       const [avant, apres] = [propre(a, extension), propre(n, extension)];
       return avant === apres ? [] : [{ nature: 'collection-parente', prefixe, extension, defauts: { ...(avant === undefined ? {} : { avant }), ...(apres === undefined ? {} : { apres }) } }];

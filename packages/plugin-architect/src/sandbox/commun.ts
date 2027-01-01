@@ -38,9 +38,9 @@ export function sujetDeLaSelectionCourante(figma: PluginAPI): { sujet: SujetSele
 
 async function poserLaTaille(): Promise<void> {
   try {
-    fenetre?.poser(await lireTaille(disposition));
+    fenetre?.poserLue(await lireTaille(disposition));
   } catch {
-    fenetre?.poser(tailleValide(undefined, disposition));
+    fenetre?.poserLue(tailleValide(undefined, disposition));
   }
 }
 

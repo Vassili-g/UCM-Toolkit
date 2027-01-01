@@ -163,3 +163,26 @@ test('un alias hérité d’une extension parente se résout dans l’extension 
   const retrait = comparerLesTokens(await fichier(true), await fichier(false)).filter((c) => c.apres?.p === 'marque.fond' && c.extension === 'ocre');
   assert.equal(retrait[0].lectures?.apres.h, '#00FF00FF');
 });
+
+// exporter-tokens-changements-035 : un seul mode, la première extension n'est un axe qu'une fois ajoutée.
+async function aplatiAUnMode(avecCorail: boolean): Promise<{ aplati: TokensAplatis; contenu: string }> {
+  const theme = collection('theme', 'Theme', ['Base']);
+  const corail = extension('corail', 'Corail', theme, theme, {});
+  const variables = [variable(theme, 'fond', 'fond', 'COLOR', [rgba(1, 0, 0, 1)])];
+  const sortie = await exporterLeFichier({ fichier: { collections: avecCorail ? [theme, corail] : [theme], variables, textStyles: [] } });
+  return { aplati: aplatirLesTokens(JSON.parse(sortie.content)), contenu: sortie.content };
+}
+
+test('exporter-tokens-changements-035 : la première extension d’une collection à un seul mode donne une ligne, ajoutée ou retirée', async () => {
+  const sans = await aplatiAUnMode(false);
+  const avec = await aplatiAUnMode(true);
+  assert.notEqual(sans.contenu, avec.contenu);
+  assert.deepEqual(comparerLesTokens(sans.aplati, avec.aplati), [
+    { nature: 'collection-parente', prefixe: 'theme', extension: 'corail', defauts: { apres: 'base' } },
+  ]);
+  assert.deepEqual(comparerLesTokens(avec.aplati, sans.aplati), [
+    { nature: 'collection-parente', prefixe: 'theme', extension: 'corail', defauts: { avant: 'base' } },
+  ]);
+  const bande = changementsDuContenu(avec.aplati, { etat: 'non-lu', raison: 'Dépôt non choisi' }, null, { aplati: sans.aplati } as Parameters<typeof changementsDuContenu>[3]);
+  assert.equal(bande.identique, false);
+});

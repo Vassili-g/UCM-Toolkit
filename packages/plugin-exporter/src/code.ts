@@ -131,7 +131,7 @@ figma.showUI(__html__, {
 });
 const fenetre = creerRedimensionnement((taille) => figma.ui.resize(taille.largeur, taille.hauteur));
 fenetre.poser(TAILLE_PAR_DEFAUT);
-void lireTaille().then(fenetre.poser);
+void lireTaille().then(fenetre.poserLue);
 
 /** Porte typée unique vers l'UI ; aucun message sandbox ne la contourne. */
 function versUi(message: PluginMessage): void {
@@ -501,7 +501,7 @@ function offreSelonLeDocument(offre: Offre | null): Offre | null {
 async function reportSelectionState(): Promise<void> {
   if (mode !== 'composant') return;
   const sujet = sujetDeSelection();
-  if (sujet && sujet.id !== sujetAffiche?.composant.id) programmerAnalyse(sujet);
+  if (sujet && sujet.id !== sujetAffiche?.composant.id && !estUnePieceRetenue(sujet)) programmerAnalyse(sujet);
   else if (!sujet && sujetAnnonce) programmerAnalyse(sujetAnnonce.composant);
   // La carte montre déjà le composant annoncé : revenir au précédent l'effacerait.
   if (sujetAnnonce) return;
@@ -512,6 +512,14 @@ async function reportSelectionState(): Promise<void> {
   if (sujet) return;
   const etat = etatDeCible(await lireLaSelection(figma.currentPage.selection));
   versUi({ type: 'cible', ...etat, detail: detailDeCible(etat.cible), offre: null, avertissement: null });
+}
+
+/**
+ * Le sujet sélectionné est une pièce interne que le dessin affiché retient : elle garde l'hôte affiché, comme au `selectionchange`.
+ * Les trois retours à `reportSelectionState` (fin du parcours, retour en mode Composant, création des règles) suivent la même règle.
+ */
+function estUnePieceRetenue(sujet: ComponentNode | ComponentSetNode): boolean {
+  return estUnePieceInterne(sujet.name) && retenirLaSelection().length > 0;
 }
 
 function sujetDeSelection(): ComponentNode | ComponentSetNode | null {

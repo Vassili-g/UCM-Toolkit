@@ -107,3 +107,29 @@ test('à l\'ancien titre, revenir au Button v1 hérité ne renvoie pas à la dem
     assert.notEqual(resultat.pullRequestUrl, `https://forge/${BRANCHE_CARD}`);
   }
 });
+
+/* GitLab préfixe le titre d'une demande passée en brouillon : le fichier nommé reste celui de Card. */
+for (const marque of ['Draft: ', '[Draft] ', '(Draft) ']) {
+  for (const version of [1, 2]) {
+    test(`${marque.trim()} sur la demande de Card : Button v${version} l'ignore`, async () => {
+      const publiees: string[] = [];
+      const f = forgeEnMemoire({
+        main: { [CHEMIN]: contrat(2) },
+        [BRANCHE_CARD]: { [CHEMIN]: contrat(1), 'components/Card/Card.contract.json': carte },
+      }, [{ ...demande(BRANCHE_CARD, '2026-09-17T10:00:00Z'), titre: `${marque}UCM Exporter: export Card.contract.json` }]);
+      f.publier = async ({ branche }) => {
+        publiees.push(branche);
+        return { url: 'https://forge/nouvelle', creeeLe: null };
+      };
+      const resultat = await publishArtifact(f, artefact(version));
+      if (version === 1) {
+        assert.equal(resultat.status, 'created');
+        assert.equal(publiees.length, 1);
+      } else {
+        assert.equal(resultat.status, 'unchanged');
+        assert.deepEqual(publiees, []);
+        assert.equal((resultat as { pullRequestUrl: string | null }).pullRequestUrl, null);
+      }
+    });
+  }
+}

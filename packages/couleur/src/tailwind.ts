@@ -4,7 +4,7 @@
  * [MOT-20], [MOT-36]).
  */
 import { CHROMA_SANS_TEINTE, ecartAngulaire, type Oklch } from './conversions';
-import { arrondir, poidsA, type Bouts, type Derive } from './rampe';
+import { arrondir, DERIVE_MAXIMALE, poidsA, type Bouts, type Derive } from './rampe';
 
 /** Les cinq familles grises de Tailwind 3.4 : le relevé de la planche et le hub les écartent des familles colorées. */
 export const FAMILLES_GRISES: readonly string[] = ['slate', 'gray', 'zinc', 'neutral', 'stone'];
@@ -89,9 +89,11 @@ function deriveAuxBouts(reference: Oklch, bouts: Bouts, releve: readonly RampeDe
     })
     .sort((x, y) => x.h - y.h);
   const { avant, apres, position } = voisinesDeLaTeinte(lues, reference.H);
+  // Un relevé accepté (deux rampes de deux crans) peut écarter deux teintes de plus que la borne de la dérive ([MOT-15]).
+  const borne = (ecart: number): number => Math.max(-DERIVE_MAXIMALE, Math.min(DERIVE_MAXIMALE, ecart));
   return {
-    clair: arrondir(avant.clair + (apres.clair - avant.clair) * position, 2),
-    sombre: arrondir(avant.sombre + (apres.sombre - avant.sombre) * position, 2),
+    clair: borne(arrondir(avant.clair + (apres.clair - avant.clair) * position, 2)),
+    sombre: borne(arrondir(avant.sombre + (apres.sombre - avant.sombre) * position, 2)),
   };
 }
 

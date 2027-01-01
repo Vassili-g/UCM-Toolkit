@@ -72,3 +72,13 @@ test('[MOT-20] un relevé passé en paramètre remplace celui par défaut', () =
   const releve = [rampe('a', 0, 0), rampe('b', 180, 180)];
   assert.deepEqual(prereglageTailwind(reference, BOUTS, releve), { clair: 0, sombre: 0 });
 });
+
+test('[MOT-15] [MOT-20] un relevé aux rampes très écartées rend des dérives dans la borne de 90° (moteur-couleur-rampe-010)', () => {
+  const releve = [
+    { nom: 'a', crans: [[0.975, 0], [0.27, 170]] },
+    { nom: 'b', crans: [[0.975, 180], [0.27, 350]] },
+  ] as unknown as readonly RampeDeDerive[];
+  const derive = prereglageTailwind(rgb8VersOklch(lireHexa('#FFFF00')!), BOUTS, releve);
+  assert.ok(Math.abs(derive.clair) <= 90, `clair = ${derive.clair}`);
+  assert.ok(Math.abs(derive.sombre) <= 90, `sombre = ${derive.sombre}`);
+});

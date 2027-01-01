@@ -30,6 +30,7 @@ import {
   type Palette,
   type Reglages,
 } from '../src/index';
+import { appliquerLesReglages } from '../src/reglages';
 import { paletteTailwind, recetteAvec } from './fabrique';
 
 const BLEU = '#1E6FD9';
@@ -165,4 +166,16 @@ test('[ENT-09] la saturation réglée de la référence est la part de son porte
   const lue = rgb8VersOklch(lireHexa(reference)!);
   const cran = fabriquerCran(lue.L, lue.H, partsDesProfils(recette, reglee).vivid, 'srgb');
   assert.equal(cran.hexa, reference);
+});
+
+test('[MOT-22] le retour à zéro retire l’originale de mêmes octets que la référence, quelle que soit son écriture (moteur-couleur-rampe-012)', () => {
+  for (const reference of ['#f00', 'ff0000', '3B82F6']) {
+    const palette = paletteTailwind('p-0000000a', reference);
+    const valeurs = { teinte: { vivid: 10 }, clarte: {} };
+    const reglee = appliquerLesReglages(recetteAvec(palette), palette, valeurs, { porteur: 'vivid' });
+    const retour = appliquerLesReglages(recetteAvec(reglee), reglee, { teinte: {}, clarte: {} });
+    assert.equal(retour.originale, undefined, reference);
+    const suivante = appliquerLesReglages(recetteAvec(retour), retour, valeurs, { porteur: 'vivid' });
+    assert.equal(suivante.reglages?.depart, undefined, reference);
+  }
 });

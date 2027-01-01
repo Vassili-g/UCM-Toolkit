@@ -40,7 +40,7 @@ figma.showUI(__html__, {
 });
 const fenetre = creerRedimensionnement((taille) => figma.ui.resize(taille.largeur, taille.hauteur));
 fenetre.poser(TAILLE_PAR_DEFAUT);
-void lireTaille().then(fenetre.poser);
+void lireTaille().then(fenetre.poserLue);
 
 /** Porte typée unique vers l'interface. */
 function versUi(message: PluginMessage): void {

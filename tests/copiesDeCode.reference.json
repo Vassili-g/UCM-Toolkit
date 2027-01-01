@@ -1142,7 +1142,7 @@
     "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
-    "empreinte": "66e171a66c43",
+    "empreinte": "42432307b95a",
     "fichiers": [
       "packages/plugin-exporter/src/code.ts",
       "packages/plugin-palettes/src/code.ts"

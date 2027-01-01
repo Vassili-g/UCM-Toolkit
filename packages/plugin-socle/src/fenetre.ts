@@ -58,7 +58,8 @@ export interface DemandeDeRedimensionnement {
  * passe par `valider`, puis s'applique si elle change la taille en cours. Le
  * rangement attend la fin du geste : une demande marquée `fin: false` ne se
  * range pas, et une demande sans `fin` se range, comme d'une interface
- * antérieure.
+ * antérieure. Une taille lue du rangement arrive après un délai : une demande
+ * du designer reçue entre-temps l'emporte, et la taille lue ne s'applique plus.
  */
 export function creerRedimensionnement(
   valider: (brut: Partial<TailleFenetre>) => TailleFenetre,
@@ -66,15 +67,21 @@ export function creerRedimensionnement(
   ranger: (taille: TailleFenetre) => Promise<void>,
 ) {
   let courante: TailleFenetre | null = null;
+  let demandee = false;
   const poser = (taille: TailleFenetre): void => {
     if (courante && courante.largeur === taille.largeur && courante.hauteur === taille.hauteur) return;
     courante = taille;
     appliquer(taille);
   };
   return {
-    /** La taille de l'ouverture, ou celle que la lecture du rangement donne. */
+    /** La taille de l'ouverture. */
     poser,
+    /** La taille que la lecture du rangement donne ; sans effet après une demande. */
+    poserLue(taille: TailleFenetre): void {
+      if (!demandee) poser(taille);
+    },
     async demander(demande: DemandeDeRedimensionnement): Promise<void> {
+      demandee = true;
       const taille = valider({ largeur: demande.largeur, hauteur: demande.hauteur });
       poser(taille);
       if (demande.fin !== false) await ranger(taille);

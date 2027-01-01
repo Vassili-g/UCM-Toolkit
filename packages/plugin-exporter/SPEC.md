@@ -1518,7 +1518,7 @@ un autre projet.
 
 La demande d'un autre composant porte les contrats que la base avait à sa création.
 Elle ne compte pas comme une publication de ce composant : le titre d'une demande
-d'export nomme le fichier qu'elle écrit. Le titre d'avant le renommage, « UCM Contract Exporter: export », se lit aussi. Quand ce titre a été réécrit à la main, un
+d'export nomme le fichier qu'elle écrit. Le titre d'avant le renommage, « UCM Contract Exporter: export », se lit aussi, ainsi que la marque de brouillon que GitLab pose devant (« Draft: », « [Draft] », « (Draft) »). Quand ce titre a été réécrit à la main, un
 contrat égal à celui de la base passe pour hérité.
 
 **Le corps de la demande a deux zones, et la frontière compte.** L'en-tête dit

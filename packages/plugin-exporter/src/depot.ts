@@ -148,10 +148,19 @@ const DEBUT_DU_TITRE = 'UCM Exporter: export ';
 /** Le titre que les demandes portaient avant le renommage : leur branche garde le même préfixe, et elles restent ouvertes. */
 const ANCIEN_DEBUT_DU_TITRE = 'UCM Contract Exporter: export ';
 
-/** Le fichier qu'un titre d'export nomme, sous le titre actuel ou l'ancien ; `null` pour un titre qui n'est pas celui d'un export. */
+/** Ce que GitLab pose devant le titre d'une demande passée en brouillon : « Draft: », « [Draft] », « (Draft) ». */
+const MARQUE_DE_BROUILLON = /^\s*(?:draft:|\[draft\]|\(draft\))\s*/i;
+
+/**
+ * Le fichier qu'un titre d'export nomme, sous le titre actuel ou l'ancien ; `null` pour un titre qui n'est pas celui d'un export.
+ * La marque de brouillon posée par la forge ne change pas le fichier nommé.
+ */
 function fichierDuTitre(titre: string | undefined): string | null {
+  if (titre === undefined) return null;
+  let sansMarque = titre;
+  while (MARQUE_DE_BROUILLON.test(sansMarque)) sansMarque = sansMarque.replace(MARQUE_DE_BROUILLON, '');
   for (const debut of [DEBUT_DU_TITRE, ANCIEN_DEBUT_DU_TITRE]) {
-    if (titre !== undefined && titre.indexOf(debut) === 0) return titre.slice(debut.length);
+    if (sansMarque.indexOf(debut) === 0) return sansMarque.slice(debut.length);
   }
   return null;
 }
