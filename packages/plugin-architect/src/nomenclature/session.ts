@@ -395,7 +395,7 @@ export function creerSession(options: OptionsDeSession): Session {
       if (calcul.abandonne) return;
       bilan = valider(demande.demande, null, inventaire, regles, calcul.valeur).projection.bilan();
     }
-    if (avecProgression && !premierLancement(regles)) {
+    if (avecProgression && regles.futures.length === 0 && !premierLancement(regles)) {
       const groupes = bilan.groupes.map((groupe) => groupe.cle);
       if (groupes.some((cle) => !regles.vus.includes(cle))) {
         rangerLesEcritures(port.regles, [serialiserRegle({ type: 'vus', groupes: [...regles.vus, ...groupes] })]);

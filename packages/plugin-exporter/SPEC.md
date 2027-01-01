@@ -1159,7 +1159,8 @@ l'enregistrement passent tous par elle. À la saisie, un jeton dont le préfixe
 désigne l'autre forge est refusé : `ghp_` et `github_pat_` pour GitHub, `glpat-`
 pour GitLab. Un jeton qui contient un caractère hors de l'ASCII visible (espace,
 retour à la ligne, caractère typographique) est refusé aussi, qu'il soit saisi
-ou enregistré : `fetch` ne peut pas l'envoyer. L'interface ne reçoit que la
+ou enregistré : `fetch` ne peut pas l'envoyer. Un jeton enregistré refusé
+donne « Jeton refusé » sur le dépôt actif, avec la raison du refus. L'interface ne reçoit que la
 présence d'un jeton, par dépôt.
 
 | Geste | Écritures | Interruption entre deux écritures |
@@ -1413,7 +1414,8 @@ l'état de chaque fichier et les dépose.
   (éteint par défaut), un format, un découpage et un dossier. Le kit valide ce réglage comme un
   `ucm.config.json` (`champsInvalidesDeLaConfiguration`, chemin de `tokens.json` du dépôt compris) ; un réglage
   refusé ne s'écrit pas, et un réglage devenu invalide face à un dépôt bloque la publication. Interrupteur éteint
-  et clé absente : aucune sortie, aucun fichier retiré. La CLI ne lit que `ucm.config.json` : elle ne connaît pas
+  et clé absente : aucune sortie, aucun fichier retiré. Un réglage que `clientStorage` ne rend pas au clic sur
+  Publier refuse la publication comme un dépôt non lu, et les fichiers que l'écran montrait restent dans le dépôt. La CLI ne lit que `ucm.config.json` : elle ne connaît pas
   un réglage du plugin, et le corps de la demande le dit. `regler-sorties` écrit le réglage du dépôt actif et
   relit le dépôt ; `sorties-du-plugin` le rend à l'écran, à chaque annonce des réglages (après `settings`, dans
   tous les modes) quand un dépôt valide est actif et que la gestion des tokens est allumée. Le réglage effectif et sa provenance arrivent

@@ -1,7 +1,11 @@
 /** Deux points sur le nom ou le texte d'une variable : un token d'un seul mot, et un texte qui se lit comme un lien. Le token part tel quel. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { collection, exporterLeFichier, extension, rgba, variable } from './fichierDeVariables';
+import { cocherUneCollection, rapprocherLeChoix } from '../src/tokens/choix';
+import { releverLesCollections } from '../src/tokens/collections';
+import { construireLesTokens } from '../src/tokens/exportTokens';
+import { avecDesCles, lectureDuFichier } from './aides/lectureDuFichier';
+import { alias, collection, exporterLeFichier, extension, rgba, variable } from './fichierDeVariables';
 
 const exporter = async (nom: string) => {
   const brand = collection('brand', 'Brand', ['Base']);
@@ -51,4 +55,19 @@ test('une surcharge d’extension entre accolades reçoit le point qui demande d
   assert.match(JSON.stringify(JSON.parse(content).primitives.note.$extensions), /\{primitives\.fond\}/);
   const points = (warnings as string[]).filter((point) => point.includes('entre accolades'));
   assert.equal(points.length, 1, `avertissements reçus : ${JSON.stringify(warnings)}`);
+});
+
+/** exporter-tokens-calcul-037 : le texte qu'écrit la chaîne D2 depuis une variable exclue se lit aussi comme un lien. */
+test('un texte entre accolades publié par une variable qui cite une variable exclue reçoit le point qui demande de retirer les accolades', () => {
+  const sources = collection('sources', 'Sources', ['Base']);
+  const textes = collection('textes', 'Textes', ['Base']);
+  const source = variable(sources, 'message-source', 'message-source', 'STRING', ['{textes.cible}']);
+  const cible = variable(textes, 'cible', 'cible', 'STRING', ['Autre texte']);
+  const publie = variable(textes, 'message-publie', 'message-publie', 'STRING', [alias(source.id)]);
+  const lecture = lectureDuFichier(avecDesCles({ collections: [sources, textes], variables: [source, cible, publie], textStyles: [] }));
+  const sortie = construireLesTokens(lecture, cocherUneCollection(rapprocherLeChoix(releverLesCollections(lecture), null), 'sources', false));
+  assert.equal(JSON.parse(sortie.content).textes['message-publie'].$value, '{textes.cible}');
+  const points = (sortie.warnings as string[]).filter((point) => point.includes('entre accolades'));
+  assert.equal(points.length, 1, `avertissements reçus : ${JSON.stringify(sortie.warnings)}`);
+  assert.match(points[0], /Variable « message-publie »/);
 });

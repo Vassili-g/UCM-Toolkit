@@ -368,6 +368,14 @@ async function annoncerLesSorties(instantane: Instantane): Promise<void> {
  */
 async function testerConnexion(instantane: Instantane, generation: number): Promise<void> {
   const { actif, validation, tokens } = instantane;
+  // Un jeton enregistré que `validateSettings` refuse se dit sur le dépôt actif, avec sa raison.
+  if (actif && !validation.valid && validation.errors.jeton) {
+    const precision = { raisonDuJeton: validation.errors.jeton };
+    postConnection('jeton-refuse', precision);
+    postDepotTeste(actif, perimerLeTestDe(actif), 'jeton-refuse', precision, null);
+    postDepot(null, repliDe(instantane), tokens);
+    return;
+  }
   if (!actif || !validation.valid || !validation.config) {
     postConnection('non-configure', { repli: repliDe(instantane) });
     postDepot(null, repliDe(instantane), tokens);
@@ -946,10 +954,14 @@ async function lireLesTokensPuisLeDepot(declencheur: Declencheur, demandes: Dema
   versUi({ type: 'contrats-tokens', generation: lu.generation, contrats });
 }
 
-/** Le réglage des fichiers pour le code que le plugin a rangé pour le dépôt actif ; éteint sans dépôt ou sans valeur lisible. */
-async function reglageDesSortiesDuDepot(config: ConfigurationDuDepot | null): Promise<ReglageDuPlugin> {
+/**
+ * Le réglage des fichiers pour le code que le plugin a rangé pour le dépôt actif ; éteint sans dépôt. Un stockage illisible le laisse
+ * éteint pour l'affichage seulement : `aPublier` rend l'échec, que la publication refuse comme un dépôt non lu.
+ */
+async function reglageDesSortiesDuDepot(config: ConfigurationDuDepot | null, { aPublier = false } = {}): Promise<ReglageDuPlugin> {
   if (!config) return REGLAGE_DU_PLUGIN_PAR_DEFAUT;
-  return parLaFile(() => lireLeReglageDesSorties(cleDuDepot(identiteDuDepot(config)))).catch(() => REGLAGE_DU_PLUGIN_PAR_DEFAUT);
+  const lecture = parLaFile(() => lireLeReglageDesSorties(cleDuDepot(identiteDuDepot(config))));
+  return aPublier ? lecture : lecture.catch(() => REGLAGE_DU_PLUGIN_PAR_DEFAUT);
 }
 
 function lecturePourLEcran(lu: NonNullable<typeof lectureDuModeTokens>): LectureDuModeTokens {
@@ -1870,7 +1882,12 @@ async function publierLesTokens(operation: number, empreinte: string | null, tel
     const textes = textesDePublication(termes);
     postStatus('loading', textes.enCours, provenance);
     versUi({ type: 'phase', texte: TEXTES.tokens.lectureDepot(nomDuDepot(config.projet)), ...provenance });
-    const reglagePlugin = await reglageDesSortiesDuDepot(config);
+    // Un réglage qui ne se relit pas retirerait en silence les fichiers de code que l'écran a montrés : la publication le refuse.
+    const reglagePlugin = await reglageDesSortiesDuDepot(config, { aPublier: true }).catch(() => null);
+    if (!reglagePlugin) {
+      postStatus('error', DEPOT_NON_LU, provenance);
+      return;
+    }
     const relu = await lireLeDepot(forge, ARTEFACT_DES_TOKENS, { reglagePlugin });
     if (relu.etat !== 'lu') throw new ErreurDeForge(relu.etat === 'non-lu' ? relu.raison : DEPOT_NON_LU);
     const changement = changementDuDepot(affiche, relu);

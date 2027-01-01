@@ -976,6 +976,37 @@ test('L12 : le texte du refus est celui de la conception', async () => {
   assert.equal(TEXTES.erreur['regles-futures'], TEXTE_DES_REGLES_FUTURES);
 });
 
+const ECRITURE_RANGEE = JSON.stringify({ version: 1, groupes: minusculesTirets, variables: minusculesTirets });
+
+for (const [cle, valeur] of [['terme:quux', FUTURE], ['vus', JSON.stringify({ version: 2, groupes: ['ecriture:variables'], extra: 1 })]] as const) {
+  test(`L12 : une analyse ne range rien quand ${cle} vient d’une version plus récente`, async () => {
+    const b = banc(FICHIER);
+    b.stock.set('ecriture', ECRITURE_RANGEE);
+    b.stock.set(cle, valeur);
+    const avant = new Map(b.stock);
+    await b.envoyer({ type: 'noms-analyser' });
+    assert.equal(b.dernierBilan().reglesFutures, true);
+    assert.ok(b.dernierBilan().groupes.length > 0);
+    assert.deepEqual(b.stock, avant, 'ni les groupes vus ni l’entrée de la version plus récente ne sont écrits');
+  });
+}
+
+test('L12 : sans entrée future, une analyse range les groupes vus', async () => {
+  const b = banc(FICHIER);
+  b.stock.set('ecriture', ECRITURE_RANGEE);
+  await b.envoyer({ type: 'noms-analyser' });
+  assert.ok(b.stock.has('vus'));
+});
+
+test('Enregistrer l’écriture en UCM garde le choix des collections rangé pour la structure libre', async () => {
+  const b = banc(FICHIER);
+  const collections = { casse: 'minuscules', separateur: 'tiret-bas' };
+  b.stock.set('ecriture', JSON.stringify({ version: 1, groupes: minusculesTirets, variables: minusculesTirets, collections }));
+  await b.envoyer({ type: 'noms-analyser' });
+  await b.envoyer({ type: 'regle', geste: regleEcriture });
+  assert.deepEqual(JSON.parse(b.stock.get('ecriture')!).collections, collections);
+});
+
 test('G8 : Appliquer renomme la variable libre dans Figma', async () => {
   const b = banc({ collections: [['c1', 'Couleurs']], variables: [['v1', 'Fond/BgSecondaire', 'c1']] });
   b.stock.set('architecture', JSON.stringify({ version: 1, ucm: false }));

@@ -144,3 +144,22 @@ test('une variable renommée dont la surcharge change garde la ligne de la surch
   assert.ok(comparerLesTokens(avant, apres).some((c) => c.extension === 'corail' && c.mode === 'clair'));
   assert.ok(lignesAffichees(avant, apres).some((ligne) => /corail · clair.*#FF8080.*#00FF00/s.test(ligne)));
 });
+
+test('un alias hérité d’une extension parente se résout dans l’extension lue quand elle surcharge sa cible (audit exporter-tokens-changements-032)', async () => {
+  const fichier = async (avecFondRouge: boolean) => {
+    const marque = collection('marque', 'Marque', ['Clair', 'Sombre']);
+    const corail = extension('corail', 'Corail', marque, marque, { fond: { 0: alias('source') } } as never);
+    const ocre = extension('ocre', 'Ocre', corail, marque, { source: { 0: VERT }, ...(avecFondRouge ? { fond: { 0: rgba(1, 0, 0, 1) } } : {}) } as never);
+    const variables = [
+      variable(marque, 'source', 'source', 'COLOR', [rgba(0, 0, 1, 1), rgba(0, 0, 1, 1)]),
+      variable(marque, 'fond', 'fond', 'COLOR', [rgba(0, 0, 0, 1), rgba(0, 0, 0, 1)]),
+    ];
+    return aplatirLesTokens(JSON.parse((await exporterLeFichier({ fichier: { collections: [marque, corail, ocre], variables, textStyles: [] } })).content));
+  };
+  const lignes = comparerLesTokens(await fichier(false), await fichier(true)).filter((c) => c.apres?.p === 'marque.fond' && c.extension === 'ocre');
+  assert.equal(lignes.length, 1);
+  assert.equal(lignes[0].lectures?.avant.h, '#00FF00FF', 'la valeur héritée est celle d’Ocre, pas celle de Corail');
+  assert.equal(lignes[0].lectures?.apres.h, '#FF0000FF');
+  const retrait = comparerLesTokens(await fichier(true), await fichier(false)).filter((c) => c.apres?.p === 'marque.fond' && c.extension === 'ocre');
+  assert.equal(retrait[0].lectures?.apres.h, '#00FF00FF');
+});

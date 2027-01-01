@@ -4569,6 +4569,37 @@ test('P52 4.2 Publier dépose tokens.json et les fichiers de sortie dans une seu
   assert.deepEqual(rangee(h, 'derniersEnvoisDesTokens', 'github:o/r')?.sortis, ['src/tokens/color.ts', 'src/tokens/dimension.ts']);
 });
 
+test('exporter-orchestration-018 un réglage des sorties illisible au clic sur Publier refuse la publication au lieu de retirer les fichiers de code', async () => {
+  const { h, publications } = ouvrirPourPublierDesSorties();
+  h.stockage.set('sortiesDesTokens', { 'github:o/r': [{ reglage: REGLAGE_DES_SORTIES, collections: null, ecritLe: 1 }] });
+  await h.envoyer({ type: 'ui-ready' });
+  await laisserConstruire(h);
+  assert.deepEqual(sortiesAffichees(h).sorties?.fichiers.map(({ chemin }) => chemin), ['src/tokens/color.ts', 'src/tokens/dimension.ts'], 'l’écran montre les fichiers pour le code');
+  const lire = h.runtime.clientStorage.getAsync;
+  h.runtime.clientStorage.getAsync = async (cle: string) => {
+    if (cle === 'sortiesDesTokens') throw new Error('stockage indisponible');
+    return lire(cle);
+  };
+  await publierLesTokens(h, 3);
+  assert.equal(publications.length, 0, 'aucune demande ne part');
+  assert.equal(dernierStatut(h), TEXTES.publication.raisons.depotNonLu);
+});
+
+test('exporter-orchestration-020 un jeton enregistré hors de l’ASCII visible se dit sur le dépôt actif, avec la raison du jeton', async () => {
+  const h = ouvrirModeTokens([], true);
+  h.stockage.set('depots', [{ repoUrl: 'https://github.com/o/r', baseBranch: 'main', jeton: 'ghp_abc def' }]);
+  await h.envoyer({ type: 'ui-ready' });
+  await tourner();
+  const raison = 'Ce jeton contient une espace ou un caractère invalide';
+  assert.equal(h.messages.filter((message) => message.type === 'settings').at(-1)?.settings.actif, 'github:o/r');
+  const pastille = h.messages.filter((message) => message.type === 'connection').at(-1);
+  assert.equal(pastille?.pastille, 'Jeton refusé');
+  assert.ok(pastille?.geste?.startsWith(raison));
+  const carte = h.messages.find((message) => message.type === 'depot-teste');
+  assert.equal(carte?.id, 'github:o/r');
+  assert.ok(carte?.geste?.startsWith(raison));
+});
+
 test('P52 4.2 la publication suivante retire un .json sorti, un .ts marqué, et rien d’autre', async () => {
   const { h, publications } = ouvrirPourPublierDesSorties();
   const dossier: Record<string, string> = {

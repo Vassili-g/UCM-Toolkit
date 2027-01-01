@@ -271,15 +271,23 @@ function ecarts(avant: FeuilleAplatie, apres: FeuilleAplatie): { modifiee: boole
 /** Une lecture sans clé vide : le Worker la rend par JSON, qui retirerait une clé `undefined`. */
 const lecture = (a: string | undefined, h: string | undefined): LectureDeValeur => ({ ...(a === undefined ? {} : { a }), ...(h === undefined ? {} : { h }) });
 
-/** Ce qu'une collection étendue rend pour un mode : sa surcharge, sinon celle de sa parente la plus proche, sinon la valeur de la collection. */
-function lectureDansLExtension({ n }: TokensAplatis, feuille: FeuilleAplatie, extension: string, mode: string): LectureDeValeur {
+/**
+ * Ce qu'une collection étendue rend pour un mode : sa surcharge, sinon celle de sa parente la plus proche, sinon la valeur de la collection.
+ * Un alias hérité d'une parente se résout dans l'extension lue, pas dans la parente qui l'a écrit : sa cible se relit ici, avec `vus` contre un cycle.
+ */
+function lectureDansLExtension(tokens: TokensAplatis, feuille: FeuilleAplatie, extension: string, mode: string, vus: ReadonlySet<string> = new Set()): LectureDeValeur {
+  const { n } = tokens;
   const axe = Object.keys(n ?? {}).filter((nom) => feuille.p.startsWith(`${nom}.`)).sort((a, b) => b.length - a.length)[0];
   const parentes = axe === undefined ? undefined : n![axe];
   const vues = new Set<string>();
   for (let courante: string | undefined = extension; courante !== undefined && courante !== MODE_DE_BASE && !vues.has(courante); courante = propre(parentes, courante)) {
     vues.add(courante);
     const surcharge = propre(propre(feuille.x, courante), mode);
-    if (surcharge) return lecture(surcharge.a, surcharge.h);
+    if (surcharge) {
+      const cible = courante !== extension && surcharge.a?.startsWith('@') && !surcharge.a.startsWith('@@') && !vus.has(feuille.p)
+        ? tokens.f.find(({ p }) => p === surcharge.a!.slice(1)) : undefined;
+      return cible ? lecture(surcharge.a, lectureDansLExtension(tokens, cible, extension, mode, new Set([...vus, feuille.p])).h) : lecture(surcharge.a, surcharge.h);
+    }
   }
   return lecture(propre(feuille.a, mode), propre(propre(feuille.y, extension), mode) ?? propre(feuille.h, mode));
 }

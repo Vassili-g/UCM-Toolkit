@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { phraseDeConstat, type LayerLu, type ReleveDeComposant, type VariantLu } from '@ucm-kit/core/controles';
+import { lectureComplete, phraseDeConstat, type LayerLu, type ReleveDeComposant, type VariantLu } from '@ucm-kit/core/controles';
 import { aplatirLesMorceaux } from '@ucm-kit/core/referentiel';
 
 import { ecrireLeLot, type ApiDeLiaisons } from '../src/ecriture/liaisons';
@@ -298,4 +298,19 @@ test('un calque TEXT « close:Label#9:0 » et une instance « close » écrivant
   assert.equal(constats.length, 2);
   assert.deepEqual(constats.map(({ layers }) => layers).sort(), [['i'], ['t']]);
   assert.equal(new Set(constats.map(({ id }) => id)).size, 2, constats.map(({ id }) => id).join(' | '));
+});
+
+test('des textes qui ne diffèrent qu’au caractère 201 retirent la question, comme l’écriture les refuserait', async () => {
+  const a = atelierDeCalques();
+  const variants = ['a'.repeat(200) + 'X', 'a'.repeat(200) + 'Y'].map((characters, i) => a.calque(`variant-${i}`, 'COMPONENT', { name: `Etat=${i}`, variantProperties: { Etat: String(i) } }, [
+    a.calque(`texte-${i}`, 'TEXT', { name: 'Description', characters, componentPropertyReferences: {}, visible: true }),
+  ]));
+  const jeu = a.calque('jeu', 'COMPONENT_SET', { name: 'Notice', key: 'notice', componentPropertyDefinitions: {} }, variants);
+  const issue = await lireLeReleve(a.port(portDeTest([], []).port), jeu);
+  assert.equal(issue.statut, 'lu');
+  if (issue.statut !== 'lu') return;
+  assert.equal(lectureComplete(issue.releve), true);
+  const [constat] = controlerLesTextesSansPropriete(issue.releve);
+  assert.deepEqual({ type: constat.type, question: constat.question, textesDifferents: constat.faits.textesDifferents, citation: String(constat.faits.texte).length },
+    { type: 'verifier', question: undefined, textesDifferents: 1, citation: 200 });
 });

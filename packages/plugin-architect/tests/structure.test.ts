@@ -860,3 +860,13 @@ test('(audit architect-ecriture-026) deux corrections C94 du même nom : le reno
     assert.equal(a.variable('V:1')?.name, 'body/md/fontsize', 'l’annulation ne rend pas le nom initial');
   }
 });
+
+test('le mode Tokens dit une lecture refusée des ignorés au lieu de tout montrer à faire', async () => {
+  const b = bancDIgnorer();
+  b.a.api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.ignorer, '{"version":2,"cles":["C63:x"]}');
+  await b.traiter({ type: 'lire-structure', demande: 1 }, b.contexte);
+  assert.equal(b.derniere().echec, 'lecture-levee');
+  b.a.api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.ignorer, '[]');
+  await b.traiter({ type: 'lire-structure', demande: 2 }, b.contexte);
+  assert.equal(b.derniere().echec, undefined, 'témoin : une liste lisible ne déclare aucun échec');
+});

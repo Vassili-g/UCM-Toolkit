@@ -129,7 +129,7 @@ export function controlerLesTextesSansPropriete(releve: ReleveDeComposant): Cons
       const textesDifferents = contenus.some((contenu) => contenu === undefined) || new Set(contenus).size > 1;
       const calque = groupe.chemin[groupe.chemin.length - 1];
       const faits: Constat['faits'] = {
-        proprietaire: groupe.proprietaire, calque, chemin: groupe.chemin.join('/'), texte: contenus[0] ?? '',
+        proprietaire: groupe.proprietaire, calque, chemin: groupe.chemin.join('/'), texte: (contenus[0] ?? '').slice(0, 200),
         ...(complete ? {} : { lectureIncomplete: 1 }), ...(homonymes ? { homonymes: 1 } : {}), ...(textesDifferents ? { textesDifferents: 1 } : {}),
       };
       const id = `C104:${groupe.identifiant}:${cheminDIdentifiant(groupe.chemin)}`;

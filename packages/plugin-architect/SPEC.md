@@ -1318,7 +1318,7 @@ par une règle `@icons` de l'analyse (refus `regle-icone`, ou `regles-inconnues`
 `textesSansPropriete.ts` signale chaque texte visible de l'hôte et de ses pièces locales qui n'en a pas, une carte par chemin de calque.
 « Ce texte doit être modifiable » crée la propriété à Appliquer, au nom du calque, et y relie le calque de chaque variant
 (`ecriture/textes-modifiables.ts`). « Ce texte reste toujours le même » range la carte par « Garder tel quel ». La question n'est pas posée
-quand le texte diffère d'un variant à l'autre, car la liaison remplacerait ces textes par un seul ; ni sur un relevé borné, ni quand deux
+quand le texte, comparé en entier, diffère d'un variant à l'autre, car la liaison remplacerait ces textes par un seul ; ni sur un relevé borné, ni quand deux
 calques d'un variant ont le même chemin. Un nom de propriété déjà pris saute la correction. Ctrl+Z défait l'écriture, que l'Historique ne garde pas.
 
 Le composant peut aussi écrire un texte dans une instance posée, par une propriété de texte de cette instance. L'Exporter publie ce texte en prop

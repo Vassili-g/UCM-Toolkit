@@ -222,7 +222,7 @@ export function lireLesRegles(couples: Iterable<readonly [string, string]>): Reg
   for (const [cle, texte] of entrees) {
     if (estCleDeNommage(cle)) continue;
     // Le nom d'une collection change les noms proposés comme une règle de nommage : sa version plus récente bloque les mêmes écritures.
-    if (apres(cle, 'collection:') !== undefined && classerLaDonnee(texte, FENETRE_DES_REGLES).etat === 'future') { futures.push(cle); continue; }
+    if ((cle === CLE_VUS || apres(cle, 'collection:') !== undefined) && classerLaDonnee(texte, FENETRE_DES_REGLES).etat === 'future') { futures.push(cle); continue; }
     const brut = lireEntree(texte);
     if (!brut) continue;
     let reste: string | undefined;

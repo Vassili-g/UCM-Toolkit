@@ -1386,13 +1386,22 @@ function constatsDeTextesLusCommeUnLien(
   axes: ReadonlyMap<string, AxeDeCollection>,
   modesEcartes: ReadonlySet<string> | undefined,
   warnings: string[],
+  ctx: ExportContext,
 ): void {
   for (const variable of variables) {
     if (variable.resolvedType !== 'STRING') continue;
     const axe = axes.get(variable.variableCollectionId);
     // Une surcharge d'extension part dans `$extensions` comme un mode : son texte se lit aussi comme un alias.
     const surcharges = axe ? Object.values(surchargesDeLaVariable(variable, axe, (brut) => brut) ?? {}).flatMap((parMode) => Object.values(parMode)) : [];
-    const texte = [...Object.entries(variable.valuesByMode).filter(([mode]) => !modesEcartes?.has(mode)).map(([, valeur]) => valeur), ...surcharges]
+    // Un alias vers une variable que la chaîne D2 lit sans la publier (exclue, de library) publie son texte final.
+    const nomsDesModes = new Map((ctx.collectionById.get(variable.variableCollectionId)?.modes ?? []).map(({ modeId, name }) => [modeId, name]));
+    const textePublie = ([mode, valeur]: [string, unknown]): unknown => {
+      const depart = maillonDAlias(valeur);
+      if (!depart) return valeur;
+      const { fin } = suivre(depart, normalizeName(nomsDesModes.get(mode) ?? ''), ctx, 'citation');
+      return fin.genre === 'valeur' ? fin.brute : valeur;
+    };
+    const texte = [...Object.entries(variable.valuesByMode).filter(([mode]) => !modesEcartes?.has(mode)).map(textePublie), ...surcharges]
       .find((valeur) => cheminDeReference(valeur) !== null);
     if (texte === undefined) continue;
     pousserSansNode(warnings, `Variable « ${variable.name} »`, {
@@ -2666,8 +2675,9 @@ function constaterLesAutresCopies(
   };
   const elements: string[] = [];
   const noter = (nom: string, departs: readonly { alias: readonly VariableAlias[]; mode: string }[]) => {
-    const vus = new Set<string>();
     for (const { alias, mode } of departs) {
+      // Chaque mode relit ses chaînes : une variable lue dans Clair peut être lue autrement dans Sombre.
+      const vus = new Set<string>();
       const aLire = alias.map(({ id }) => id);
       for (const id of aLire) {
         // Une variable publiée se cite : ce qu'elle lit la concerne, elle.
@@ -3083,7 +3093,7 @@ function construire(lecture: LectureDesVariables, choix: EtatDuChoix | undefined
   constatsDeTypesParMode(feuillesAModes, typeParChemin, variableByPath, axes, warnings);
   constatsDeNomsCss([...typeParChemin.keys()], variableByPath, collectionById, warnings);
   constatsDeTokensDUnSeulMot(typeParChemin.keys(), variableByPath, warnings);
-  constatsDeTextesLusCommeUnLien(variableByPath.values(), axes, perimetre.modesEcartes, warnings);
+  constatsDeTextesLusCommeUnLien(variableByPath.values(), axes, perimetre.modesEcartes, warnings, ctx);
   constaterLesValeursAbsentes(tree, variableByPath, collectionById, warnings);
   const documentDesVariables = { $extensions: { [EXTENSION_VERSION_TOKENS]: TOKENS_FORMAT_VERSION,
     [EXTENSION_AXES_TOKENS]: declarationDesAxes(collections, axes, feuillesAModes) }, ...tree };

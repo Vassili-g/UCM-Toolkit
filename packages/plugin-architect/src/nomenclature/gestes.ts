@@ -8,6 +8,7 @@
 import { REGISTRES, REGISTRES_ARCHITECTURE, COLLECTIONS, decouperSegment, type Collection, type ConflitDeVocabulaire, type Lexique, type Mots, type Question } from '@ucm-kit/core/referentiel';
 import type { CodeDErreur, ConflitVue, EffetVue, GesteSurLesRegles, MessageDeNomenclature, Reponse, Selection } from '../messages/nomenclature';
 import type { DemandeDeLecture, RenommageAEcrire, TravailDePreparation } from '../messages/calculDesNoms';
+import { estHorsUcm } from '@ucm-kit/core/nommage';
 import { indexerLesRegles, jointure, motsDe, motsDuTermeUcm, type Calcul, type Etat, type Moteur } from './calcul';
 import { conflitVue, effetDEcriture, effetDeTerme, type EntreeDeProjection } from './projection';
 import {
@@ -52,8 +53,11 @@ function termeAvec(regles: ReglesDuFichier, mots: Mots, ajouts: readonly Mots[])
 export function ecrituresDuGeste(geste: GesteSurLesRegles, regles: ReglesDuFichier, courant: ReadonlyMap<string, string>): Ecriture[] {
   switch (geste.type) {
     case 'architecture': return [serialiserRegle(geste)];
-    case 'ecriture':
-      return [serialiserRegle({ type: 'ecriture', ecriture: geste.ecriture })];
+    case 'ecriture': {
+      // En UCM l'écran n'affiche pas les collections : le choix rangé pour la structure libre reste tel quel.
+      const gardees = !estHorsUcm(regles.architecture) && !geste.ecriture.collections ? regles.ecriture?.collections : undefined;
+      return [serialiserRegle({ type: 'ecriture', ecriture: gardees ? { ...geste.ecriture, collections: gardees } : geste.ecriture })];
+    }
     case 'remplacer-par': {
       // Un terme remplacé par lui-même ne change aucun nom : aucune règle n'est écrite.
       const par = motsRetenus(geste.par);

@@ -103,7 +103,7 @@ export interface Acces {
    * L'écriture choisie dans Nomenclature, `null` tant qu'elle n'y est pas rangée, le vocabulaire que Nomenclature a rangé, absent sans
    * règle, et les clés d'Ignorer du fichier.
    */
-  reglages(contexte: Contexte): Promise<{ readonly ecriture: EcritureChoisie | null; readonly vocabulaire?: VocabulaireDuFichier; readonly cles: readonly string[] }>;
+  reglages(contexte: Contexte): Promise<{ readonly ecriture: EcritureChoisie | null; readonly vocabulaire?: VocabulaireDuFichier; readonly cles: readonly string[]; /** Vrai quand la liste des ignorés ne se lit pas : `cles` est alors vide et tout paraît à faire. */ readonly ignoresIllisibles?: boolean }>;
   /** `nomsLus` : le nom que l'analyse a lu sur la variable de chaque correction, par identifiant ; l'écriture saute celle dont la variable a été renommée. */
   ecrire(corrections: readonly Correction[], nomsLus?: ReadonlyMap<string, string>): Promise<ResultatDEcritureDeStructure>;
   rangement(contexte: Contexte): RangementDeStructure;
@@ -177,7 +177,10 @@ export const ACCES_DE_FIGMA: Acces = {
     const texte = figma.root.getSharedPluginData(ESPACE_ARCHITECT, CLE_ECRITURE);
     const brut = texte ? lireEntree(texte) : undefined;
     const vocabulaire = lireLeVocabulaire(figma.root);
-    return { ecriture: (brut && lireEcriture(brut)) || null, ...(vocabulaire ? { vocabulaire } : {}), cles: lireLesIgnores(figma) };
+    let cles: string[] = [];
+    let ignoresIllisibles = false;
+    try { cles = lireLesIgnores(figma, true); } catch { ignoresIllisibles = true; }
+    return { ecriture: (brut && lireEcriture(brut)) || null, ...(vocabulaire ? { vocabulaire } : {}), cles, ...(ignoresIllisibles ? { ignoresIllisibles } : {}) };
   },
   ecrire: (corrections, nomsLus) => ecrireLaStructure(corrections, { nomsLus }),
   fusionner: (demande) => fusionnerLesVariables(demande),
@@ -429,6 +432,8 @@ async function lireLaStructure(numero: number, acces: Acces, contexte: Contexte,
   let reglages: Awaited<ReturnType<Acces['reglages']>> = { ecriture: null, cles: [] };
   let lus = true;
   try { reglages = await acces.reglages(contexte); } catch { lus = false; /* sans réglages : aucune création, aucun constat écarté */ }
+  // Des ignorés illisibles se disent comme une analyse de composant : lecture refusée, aucune garde de la lecture.
+  if (reglages.ignoresIllisibles) { lus = false; if (echec === undefined) echec = 'lecture-levee'; }
   const roles = rolesIgnoresDe(reglages.cles);
   const pageDifferente = laPageDiffere(acces, contexte, catalogue);
   const controles = await controler(numero, acces, contexte, catalogue, reglages, roles);
@@ -452,6 +457,7 @@ async function refiltrerLaLectureGardee(numero: number, acces: Acces, contexte: 
   if (!garde || garde.reper !== reperDesLectures()) return false;
   let reglages: Awaited<ReturnType<Acces['reglages']>>;
   try { reglages = await acces.reglages(contexte); } catch { return false; }
+  if (reglages.ignoresIllisibles) return false;
   if (garde.reper !== reperDesLectures()) return false;
   let sansEnvoi = false;
   await mesurerUnePhaseDeTokens('lire-structure', async () => {

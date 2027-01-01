@@ -135,6 +135,26 @@ test('deux variables de la library aux noms différents et au même token resten
   assert.match(bloquants[0].titre, /^Deux variables donnent le même nom/);
 });
 
+/** exporter-tokens-calcul-036 : un relais décoché qui ne cite l'autre copie que dans un mode non lu en premier nomme quand même ses lecteurs. */
+for (const modes of [['Clair', 'Sombre'], ['Sombre', 'Clair']]) {
+  test(`un relais décoché qui cite l’autre copie dans un seul mode nomme son lecteur, modes de Theme ${modes.join(' puis ')}`, () => {
+    const theme = collection('theme', 'Theme', modes, 'Clair');
+    const relais = collection('relais', 'Relais', ['Clair', 'Sombre']);
+    const socle = collectionDistante('socle', 'Socle', ['Mode 1'], LIBRARY);
+    const a2 = variableDistante(socle, 'VariableID:accent/2', 'color/accent', 'COLOR', [BLEU], 'accent-key');
+    const a1 = variableDistante(socle, 'VariableID:accent/1', 'color/accent', 'COLOR', [CIEL], 'accent-key');
+    const intermediaire = variable(relais, 'intermediaire', 'color/intermediaire', 'COLOR', [BLEU, alias(a1.id)]);
+    const parMode = (id: string) => modes.map(() => alias(id));
+    const lecture = lire([theme, relais], [
+      variable(theme, 'source', 'color/source', 'COLOR', parMode(intermediaire.id)),
+      variable(theme, 'temoin', 'color/temoin', 'COLOR', parMode(a2.id)),
+      intermediaire,
+    ], { collectionsDistantes: [socle], variablesDistantes: [a2, a1] });
+    const { points } = exporter(lecture, (etat) => cocherUneCollection(etat, 'relais', false));
+    assert.equal(points.some(({ titre, elements }) => /autre version/.test(titre ?? '') && (elements ?? []).some((element: string) => element.startsWith('Theme / color/source'))), true, JSON.stringify(points));
+  });
+}
+
 /** Une variable locale à un mode qui cite l'autre copie d'une variable à deux modes. */
 function copieADeuxModes(sombreDeLAutre: VariableValue, modesDeLaLocale = ['Clair'], styles = false) {
   const locale = collection('locale', 'Couleurs', modesDeLaLocale);

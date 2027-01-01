@@ -229,6 +229,19 @@ const rangees = (a: ReturnType<typeof atelierDEcriture>) => JSON.parse(a.donnees
 
 beforeEach(() => reinitialiserLAnalyse());
 
+test('un refus pour notes illisibles rend les ignorés encore rangés et dit le refus', async () => {
+  for (const geste of ['ignorer', 'ne-plus-ignorer'] as const) {
+    const b = banc();
+    b.a.api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.ignorer, '["C30:deja"]');
+    b.a.api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.justificationsDesIgnores, '{"C30:deja":');
+    await b.traiter(geste === 'ignorer'
+      ? { type: geste, analyse: b.analyse, constat: 'C22:a', portee: 'constat', justification: 'Valeur voulue.' }
+      : { type: geste, analyse: b.analyse, constat: 'C22:a' }, b.contexte);
+    assert.deepEqual(rangees(b.a), ['C30:deja']);
+    assert.deepEqual(b.envoyes, [{ type: 'ignores', analyse: b.analyse, constats: ['C30:deja'], refus: 'erreur' }]);
+  }
+});
+
 test('Ignorer range l’id du constat à la racine, retire sa correction du lot et rend la liste', async () => {
   const b = banc();
   await b.traiter({ type: 'ignorer', analyse: b.analyse, constat: 'C22:a', portee: 'constat', justification: 'Justification écrite.' }, b.contexte);

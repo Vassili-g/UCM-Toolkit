@@ -92,6 +92,8 @@ export type PrecisionConnexion = {
   nom?: string;
   /** Pourquoi aucun dépôt n'est visé, pour la cause `non-configure`. */
   repli?: CauseDeRepli;
+  /** La raison d'un jeton enregistré que `validateSettings` refuse, pour la cause `jeton-refuse` : elle remplace le geste d'un refus de la forge. */
+  raisonDuJeton?: string;
 };
 
 /**
@@ -135,7 +137,7 @@ export function etatDeConnexion(cause: CauseConnexion, precision: PrecisionConne
       return {
         state: 'disconnected',
         pastille: nomme('Jeton refusé'),
-        geste:
+        geste: precision.raisonDuJeton ??
           `${termes?.forge ?? 'La forge'} refuse ce ${jeton}. Créez-en un nouveau sur ${forge}, `
           + 'puis collez-le dans le champ ci-dessus.',
       };
@@ -237,7 +239,7 @@ export function etatDeCarte(cause: CauseConnexion, precision: PrecisionConnexion
     'depots-illisibles': 'Réglages illisibles',
   };
   const gestes: Partial<Record<CauseConnexion, string>> = {
-    'jeton-refuse': `${forge} refuse ce ${termes?.nomDuJeton ?? 'jeton d’accès'}. Collez-en un nouveau ci-dessous, puis enregistrez.`,
+    'jeton-refuse': precision.raisonDuJeton ?? `${forge} refuse ce ${termes?.nomDuJeton ?? 'jeton d’accès'}. Collez-en un nouveau ci-dessous, puis enregistrez.`,
     'depot-introuvable':
       `${forge} ne trouve aucun ${depot} à cette adresse avec ce jeton. `
       + `Si le ${depot} est privé, donnez au jeton l’accès à ce ${depot}. `

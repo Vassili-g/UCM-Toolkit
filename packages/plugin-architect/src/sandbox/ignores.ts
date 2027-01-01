@@ -57,7 +57,7 @@ export function traiterAvec(rangement: (contexte: Contexte) => Rangement, sceau:
       const propositions = propositionsRetirees(resultat.cles);
       const justifications = lireLesJustificationsDesIgnores(contexte.figma);
       const gardes = lireLesGardes(contexte.figma);
-      contexte.envoyer({ type: 'ignores', analyse: demande.analyse, constats: constatsIgnores(resultat.cles), ...(propositions.length > 0 ? { propositions } : {}), ...(Object.keys(justifications).length ? { justifications } : {}), ...(gardes.length > 0 ? { gardes } : {}), ...(!resultat.ecrit && resultat.motif === 'justification-vide' ? { refus: resultat.motif } : {}) });
+      contexte.envoyer({ type: 'ignores', analyse: demande.analyse, constats: constatsIgnores(resultat.cles), ...(propositions.length > 0 ? { propositions } : {}), ...(Object.keys(justifications).length ? { justifications } : {}), ...(gardes.length > 0 ? { gardes } : {}), ...(!resultat.ecrit && (resultat.motif === 'justification-vide' || resultat.motif === 'erreur') ? { refus: resultat.motif } : {}) });
       if (resultat.ecrit) await poserLeSceauDeLAnalyse(demande.analyse, contexte, sceau(contexte), resultat.cles);
     } finally {
       place.liberer();
