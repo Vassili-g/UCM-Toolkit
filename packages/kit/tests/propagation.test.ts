@@ -345,3 +345,28 @@ test('texte visé 0-6 nu : la correction lie sa plage entière', () => {
   const constats = proposerLaPropagation(releve([modele(false), VISE([texteDUnePlage('v-1', 6, null, false)])]), CATALOGUE, 'm');
   assert.deepEqual(constats.map(({ correction }) => correction?.cible.plage), [{ debut: 0, fin: 6 }]);
 });
+
+// Régression controles-corrections-integrite-024
+{
+  const source: any = { cle: 'source', nom: 'alert/colors/info/standard/background', collection: 'components', type: 'COLOR', etat: 'presente' };
+  const cible: any = { ...source, cle: 'cible', nom: 'alert/colors/error/outlined/background' };
+  const liaison = { champ: 'fills', indice: 0, porteur: 'm-1', variable: { id: 'source', cle: source.cle, nom: source.nom, collection: 'components', distante: false } };
+  const peinture = { champ: 'fills', indice: 0, type: 'SOLID', visible: true, opacite: 1, blendMode: 'NORMAL' };
+  const layer = (id: string, lie = false): any => ({ id, nom: 'container', parent: null, type: 'FRAME', visible: true, opacite: 1, dimensions: { x: 0, y: 0, largeur: 20, hauteur: 20 }, peintures: [peinture], liaisons: lie ? [{ ...liaison, porteur: id }] : [], valeursEnDur: [] });
+  const variant = (id: string, layers: any[]): any => ({ id, nom: id, valeurs: { Severity: id === 'm' ? 'info' : 'error', Variant: id === 'm' ? 'standard' : 'outlined' }, modesEffectifs: {}, layers });
+  const releve: any = { version: 1, jeu: { cle: 'alert-set', id: 'alert-set', nom: 'Alert' }, proprietes: [{ nom: 'Severity', type: 'VARIANT', valeurs: ['info', 'error'], defaut: 'info' }, { nom: 'Variant', type: 'VARIANT', valeurs: ['standard', 'outlined'], defaut: 'standard' }], variants: [variant('m', [layer('m-1', true)]), variant('v', [layer('v-1')])], lecture: { layersLus: 2, layersNonLus: 0, variantsNonLus: [], manquees: [] }, espaceDeCouleur: 'srgb' };
+  const catalogue: any = { version: 1, library: null, collections: [{ cle: 'components', nom: 'components', role: 'components', modes: [], etat: 'lue' }], variables: [source, cible] };
+
+  test('témoin : une cible COLOR reçoit la correction', () => {
+    assert.equal(proposerLaPropagation(releve, catalogue, 'm')[0].correction?.apres.cle, 'cible');
+  });
+
+  test('une variable FLOAT homonyme ne doit pas être proposée pour une peinture', () => {
+    const mauvais = structuredClone(catalogue);
+    mauvais.variables[1].type = 'FLOAT';
+    const constats = proposerLaPropagation(releve, mauvais, 'm');
+    const corrections = constats.filter((c) => c.correction?.apres.cle === 'cible');
+    assert.equal(corrections.length, 0, 'une peinture ne doit pas recevoir une variable FLOAT');
+    assert.equal(candidatsDeModele(releve, mauvais).length, 0);
+  });
+}

@@ -6,7 +6,9 @@ import { rangerLeChoixDuComposant, lireLeChoixDuComposant, lireLesChoixDesCompos
 import { traiter } from '../src/sandbox/configuration';
 import { commencerUneAnalyse, retenirLesCorrections, reinitialiserLAnalyse } from '../src/sandbox/analyse';
 import type { Contexte } from '../src/sandbox/contexte';
-import type { ReleveDeComposant } from '@ucm-kit/core/controles';
+import type { Correction, ReleveDeComposant } from '@ucm-kit/core/controles';
+import { segmentDeValeurLibre } from '../../kit/src/controles/nommage';
+import { ecrireLeLot, type ApiDeLiaisons } from '../src/ecriture/liaisons';
 import type { MessageDeConfiguration } from '../src/messages/configuration';
 import { atelierDEcriture } from './figmaDeTest';
 
@@ -110,4 +112,38 @@ for (const demande of [
   await traiter(demande, b.contexte);
   assert.ok(lireLesChoixDesComposants(b.contexte.figma).some(({ cle }) => cle === 'cle-alert'), 'le choix du composant est rangé');
   assert.deepEqual(lireLeChoixDuComposant(b.contexte.figma, 'cle-alert'), ['Btn']);
+});
+
+const renommerSm: Correction = {
+  id: 'C10:valeur', sorte: 'nom-de-valeur', cible: { layer: 'jeu', champ: 'Size' },
+  avant: 'sm', apres: { nom: 'Small' }, aRelire: { regle: 'valeurs', avant: 'sm' },
+};
+
+function jeuDeTailles() {
+  const a = atelierDEcriture();
+  const jeu = a.jeuDeVariants('jeu', ['Size=sm', 'Size=md', 'Size=lg']);
+  jeu.key = 'cle-bouton';
+  jeu.name = 'Button';
+  return { a, jeu };
+}
+
+test('Le lot qui renomme sm en Small range le mot validé sous la valeur résultante', async () => {
+  const { a } = jeuDeTailles();
+  const mot: Correction = {
+    id: 'C32:mot', sorte: 'mot-de-variante', cible: { layer: 'jeu', champ: 'mots' },
+    avant: 'compact', apres: { nom: 'Size = sm', cle: 'Size sm' }, aRelire: { regle: 'mot déclaré', avant: 'compact' },
+  };
+  const resultat = await ecrireLeLot([renommerSm, mot], {}, a.api as unknown as ApiDeLiaisons);
+  assert.deepEqual(resultat.ecrites, [renommerSm.id, mot.id]);
+  const mots = lireLesChoixDesComposants(a.api)[0]?.mots;
+  assert.equal(segmentDeValeurLibre('compact', 'Size', 'Small', mots), true, JSON.stringify(mots));
+});
+
+test('Renommer sm en Small déplace sous Small le mot déjà rangé pour sm, sans perdre celui de Small', async () => {
+  const { a, jeu } = jeuDeTailles();
+  assert.equal(rangerLeChoixDuComposant(a.api, 'cle-bouton', { nom: 'Button', unites: [], mots: { Size: { sm: 'compact', md: 'moyen' } } }), true);
+  const resultat = await ecrireLeLot([renommerSm], {}, a.api as unknown as ApiDeLiaisons);
+  assert.deepEqual(resultat.ecrites, [renommerSm.id]);
+  assert.deepEqual((jeu.children as { name: string }[]).map((variant) => variant.name), ['Size=Small', 'Size=md', 'Size=lg']);
+  assert.deepEqual(lireLesChoixDesComposants(a.api)[0]?.mots, { Size: { md: 'moyen', Small: 'compact' } });
 });

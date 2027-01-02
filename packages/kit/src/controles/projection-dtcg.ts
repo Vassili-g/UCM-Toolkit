@@ -253,6 +253,8 @@ export function catalogueDepuisTokens(tokens: unknown, architecture: 'ucm' | 'li
   const variables: VariableDuCatalogue[] = portees.map((feuille) => {
     const modes = modesParCollection.get(feuille.collection)!;
     const parDefaut = defautParCollection.get(feuille.collection);
+    // Le mode `base` d'une collection sans axe est synthétique : il lit `$value`, même si un mode Figma de la feuille se nomme `base`.
+    const sansAxe = axeDuSegment.get(feuille.collection) === undefined;
     const parMode = OBJET(feuille.brut.$extensions) && OBJET(feuille.brut.$extensions[EXTENSION_MODES_TOKENS])
       ? feuille.brut.$extensions[EXTENSION_MODES_TOKENS] as Record<string, unknown> : {};
     bilan.modesHorsAxe += Object.keys(parMode).filter((mode) => !modes.includes(mode)).length;
@@ -271,8 +273,8 @@ export function catalogueDepuisTokens(tokens: unknown, architecture: 'ucm' | 'li
         valeurs.set(mode, { valeur: null });
         continue;
       }
-      const brut = sansAliasDePremierNiveau(porte(parMode, mode) ? parMode[mode] : feuille.brut.$value);
-      const composee = porte(composees, mode) ? composees[mode] : uniqueComposee;
+      const brut = sansAliasDePremierNiveau(!sansAxe && porte(parMode, mode) ? parMode[mode] : feuille.brut.$value);
+      const composee = !sansAxe && porte(composees, mode) ? composees[mode] : uniqueComposee;
       if (OBJET(composee)) {
         const reference = composee.reference === undefined ? undefined : cheminDeReference(composee.reference);
         // `reference: null` : la couleur visée n'est pas publiée, `$value` est `null`.

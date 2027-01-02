@@ -360,3 +360,9 @@ test('un nom propre que l’écriture coupe reçoit ses termes au premier renomm
   assert.equal(renommer('inputError'), 'input-danger');
   for (const nom of ['inputError', 'cardBgHover', 'errorMsg', 'colorsFoo', 'XyzSizes']) assert.equal(renommer(renommer(nom)), renommer(nom), nom);
 });
+
+// Régression referentiel-vocabulaire-022
+test('un sigle au pluriel suivi d’un mot reste un seul mot', () => {
+  assert.deepEqual(decouperSegment('APIsButton'), ['APIs', 'Button']);
+  assert.equal(renommer('APIsButton/background'), 'apis-button/background');
+});

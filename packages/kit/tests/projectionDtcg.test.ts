@@ -217,3 +217,11 @@ test('un axe imbriqué sous une collection qui a le sien garde ses modes, et le 
   assert.deepEqual(catalogue.variables.map((v) => [v.cle, Object.keys(v.valeurs ?? {})]), [['color|x', ['a', 'b']], ['color.brand|y', ['c', 'd']]]);
   assert.equal(bilan.modesHorsAxe, 0);
 });
+
+test('une feuille à modes sans axe lit `$value`, même quand un de ses modes Figma se nomme `base`', () => {
+  const { catalogue } = catalogueDepuisTokens({
+    $extensions: { 'com.ucm.axes': {} },
+    theme: { nombre: { $type: 'number', $value: 2, $extensions: { 'com.ucm.modes': { base: 1, dark: 2 } } } },
+  });
+  assert.deepEqual(catalogue.variables[0].valeurs, { base: { valeur: 2 } });
+});

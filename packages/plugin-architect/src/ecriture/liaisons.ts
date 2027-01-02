@@ -43,7 +43,7 @@ import { cleDeBibliotheque } from 'ucm-plugin-socle/src/identifiantsDeLibrary';
 import { trouverUnePreparation, type PortDeStockage, type PreparationRangee } from '../preparations';
 import { ecrireLesNomsDeCalques, type ApiDeNomsDeCalques } from './noms-de-calques';
 import { ecrireLesTextesModifiables, type ApiDeTextesModifiables } from './textes-modifiables';
-import { ecrireLesMotsDeVariantes, type ApiDeMotsDeVariantes } from './mots-de-variantes';
+import { deplacerLesMotsDesValeursRenommees, ecrireLesMotsDeVariantes, type ApiDeMotsDeVariantes } from './mots-de-variantes';
 import { ecrireLesNomsDeValeurs, type ApiDeNomsDeValeurs } from './noms-de-valeurs';
 import { ecrireLesRegles } from './regles';
 import type { BlocDeReglesEcrit, PortDEcritureDesRegles, ReglesSautees, ResultatDEcritureDesRegles } from './regles';
@@ -419,7 +419,9 @@ export async function ecrireLeLot(corrections: readonly Correction[], options: O
   const regles: ResultatDEcritureDesRegles = !reglesPermises ? { ecrites: [], sautees: [] } : await ecrireLesRegles(corrections, options.annoncer, options.modeles, options.portDeRegles);
   const noms = horsUcm ? { ecrites: [] as string[], sautees: [] as LiaisonSautee[], peutAvoirEcrit: undefined } : await ecrireLesNomsDeValeurs(corrections, api as unknown as ApiDeNomsDeValeurs);
   // Un mot de variante (C32, P55) range un choix du composant sans toucher à un token : il vaut dans les deux structures.
-  const mots = await ecrireLesMotsDeVariantes(corrections, api as unknown as ApiDeMotsDeVariantes);
+  const renommees = corrections.filter(({ id }) => noms.ecrites.includes(id));
+  await deplacerLesMotsDesValeursRenommees(renommees, api as unknown as ApiDeMotsDeVariantes);
+  const mots = await ecrireLesMotsDeVariantes(corrections, api as unknown as ApiDeMotsDeVariantes, renommees);
   const calques = await ecrireLesNomsDeCalques(corrections, api as unknown as ApiDeNomsDeCalques);
   const expositions = horsUcm ? { ecrites: [] as string[], sautees: [] as LiaisonSautee[], peutAvoirEcrit: undefined } : await ecrireLesExpositions(corrections, api);
   // Une propriété de texte (C104, P57) ne touche aucun token : elle vaut dans les deux structures. Elle passe après les noms, qu'elle relit.

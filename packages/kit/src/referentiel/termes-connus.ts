@@ -3,7 +3,7 @@ import { REGISTRES_ARCHITECTURE, REGISTRES_COMPOSANTS } from './architecture.js'
 import { ABREVIATIONS, REGISTRES, SYNONYMES_COURANTS } from './vocabulaire.js';
 
 /** Avant la dernière capitale d'un sigle suivie d'un mot (`HTTPServer`), jamais avant le `s` de son pluriel (`APIs`). Se remplace par `$1\0$2`. */
-export const FRONTIERE_D_UN_SIGLE = /(\p{Lu})(\p{Lu}(?!s(?!\p{L}))\p{Ll})/gu;
+export const FRONTIERE_D_UN_SIGLE = /(\p{Lu})(\p{Lu}(?!s(?!\p{Ll}))\p{Ll})/gu;
 
 /** Propriétés CSS usuelles, et `stroke-weight` (terme validé de l'épaisseur du contour) : un segment qui en forme une reste un seul mot. */
 export const TERMES_COMPOSES: readonly string[] = [

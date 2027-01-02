@@ -117,6 +117,13 @@ test('C86 libre corrige le seul chemin littéral de même type et de valeur vér
   assert.deepEqual(clesDesCandidatsDeRepliDeLAncienneLibrary(jeu.releve, jeu.catalogue), [jeu.cible.cle]);
 });
 
+test('C86 libre ne corrige pas une peinture semi-transparente vers une variable opaque de même couleur', () => {
+  // Régression controles-corrections-integrite-027 : lier la peinture remplace son opacité par celle de la variable.
+  const jeu = ancienneLibrary();
+  jeu.layer.peintures[0] = { ...jeu.layer.peintures[0], opacite: 0.5 };
+  assert.equal(jeu.lire()[0]?.correction?.apres.cle, undefined);
+});
+
 test('C86 libre pose une question pour deux chemins littéraux du même type', () => {
   const jeu = ancienneLibrary();
   jeu.catalogue.variables.push({ ...jeu.cible, cle: 'seconde' });

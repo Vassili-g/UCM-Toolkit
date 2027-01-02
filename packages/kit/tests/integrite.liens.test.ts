@@ -282,3 +282,18 @@ test('22. un catalogue de 3 700 variables se contrôle sans attente', () => {
   controlerLIntegriteUcm({ ...base, variables }, { ecriture });
   assert.ok(performance.now() - debut < 2000, `${performance.now() - debut} ms`);
 });
+
+// Régression controles-corrections-integrite-026
+
+test('026 : un cran de primitives de type FLOAT n’est jamais la cible d’un alias COLOR créé', () => {
+  const base = catalogueDeLiens();
+  const cibleFlottante = 'primitives|color/cobalt/light/300';
+  assert.ok(base.variables.some((v) => v.cle === cibleFlottante));
+  const variables = base.variables
+    .filter((v) => v.cle !== 'brands|primary/light/300')
+    .map((v): VariableDuCatalogue => (v.cle === cibleFlottante ? { ...v, type: 'FLOAT', valeurs: { base: 4 } } as unknown as VariableDuCatalogue : v));
+  const constats = controlerLIntegriteUcm({ ...base, variables }, { ecriture: avecEcriture('minuscules', 'tiret') })
+    .filter((c) => c.faits.genre === 'lien-manquant');
+  const visent = constats.filter((c) => Object.values(c.correction?.creation?.alias ?? {}).some((a) => a.cle === cibleFlottante));
+  assert.deepEqual(visent.map((c) => c.id), []);
+});

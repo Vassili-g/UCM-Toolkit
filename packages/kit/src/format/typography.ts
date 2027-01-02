@@ -46,12 +46,25 @@ function cleDeGraisse(nom: string): string {
 /** Les mots d'un style de police italique, forme normalisée. */
 const MOTS_ITALIQUES: readonly string[] = ['italic', 'italique', 'oblique'];
 
+/** Chaque mot de chasse de base, forme normalisée, et le mot-clé CSS de `font-stretch` qu'il nomme. */
+const CHASSE_DE_BASE: Readonly<Record<string, string>> = {
+  condensed: 'condensed', compressed: 'extra-condensed', narrow: 'condensed',
+  expanded: 'expanded', extended: 'expanded', wide: 'expanded',
+};
+
+const PREFIXES_DE_CHASSE: readonly string[] = ['ultra', 'extra', 'semi'];
+
+/** Chaque mot de chasse, forme normalisée, et le mot-clé CSS de `font-stretch` qu'il nomme : « ExtraCompressed » comme « Compressed », avec son préfixe. */
+const CHASSE_CSS: Readonly<Record<string, string>> = Object.fromEntries([
+  ...Object.entries(CHASSE_DE_BASE).flatMap(([mot, css]) => PREFIXES_DE_CHASSE.map((prefixe) => [`${prefixe}${mot}`, css === 'extra-condensed' ? css : `${prefixe}-${css}`] as const)),
+  ...Object.entries(CHASSE_DE_BASE),
+]);
+
 /**
- * Les mots de chasse d'un style de police, forme normalisée, du plus long au plus court : « SemiCondensed » se retire avant
- * « Condensed ». CSS les porte dans `font-stretch`, que le format ne publie pas ; ils ne changent pas la graisse.
+ * Les mots de chasse d'un style de police, forme normalisée, du plus long au plus court : « ExtraCompressed » se retire avant
+ * « Compressed », sans quoi « Extra Compressed Light » garderait « Extra » collé à « Light ». CSS les porte dans `font-stretch`, que le format ne publie pas ; ils ne changent pas la graisse.
  */
-const MOTS_DE_CHASSE: readonly string[] = ['ultracondensed', 'extracondensed', 'semicondensed', 'condensed', 'compressed', 'narrow',
-  'ultraexpanded', 'extraexpanded', 'semiexpanded', 'expanded', 'extended', 'wide'];
+const MOTS_DE_CHASSE: readonly string[] = Object.keys(CHASSE_CSS).sort((x, y) => y.length - x.length);
 
 /**
  * Le poids CSS d'un nom de graisse Figma, ou `null` s'il est inconnu.
@@ -75,14 +88,6 @@ export function poidsDeGraisse(nom: unknown): number | null {
   // Clés propres seulement : « constructor » ou « toString » viendraient d'Object.prototype.
   return Object.prototype.hasOwnProperty.call(POIDS_PAR_NOM, graisse) ? POIDS_PAR_NOM[graisse] : null;
 }
-
-/** Chaque mot de chasse, forme normalisée, et le mot-clé CSS de `font-stretch` qu'il nomme. */
-const CHASSE_CSS: Readonly<Record<string, string>> = {
-  ultracondensed: 'ultra-condensed', extracondensed: 'extra-condensed', semicondensed: 'semi-condensed', condensed: 'condensed',
-  compressed: 'extra-condensed', narrow: 'condensed',
-  ultraexpanded: 'ultra-expanded', extraexpanded: 'extra-expanded', semiexpanded: 'semi-expanded', expanded: 'expanded',
-  extended: 'expanded', wide: 'expanded',
-};
 
 /**
  * Le mot-clé CSS de `font-stretch` que nomme le style de police Figma, ou `null` sans mot de chasse.

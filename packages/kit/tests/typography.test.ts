@@ -75,6 +75,7 @@ test('les noms courants des fonderies et les mots de chasse donnent une graisse'
     ['Hairline', 100], ['Semilight', 350], ['Semi Light', 350], ['Roman', 400], ['Book Oblique', 400],
     ['ExtraBlack', 950], ['Extra Black', 950], ['Condensed Bold', 700], ['Condensed Medium', 500],
     ['SemiCondensed ExtraBold Italic', 800], ['Wide Light', 300],
+    ['Extra Compressed Light', 300], ['Ultra Narrow Bold', 700], ['Semi Extended Medium', 500], ['ExtraWide Black', 900], ['Extra Light', 200],
   ];
   for (const [nom, poids] of attendus) assert.equal(poidsDeGraisse(nom), poids, nom);
   assert.equal(poidsDeGraisse('Condensed Chunky'), null);
@@ -84,7 +85,7 @@ test('les noms courants des fonderies et les mots de chasse donnent une graisse'
 test('chasseDuStyle donne le mot-clé CSS de font-stretch', () => {
   const attendus: [unknown, string | null][] = [
     ['Condensed Bold', 'condensed'], ['SemiCondensed ExtraBold Italic', 'semi-condensed'], ['Ultra Condensed Light', 'ultra-condensed'],
-    ['Bold Extended', 'expanded'], ['ExtraLight Narrow', 'condensed'], ['Wide', 'expanded'], ['Bold', null], ['Italic', null], [undefined, null],
+    ['Bold Extended', 'expanded'], ['Extra Compressed Light', 'extra-condensed'], ['Ultra Wide Bold', 'ultra-expanded'], ['ExtraLight Narrow', 'condensed'], ['Wide', 'expanded'], ['Bold', null], ['Italic', null], [undefined, null],
   ];
   for (const [nom, chasse] of attendus) assert.equal(chasseDuStyle(nom), chasse, String(nom));
 });

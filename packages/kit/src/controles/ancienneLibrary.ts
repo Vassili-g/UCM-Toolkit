@@ -152,7 +152,8 @@ function couleurDuLayer(layer: LayerLu, liaison: LiaisonLue): { r: number; g: nu
   const peintures = liaison.surcharge ? liaison.surcharge.peintures
     : liaison.plage ? layer.texte?.plages.find((plage) => plage.debut === liaison.plage?.debut && plage.fin === liaison.plage.fin)?.peintures : layer.peintures;
   const peinture = peintures?.find((entree) => entree.champ === champ && entree.indice === (liaison.indice ?? 0));
-  return peinture && peinture.type === 'SOLID' && peinture.visible ? peinture.couleur : undefined;
+  // L'opacité de la peinture multiplie l'alpha rendu ; lier une variable la remplace par celle de la variable (gardeDuDessin.ts).
+  return peinture && peinture.type === 'SOLID' && peinture.visible && peinture.couleur ? { ...peinture.couleur, a: peinture.couleur.a * peinture.opacite } : undefined;
 }
 
 /** La longueur que le champ porte sur le layer, `undefined` pour un champ que le relevé ne lit pas ou une surcharge dont il ne lit que la bordure. */

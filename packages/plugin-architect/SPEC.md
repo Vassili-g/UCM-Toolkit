@@ -236,7 +236,9 @@ structures. Le choix du composant garde les mots décoratifs dans `decoratifs`.
 La réponse à la question d'un mot inconnu (C32, `mot-inconnu`) devient la
 correction `mot-de-variante` : Appliquer ajoute le mot à `mots[propriété][valeur]`, ou
 ajoute le mot à `decoratifs` pour « Aucune valeur », puis périme l'analyse
-(`ecriture/mots-de-variantes.ts`). `nommage.ts` reconnaît le mot déclaré en plus de la valeur.
+(`ecriture/mots-de-variantes.ts`). Une correction `nom-de-valeur` du même lot
+range sous le nouveau nom les mots de l'ancienne valeur, déjà rangés ou ajoutés
+par ce lot. `nommage.ts` reconnaît le mot déclaré en plus de la valeur.
 C22, C24, C81, C25 et C29 partagent cette reconnaissance.
 Une valeur sans token propre ne reçoit ni correction ni question de choix de
 token. Ses variantes ne servent pas de modèle.

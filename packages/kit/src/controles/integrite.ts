@@ -812,7 +812,8 @@ function indexerLesLiens(catalogue: CatalogueDeReference): IndexDesLiens {
     if (!collection || collection.etat !== 'lue') continue;
     const chemin = cheminDansLaCollection(variable, catalogue);
     if (collection.role === 'primitives') {
-      if (variable.etat !== 'presente') continue;
+      // Un alias COLOR ne vise qu'une variable COLOR : un cran d'un autre type n'est pas un cran de la palette.
+      if (variable.etat !== 'presente' || variable.type !== 'COLOR') continue;
       const lu = lireLaPrimitive(chemin, variable);
       if (!lu) continue;
       index.primitives.set(variable.cle, lu);

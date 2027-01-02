@@ -16,3 +16,8 @@ test('une étiquette se relit sans perte, quels que soient les noms de la collec
   const deux = [etiquetteDUnMode('Couleurs en ligne', 'Light'), etiquetteDUnMode('Theme', 'Dark, compact')].join(', ');
   assert.deepEqual(modesDeLEtiquette(deux), [{ collection: 'Couleurs en ligne', mode: 'Light' }, { collection: 'Theme', mode: 'Dark, compact' }]);
 });
+
+// Régression referentiel-vocabulaire-024
+test('une collection terminée par une virgule se relit sans perte', () => {
+  assert.deepEqual(modesDeLEtiquette(etiquetteDUnMode('Theme,', 'Dark')), [{ collection: 'Theme,', mode: 'Dark' }]);
+});

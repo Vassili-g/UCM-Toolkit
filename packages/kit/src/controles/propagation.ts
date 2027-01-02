@@ -193,7 +193,7 @@ function constatDeLaPropagation(
   if (token.valeursLibres && varianteSansTokenLibre(vue, token.motsLibres)) return undefined;
   if (laPieceNEstPasLue(releve, token, vue)) return question([]);
   const nom = nomVise(source.nom, token, axes, vue, tokensDuComposant(releve, catalogue));
-  const candidats = catalogue.variables.filter((variable) => variable.nom === nom && variable.collection === source.collection && variable.etat === 'presente'
+  const candidats = catalogue.variables.filter((variable) => variable.nom === nom && variable.collection === source.collection && variable.type === source.type && variable.etat === 'presente'
     && !variableRetireeDeLibrary(catalogue.librariesActives, variable));
   if (candidats.length !== 1) return question(candidats);
   const correction: Correction = {
